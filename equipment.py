@@ -439,5 +439,58 @@ def _load_signature_lineup():
         SIGNATURE[lineup_id] = item
 
 
+RIQIZAURKEIS_JOB = "Riqizaurkeis"
+# Riqizaurkeis wands and reliquary off-hands by id, in file order.
+RIQIZAURKEIS_GEAR: dict[str, Equipment] = {}
+
+
+def _load_riqizaurkeis_gear():
+    """Add the Riqizaurkeis wands and reliquaries from ``data/riqizaurkeis_gear.json``.
+
+    Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
+    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
+    stored suggestions. Hooks are parsed and stored; none are applied.
+    """
+    path = Path(__file__).resolve().parent / "data" / "riqizaurkeis_gear.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Riqizaurkeis id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        # "nox" is not one of the lineup's element words; keep it on ``element`` only.
+        hook_parts = tuple(part for part in _parse_hook(hook)
+                           if not (element and part[0] == "note" and part[1].casefold() == element))
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],)})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=_signature_price(row, None),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=hook_parts,
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        RIQIZAURKEIS_GEAR[item.id] = item
+
+
 _load_pack_equipment()
 _load_signature_lineup()
+_load_riqizaurkeis_gear()
