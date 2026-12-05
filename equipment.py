@@ -318,6 +318,62 @@ def _basic_attack_effect(row):
     return "blunt_impact"
 
 
+# Weapons batch 2026-12-05: Tidecaller, Weaver, Saint, Limotex, Ensifer and
+# Warden sets by id, in file order. Each item is locked to its job. Limotex,
+# Ensifer and Warden are not in classes.JOBS yet, so nobody can equip those
+# until Caleb adds the class. Does not depend on the Warden (#9) or
+# Riqizaurkeis (#10) loaders.
+WEAPONS_BATCH_20261205: dict[str, Equipment] = {}
+
+
+def _load_weapons_batch_20261205():
+    """Add the 44 batch items from ``data/weapons_batch_20261205.json``.
+
+    Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
+    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
+    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    no two-handed rule, so greatswords use the weapon slot like any weapon.
+    """
+    path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261205.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Batch id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        # water/onyx/earth/topaz are not lineup element words; keep them on ``element`` only.
+        hook_parts = tuple(part for part in _parse_hook(hook)
+                           if not (element and part[0] == "note" and part[1].casefold() == element))
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],),
+                                                   "basic_attack_fx": row.get("basic_attack_fx")})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=hook_parts,
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        WEAPONS_BATCH_20261205[item.id] = item
+
 def _load_pack_equipment():
     """Add starter-pack weapons beside the existing rows. Never replaces them."""
     path = Path(__file__).resolve().parent / "data" / "weapons_manifest.json"
@@ -441,3 +497,4 @@ def _load_signature_lineup():
 
 _load_pack_equipment()
 _load_signature_lineup()
+_load_weapons_batch_20261205()
