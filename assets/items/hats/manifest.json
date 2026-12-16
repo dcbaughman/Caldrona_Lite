@@ -1,0 +1,286 @@
+{
+  "package": "caldrona_lite_hats_v3_20261207",
+  "date": "2026-12-07",
+  "status": "v3 for Caleb to review. Only the four hoods were redrawn (Caleb picked 'Just redo the four hoods' on 2026-12-07); the other 11 icons are byte-identical to v2b. Stats, hooks and flavor are unchanged suggestions.",
+  "slot": "head — not in the game yet; Codigo adds the slot only with Caleb's OK.",
+  "style": "32x32 CraftPix/Raven SNES, v3_finish, 1px+ padding (2px when the footprint allows), craft added on historical silhouettes, no glow.",
+  "v1_notes": "v1 is untouched in /workspace/caldrona_lite_hats_v1_20261124/. Open Sallet was dropped as a diagonal 3/4 view. Shared hoods and the Seer set are the v1 pixels except the Cutpurse Hood, which was lifted for 1x readability.",
+  "shared_hook_policy": "Quilted Cap, Hardened Leather Cap and Traveler's Hood use plain stats. A class ability hook would be forced on shared shop pieces.",
+  "historical_source": "Copies in historical/ are byte-identical unprefixed masters from item_icons_helms_historical_v1/armor/. The source pack was not modified.",
+  "items": [
+    {
+      "id": "quilted_cap",
+      "name": "Quilted Cap",
+      "class": "shared",
+      "rung": 0,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 1
+      },
+      "hook": "",
+      "element": "",
+      "flavor": "Stitched linen, padded for the road, ties stained by sweat and dust.",
+      "source": "historical/padded_cap.png (unprefixed master, fitted to 1px padding, brass toggle added)",
+      "icon": "icons/quilted_cap.png",
+      "sha256": "3ea992c33394fa382a9c2567f2889793c1a1df887cc50c60f3e3cd3bafd15a80",
+      "hook_note": "plain stats — no shared class ability to hook"
+    },
+    {
+      "id": "hardened_leather_cap",
+      "name": "Hardened Leather Cap",
+      "class": "shared",
+      "rung": 0,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 2
+      },
+      "hook": "",
+      "element": "",
+      "flavor": "Boiled and tooled hide, the same work as a quarry coat.",
+      "source": "historical/hardened_leather_cap.png (unprefixed master, fitted to 1px padding, vest-family tooling added)",
+      "icon": "icons/hardened_leather_cap.png",
+      "sha256": "c0280820c0ff485f8d3669d32904747cf873eb4761391915385cf6b978d6cae9",
+      "hook_note": "plain stats — no shared class ability to hook"
+    },
+    {
+      "id": "travelers_hood",
+      "name": "Traveler's Hood",
+      "class": "shared",
+      "rung": 0,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 1,
+        "magic_defense": 1
+      },
+      "hook": "",
+      "element": "",
+      "flavor": "Undyed wool with a plain bronze clasp, worn against wind and sun.",
+      "source": "v3: 3/4 standing empty hood in rough oatmeal travel wool, peaked crown with a back seam, folded brim around a shadowed teardrop opening, flared shoulder capelet with a stitched hem.",
+      "icon": "icons/travelers_hood.png",
+      "sha256": "4c93000c87a34dd1b5c781672e25dcc9e2500453e6550b1cdef394c686446913",
+      "hook_note": "plain stats — no shared class ability to hook",
+      "v3_redrawn": true
+    },
+    {
+      "id": "pilgrims_kettle",
+      "name": "Pilgrim's Kettle",
+      "class": "Saint",
+      "rung": 1,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 2
+      },
+      "hook": "+10% Mend",
+      "element": "",
+      "flavor": "A wide steel brim, darkened by years of roads and rain.",
+      "source": "historical/kettle_hat.png (unprefixed master bell and brim, gilt brow-band, rivets and leather lining)",
+      "icon": "icons/pilgrims_kettle.png",
+      "sha256": "ce02350f2472302d7cbfa225a350506bfddc4692808754987b3472d6d24425ea"
+    },
+    {
+      "id": "mail_coif",
+      "name": "Mail Coif",
+      "class": "Saint",
+      "rung": 2,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 3
+      },
+      "hook": "+4 Max HP",
+      "element": "",
+      "flavor": "A hood of riveted rings, warm as a second skin.",
+      "source": "historical/mail_coif.png (unprefixed master silhouette and mail, leather brow and rivets added)",
+      "icon": "icons/mail_coif.png",
+      "sha256": "456f54312d8395ee42fb5c26de634b445d93f15542c71d641a156739831ce20b"
+    },
+    {
+      "id": "nasal_helm",
+      "name": "Nasal Helm",
+      "class": "Saint",
+      "rung": 3,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 3,
+        "magic_defense": 1
+      },
+      "hook": "holy · +15% Purify",
+      "element": "holy",
+      "flavor": "A steel cone and gold brow-band, the nasal worn bright by a gloved hand.",
+      "source": "historical/nasal_helmet.png (unprefixed master, fitted to 1px padding, rivets and leather lining added)",
+      "icon": "icons/nasal_helm.png",
+      "sha256": "46e3fabce031eb4c967652e6b44a6d0472a8cd5b4b197fa066f8796222d8869b"
+    },
+    {
+      "id": "chapel_barbute",
+      "name": "Chapel Barbute",
+      "class": "Saint",
+      "rung": 4,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 4,
+        "agility": -1,
+        "magic_defense": 1
+      },
+      "hook": "holy · +15% Sanctuary",
+      "element": "holy",
+      "flavor": "A close T-visor, the brow faintly chased with a chapel line.",
+      "source": "historical/barbute.png (unprefixed master, fitted to 1px padding, chased brow and leather T-lining added)",
+      "icon": "icons/chapel_barbute.png",
+      "sha256": "b5a6b00132a262e7f0f41b7bdacb63db60e9fd00ed07337c60dd04540cc03785"
+    },
+    {
+      "id": "cutpurse_hood",
+      "name": "Cutpurse Hood",
+      "class": "Sollers",
+      "rung": 1,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 1,
+        "agility": 1
+      },
+      "hook": "+10% Pilfer",
+      "element": "",
+      "flavor": "Dark wool drawn close, leather ties meant to be undone in a hurry.",
+      "source": "v3: 3/4 close-fitting soot-green hood with a tall pointed tip, the face cowl drawn up so only a slanted dark gap shows, frayed ragged hem.",
+      "icon": "icons/cutpurse_hood.png",
+      "sha256": "56683270893ce4585b3e3f105cffc299ab92ba4ed9efff28eab0b89d88675fa6",
+      "v3_redrawn": true
+    },
+    {
+      "id": "light_bascinet",
+      "name": "Light Bascinet",
+      "class": "Sollers",
+      "rung": 2,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 2,
+        "agility": 1
+      },
+      "hook": "+15% Backstab",
+      "element": "",
+      "flavor": "An open visor and a leather collar, light enough to slip a knife past.",
+      "source": "new front-facing piece, silhouette from historical/open_bascinet.png with a leather collar in place of the mail aventail. Replaces the diagonal Open Sallet.",
+      "icon": "icons/light_bascinet.png",
+      "sha256": "5407158e26362e1329e3fdf71a8c5d03564830634db76fc56a63f90ac08493ae",
+      "replaces": "open_sallet"
+    },
+    {
+      "id": "burgonet",
+      "name": "Burgonet",
+      "class": "Sollers",
+      "rung": 3,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 3
+      },
+      "hook": "+15% Smoke Veil",
+      "element": "",
+      "flavor": "A crested open helm, the cheeks cut back for a quick look.",
+      "source": "straight front view rebuilt from the historical burgonet language (the master is a 3/4 lean): clear comb, front peak, symmetric cheek flares",
+      "icon": "icons/burgonet.png",
+      "sha256": "61ff20900171cb62c2d1e249945c4e803f3e2b291d6f3406f30e8c268e6b9f42"
+    },
+    {
+      "id": "zischagge",
+      "name": "Zischagge",
+      "class": "Sollers",
+      "rung": 4,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 3,
+        "evasion": 1
+      },
+      "hook": "dark · +20% Backstab",
+      "element": "dark",
+      "flavor": "A sliding nasal and cheek-guards, steel darkened from the road.",
+      "source": "historical/zischagge.png (unprefixed master, symmetrized to a front view, fitted to 1px padding, rivets and lining added)",
+      "icon": "icons/zischagge.png",
+      "sha256": "5bf35c73b585ae1c0de8bb52c474d08ce7dbcc3d0d1d34fb5a676c01f9f7a42d"
+    },
+    {
+      "id": "seers_hood",
+      "name": "Seer's Hood",
+      "class": "Seer",
+      "rung": 1,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 1,
+        "magic_defense": 1
+      },
+      "hook": "+10% Foretell",
+      "element": "",
+      "flavor": "Cool grey wool, a slate clasp scored with a single worn rune.",
+      "source": "v3: 3/4 rounded, longer grey-blue fine-wool hood, embroidered pale-thread trim band around the opening and along the hem, small brass clasp.",
+      "icon": "icons/seers_hood.png",
+      "sha256": "f2348772e3ff1e3f41f7e33f2e2660b6be54062061ea0ae65182264e8625a7e5",
+      "v3_redrawn": true
+    },
+    {
+      "id": "augurs_cap",
+      "name": "Augur's Cap",
+      "class": "Seer",
+      "rung": 2,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 1,
+        "magic": 1
+      },
+      "hook": "+10% Forewarn",
+      "element": "",
+      "flavor": "Felt packed tight, a leather band and a bronze pin for the omen-road.",
+      "source": "v1 new drawing, kept byte-identical",
+      "icon": "icons/augurs_cap.png",
+      "sha256": "0bde0f2525bf698ebdc2c43fb0b4865671dc4169e1d889796749b81adbddf1f7",
+      "keep_v1": true
+    },
+    {
+      "id": "rune_circlet",
+      "name": "Rune Circlet",
+      "class": "Seer",
+      "rung": 3,
+      "slot": "head",
+      "suggested_stats": {
+        "magic": 1,
+        "max_mp": 2
+      },
+      "hook": "+15% Twist of Fate",
+      "element": "",
+      "flavor": "A worked bronze brow-band, runes cut shallow and left unfilled.",
+      "source": "v2 circlet, band and front plate thinned by about 1px; stone, bronze/gold and placement kept",
+      "icon": "icons/rune_circlet.png",
+      "sha256": "dee079742b12ab81ef508b04d5d65c4d1bd3bdca43c930c0664679b0a7271310",
+      "keep_v1": true
+    },
+    {
+      "id": "stargazers_cowl",
+      "name": "Stargazer's Cowl",
+      "class": "Seer",
+      "rung": 4,
+      "slot": "head",
+      "suggested_stats": {
+        "defense": 1,
+        "magic": 1,
+        "magic_defense": 2
+      },
+      "hook": "starlight · +15% Prophecy",
+      "element": "starlight",
+      "flavor": "Heavy cloth and a bronze brow-band, cut for long watches under a clear sky.",
+      "source": "v3: 3/4 deep indigo cowl with a wide sweeping drape and lighter trim edge; tiny silver-stitched star points along the opening and the hem (embroidery, no glow).",
+      "icon": "icons/stargazers_cowl.png",
+      "sha256": "fcaa16417e2518d2850af8a7f8d342d39e2c9eca89e9821ebe9f87dc7b540d6f",
+      "v3_redrawn": true
+    }
+  ],
+  "v2b_note": "Rune Circlet band and front plate are about 1px thinner than v2. Worked bronze/gold, center stone and 1x readability are kept. v2 in /workspace/caldrona_lite_hats_v2_20261124/ was not modified.",
+  "v3_changes": {
+    "redrawn": [
+      "travelers_hood",
+      "cutpurse_hood",
+      "seers_hood",
+      "stargazers_cowl"
+    ],
+    "why": "v2b hoods were all front-on rings around a round black hole, so at 1x they read as donuts and looked alike.",
+    "how": "Hand-pixelled 3/4 empty-hood silhouettes (hoods_src/*.txt), set palette per hood, finished with the same v3_finish bevel/outline/drop shadow as the rest of the set.",
+    "v2b_backup": "_v2b_backup/ holds the v2b hood PNGs, manifest and review sheet. /workspace/caldrona_lite_hats_v2b_20261124/ was not modified."
+  }
+}
