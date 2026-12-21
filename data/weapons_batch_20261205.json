@@ -245,7 +245,7 @@
       "flavor": "A conch with a pearl-white lip.",
       "class": "Tidecaller",
       "icon": "tidecaller/pearl_lipped_conch.png",
-      "dest_sha256": "a9b84e26b810ee6a8f86e176d5d6ed4da25f857a6b0b1eba99fa55b3d3687cc2"
+      "dest_sha256": "675dd856adfb678ce649b7f78f8cb4ea494b2363f0f8df4a582ba6533a0dedea"
     },
     {
       "id": "verdigris_tide_bell",
@@ -323,7 +323,7 @@
       "flavor": "A pearl orb set in a crest of shell.",
       "class": "Tidecaller",
       "icon": "tidecaller/pearlcrest_orb.png",
-      "dest_sha256": "702b924881a0772d387e7fdf975a467dbd84ea7198b66afd060c196e1e78ad09"
+      "dest_sha256": "00e96ed8518350e1367456bb0e3e84aa1e82ce2dfd69e6b933012be14e45760e"
     },
     {
       "id": "spinners_blackthorn_wand",
