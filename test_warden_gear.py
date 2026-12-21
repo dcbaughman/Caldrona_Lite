@@ -47,18 +47,21 @@ class WardenGearTests(unittest.TestCase):
         self.assertEqual(CATALOG["topazsteel_vigil_pollaxe"].rung, 4)
         self.assertEqual(CATALOG["vigil_pavise"].rung, 4)
 
-    def test_no_current_job_can_wear_or_equip_them(self):
-        self.assertNotIn(WARDEN_JOB, JOBS)
+    def test_only_a_warden_can_wear_or_equip_them(self):
+        self.assertIn(WARDEN_JOB, JOBS)
+        # No costume sheet yet: battle and field art fall back to unbound.
         self.assertNotIn(WARDEN_JOB, OUTFIT_JOBS)
         for job in (*JOBS, None, "Unbound", "Cutpurse", "Saint Warrior", "Black Reliquary"):
             member = {"name": "Tester", "job": job, "hp": 10}
             for item_id, item in WARDEN_GEAR.items():
-                self.assertFalse(can_wear(member, item), (job, item_id))
+                allowed = job == WARDEN_JOB
+                self.assertEqual(can_wear(member, item), allowed, (job, item_id))
                 owned = {item_id: 1}
                 ok, message = equip(member, item.slot, item_id, owned, [member])
-                self.assertFalse(ok, (job, item_id))
-                self.assertIn("cannot equip", message)
-                self.assertNotIn("equipment", member)
+                self.assertEqual(ok, allowed, (job, item_id, message))
+                if not allowed:
+                    self.assertIn("cannot equip", message)
+                    self.assertNotIn("equipment", member)
 
     def test_existing_lineup_and_class_kits_are_untouched(self):
         self.assertEqual(len(SIGNATURE), 36)

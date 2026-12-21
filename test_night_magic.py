@@ -87,7 +87,7 @@ class NightMagicTests(unittest.TestCase):
         app._update_world(force=True)
         app._activate()
         self.assertEqual(app.astral_scene.stone, SENBRANKA)
-        self.assertEqual(app.astral_scene.paths, ("Saint",))
+        self.assertEqual(app.astral_scene.paths, ("Saint", "Ensifer", "Warden"))
 
     def test_legacy_reliquary_save_loads_under_the_new_name(self):
         case = test_battle_ui.BattleIntegrationTests()

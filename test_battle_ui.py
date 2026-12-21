@@ -51,7 +51,8 @@ class BattleIntegrationTests(unittest.TestCase):
                                  scene.player_art.frame({**character, "job": None}, "sword"))
                 outfit = self.app._field_costume(character)
                 original = self.app.world_frames[character["name"]]
-                self.assertNotEqual(outfit["down"][1].data(), original["down"][1].data())
+                pixels = lambda image: image.tk.call(image, "data")
+                self.assertNotEqual(pixels(outfit["down"][1]), pixels(original["down"][1]))
             for sprite, reference in zip(scene.party_sprites, (scene.hero, scene.temur)):
                 self.assertEqual((sprite.width(), sprite.height()), (scene.hero.width(), scene.hero.height()))
                 def visible_rows(image):
@@ -71,6 +72,24 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertIs(scene.party_sprites[0], scene.hero)
         self.assertIs(scene.party_sprites[1], scene.temur)
         scene.close()
+
+    def test_new_classes_fall_back_to_unbound_art(self):
+        from stats import RETRI, member
+        scene = self.app.battle
+        retri = member("Retri", RETRI)
+
+        def pixels(image):
+            return image.tk.call(image, "data")
+
+        for job in ("Corsair", "Ensifer", "Warden"):
+            retri["job"] = job
+            scene.start(BattleModel(ENEMIES[0], party=[retri]), 0)
+            self.assertIs(scene.party_sprites[0], scene.hero)
+            self.assertIs(self.app._field_costume(retri), self.app.world_frames["Retri"])
+            posed = scene.player_art.frame(retri, "sword")
+            plain = scene.player_art.frame({**retri, "job": None}, "sword")
+            self.assertEqual(pixels(posed), pixels(plain))
+            scene.close()
 
     def test_all_class_poses_keep_native_heads_and_load_in_viewer(self):
         import pygame

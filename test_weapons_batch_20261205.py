@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parent
 DATA = json.loads((ROOT / "data" / "weapons_batch_20261205.json").read_text(encoding="utf-8"))
 GEAR = DATA["weapons"]
 EQUIP_NAME_LIMIT = 24  # game_menu._short(name, 24)
-PLAYABLE = {"Tidecaller", "Weaver", "Saint"}
-NOT_YET_PLAYABLE = {"Limotex", "Ensifer", "Warden"}
+PLAYABLE = {"Tidecaller", "Weaver", "Saint", "Ensifer", "Warden"}
+NOT_YET_PLAYABLE = {"Limotex"}
 # Hashes Decorum shipped (manifest 2026-12-05). Byte for byte.
 ICON_SHA256 = {
     "driftwood_wand": "8ecff11d044b9c5743eb9ea371fd0d6443777f136a92d8e2e0e6ceb607cbd92a",

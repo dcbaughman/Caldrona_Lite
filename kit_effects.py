@@ -452,6 +452,9 @@ class KitMixin:
         kills = sum(1 for before, now in zip(health_before, self.health) if before > 0 and now <= 0)
         if kills:
             add_progress(member, "Ensifer", kills)
+        if job == "Corsair" and action in ("Attack", "Ability", "Crescendo"):
+            landed = sum(1 for before, now in zip(health_before, self.health) if now < before)
+            add_progress(member, "Corsair", landed)
         if action == "Crescendo":
             if job == "Tidecaller":
                 add_progress(member, "Tidecaller", sum(self.healed.values()))
