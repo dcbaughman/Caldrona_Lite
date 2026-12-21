@@ -294,6 +294,61 @@ def _signature_price(row, existing):
 def _icon_file(relative: str) -> Path:
     return Path(__file__).resolve().parent / "assets" / "items" / relative
 
+# Weapons 2026-12-21: Tidecaller whips and Weaver shears, by id in file order.
+# Each item is locked to its job. The Warden spears, Limotex daggers and
+# Ensifer falchions are art only ("stored_only" in the JSON) because those jobs
+# are not in Lite yet; this loader skips them. Does not depend on the Warden
+# (#9), Riqizaurkeis (#10), 2026-12-05 (#11) or weapons/hats (#12) loaders.
+WEAPONS_BATCH_20261221: dict[str, Equipment] = {}
+
+
+def _load_weapons_batch_20261221():
+    """Add the 8 wired items from ``data/weapons_batch_20261221.json``.
+
+    Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
+    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
+    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    no two-handed rule, so every item uses the weapon slot like any weapon.
+    """
+    path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261221.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Batch id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        # water/onyx/nox are not lineup element words; keep them on ``element`` only.
+        hook_parts = tuple(part for part in _parse_hook(hook)
+                           if not (element and part[0] == "note" and part[1].casefold() == element))
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                  "classes": (row["class"],),
+                                                  "basic_attack_fx": row.get("basic_attack_fx")}),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=hook_parts,
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        WEAPONS_BATCH_20261221[item.id] = item
+
 
 def _pack_description(row):
     if row["id"] == "practice_sword":
@@ -439,6 +494,51 @@ def _load_signature_lineup():
         SIGNATURE[lineup_id] = item
 
 
+WARDEN_JOB = "Warden"
+# Warden gear by id, in file order. The Warden job is not in classes.JOBS yet, so
+# ``can_wear`` refuses every current class. Caleb adds the class later.
+WARDEN_GEAR: dict[str, Equipment] = {}
+
+
+def _load_warden_gear():
+    """Add the Warden polearms and off-hands from ``data/warden_gear.json``.
+
+    These rows are separate from SIGNATURE so the 36-piece lineup and
+    ``class_kit`` stay as they were. Weapons store suggested numbers only.
+    Shields carry real bonuses, like the Wooden Shield. Hooks are parsed and
+    stored; none are applied.
+    """
+    path = Path(__file__).resolve().parent / "data" / "warden_gear.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Warden id {row['id']} is already in the catalog")
+        stats = row["suggested_stats"]
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],)})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=_signature_price(row, None),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=row.get("hook") or "",
+            element=row.get("element") or "",
+            hook_parts=_parse_hook(row.get("hook") or ""),
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        WARDEN_GEAR[item.id] = item
+
+
 RIQIZAURKEIS_JOB = "Riqizaurkeis"
 # Riqizaurkeis wands and reliquary off-hands by id, in file order.
 RIQIZAURKEIS_GEAR: dict[str, Equipment] = {}
@@ -493,4 +593,6 @@ def _load_riqizaurkeis_gear():
 
 _load_pack_equipment()
 _load_signature_lineup()
+_load_weapons_batch_20261221()
+_load_warden_gear()
 _load_riqizaurkeis_gear()
