@@ -1,6 +1,7 @@
 """Sunrest's guarded shelter and the western route around the mountain."""
 
 from dialogue import DialogueLine
+from ruins import BLOCKED as RUINS
 
 
 ENTRANCE = (32, 2)
@@ -24,7 +25,7 @@ class GrasslandInstance:
 
     def __init__(self):
         self.floor = {(x, y) for y in range(3, self.height - 1)
-                      for x in range(1, self.width - 1)} - FENCE - RIDGE - {KORWARD, SENBRANKA_TILE}
+                      for x in range(1, self.width - 1)} - FENCE - RIDGE - RUINS - {KORWARD, SENBRANKA_TILE}
 
     def walkable(self, px, py):
         return (int(px // 16), int(py // 16)) in self.floor

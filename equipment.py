@@ -115,7 +115,7 @@ CATALOG = {
                   weapon_type="dagger"),
         Equipment("shalehorn_crook", "Shalehorn Crook", "weapon", {"strength": 3, "magic": 3, "max_mp": 3},
                   "A Saint's weapon carved from Shalehorn's fallen horn.", jobs=("Saint",), basic_attack_fx="blunt_impact",
-                  weapon_type="staff"),
+                  weapon_type="staff", icon="weapons/shalehorn_crook.png"),
     )
 }
 STARTING_GEAR = {

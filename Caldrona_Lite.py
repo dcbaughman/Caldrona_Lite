@@ -16,6 +16,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from animation_lab import AnimationLab, CrescendoLab, EnemyMoveLab, PlayerMoveLab
+from ruins import BLOCKED as RUINS, FieldRuins
 from side_drift import DRIFT_HALL, DRIFT_ROOM, SideDrift
 from lower_workings import GREY_MASKS as WORKINGS_GREY, LowerWorkings, WORKINGS_FLOOR, WORKINGS_HEIGHT
 from cave_story import (CaveStory, fresh_story, old_story, load_world_strip,
@@ -1581,6 +1582,8 @@ class CaldronaLite:
         self.korward_faces = {direction: poses[1] for direction, poses in self._load_player("Korward").items()}
         self.cordon_art = {name: grass_image(f"cordon-{name}") for name in ("rail", "side", "gate")}
         self.cordon = Cordon(self, self.cordon_art, SCALE, self.korward_faces)
+        self.ruins = FieldRuins(self, ASSETS, SCALE, lambda path: tk.PhotoImage(
+            master=self.root, file=str(path)).zoom(SCALE))
         self.dialogue_actors["korward"] = (self.cordon.guard, KORWARD, self.korward_faces)
         self.grass_temur_actor = (self.grass_temur_item, (33, 4), temur_faces)
         self._update_world(force=True)
@@ -1618,7 +1621,7 @@ class CaldronaLite:
         if not state["outdoors"] and saved_tile in DEN_FLOOR and (state["in_chamber"] or not story.get("den_unsealed")):
             raise SaveError("This save has an invalid den location.")
         if not state["outdoors"] and story["entrance_collapsed"]:area.blocked.add(ENTRY)
-        if state["outdoors"] and (saved_tile in FENCE or saved_tile in RIDGE or saved_tile in (KORWARD, SENBRANKA_TILE)
+        if state["outdoors"] and (saved_tile in FENCE | RIDGE | RUINS or saved_tile in (KORWARD, SENBRANKA_TILE)
                                   or saved_tile == GATE and not state.get("cordon_open", False)):
             target = min(area.floor - {GATE}, key=lambda p: (abs(p[0]-saved_tile[0])+abs(p[1]-saved_tile[1]), p))
             state = dict(state, x=(target[0]+.5)*TILE, y=(target[1]+.5)*TILE)
@@ -2554,6 +2557,7 @@ class CaldronaLite:
         self.mine_story.render()
         self.side_drift.render(camera)
         self.lower_workings.render(camera)
+        self.ruins.render(camera)
         self.windehus.render(camera)
 
     def _position_overworld_boss(self, item, base, camera):
