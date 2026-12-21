@@ -1,0 +1,185 @@
+{
+  "package": "caldrona_lite_riqizaurkeis_gear_20261130",
+  "status": "Draft for Caleb. Locked to the Riqizaurkeis job. Not in class_kit, shops, loot or starting gear yet.",
+  "stat_note": "Stored suggestions on the signature-lineup scale (Seer wand / focus ladder). No live stat bonuses; suggested_magic_bonus is stored and not applied. Hooks are stored, not applied.",
+  "hook_note": "Placeholder hooks from Decorum for Caleb to tune. 'nox' is stored on element only.",
+  "weapons": [
+    {
+      "id": "mourners_ash_wand",
+      "name": "Mourner's Ash Wand",
+      "type": "wand",
+      "slot": "weapon",
+      "rung": 1,
+      "rung_label": "early find",
+      "hook": "+10% Mourner's Veil",
+      "element": null,
+      "suggested_stats": {
+        "ATK": 2,
+        "SPD": 1,
+        "REACH": 0,
+        "PEN": 1
+      },
+      "suggested_magic_bonus": 2,
+      "bonuses": {},
+      "flavor": "Pale mourning ash, worn smooth at the grip.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/mourners_ash_wand.png",
+      "dest_sha256": "c3d96f5499284f674ec8e38d4900edad470fd936f8542062e07e8d461c3889cb"
+    },
+    {
+      "id": "cypress_grave_wand",
+      "name": "Cypress Grave Wand",
+      "type": "wand",
+      "slot": "weapon",
+      "rung": 2,
+      "rung_label": "mid",
+      "hook": "+10% Grave Weight",
+      "element": null,
+      "suggested_stats": {
+        "ATK": 2,
+        "SPD": 1,
+        "REACH": 0,
+        "PEN": 1
+      },
+      "suggested_magic_bonus": 3,
+      "bonuses": {},
+      "flavor": "Dark graveyard cypress, heavy for its length.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/cypress_grave_wand.png",
+      "dest_sha256": "4f7ea057db9411a8fb0754994c6a8f701d144f1847f913e5912cd88cb2bea4cb"
+    },
+    {
+      "id": "tithe_iron_hornbeam_wand",
+      "name": "Tithe-Iron Hornbeam Wand",
+      "type": "wand",
+      "slot": "weapon",
+      "rung": 3,
+      "rung_label": "mid-late",
+      "hook": "+15% Hollow Tithe",
+      "element": null,
+      "suggested_stats": {
+        "ATK": 2,
+        "SPD": 1,
+        "REACH": 0,
+        "PEN": 1
+      },
+      "suggested_magic_bonus": 3,
+      "bonuses": {},
+      "flavor": "Hornbeam bound in tithe-iron bands.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/tithe_iron_hornbeam_wand.png",
+      "dest_sha256": "16826819b776c5df78eee4afb89ceffcc16514e3786ce5db7e342316803520f9"
+    },
+    {
+      "id": "sepulchre_wand",
+      "name": "Sepulchre Wand",
+      "type": "wand",
+      "slot": "weapon",
+      "rung": 4,
+      "rung_label": "late prize",
+      "hook": "nox · +15% Retribution",
+      "element": "nox",
+      "suggested_stats": {
+        "ATK": 3,
+        "SPD": 1,
+        "REACH": 0,
+        "PEN": 2
+      },
+      "suggested_magic_bonus": 4,
+      "bonuses": {},
+      "flavor": "Riqizaurkeis's signature. Cold as a sealed tomb.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/sepulchre_wand.png",
+      "dest_sha256": "b87c4b298799a0a2c9d862356b359e5348d3e5521527e36ecaa172c96eaaa1d4"
+    },
+    {
+      "id": "iron_banded_casket",
+      "name": "Iron-Banded Casket",
+      "type": "reliquary",
+      "slot": "shield",
+      "rung": 1,
+      "rung_label": "early find",
+      "hook": "+10% Lid Shut",
+      "element": null,
+      "suggested_stats": {
+        "ATK": 0,
+        "SPD": 0,
+        "REACH": 0,
+        "PEN": 0
+      },
+      "suggested_magic_bonus": 2,
+      "bonuses": {},
+      "flavor": "A small iron-banded casket carried in the off hand.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/iron_banded_casket.png",
+      "dest_sha256": "e6c2263b2c6d2ccedd8948de2d09268abddce9169c85b76963c8c86eebcab887",
+      "hook_note": "Lid Shut stores +10%"
+    },
+    {
+      "id": "pewter_pyx",
+      "name": "Pewter Pyx",
+      "type": "reliquary",
+      "slot": "shield",
+      "rung": 2,
+      "rung_label": "mid",
+      "hook": "+10% Ashen Hush",
+      "element": null,
+      "suggested_stats": {
+        "ATK": 0,
+        "SPD": 0,
+        "REACH": 0,
+        "PEN": 0
+      },
+      "suggested_magic_bonus": 3,
+      "bonuses": {},
+      "flavor": "A dull pewter pyx that keeps a pinch of ash.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/pewter_pyx.png",
+      "dest_sha256": "b580bbf3bf4afdcf555968a2f43c19081b00e0f5a21a6e2953157c0f5864ca87"
+    },
+    {
+      "id": "silver_chasse_reliquary",
+      "name": "Silver Chasse Reliquary",
+      "type": "reliquary",
+      "slot": "shield",
+      "rung": 3,
+      "rung_label": "mid-late",
+      "hook": "nox · +MAG",
+      "element": "nox",
+      "suggested_stats": {
+        "ATK": 0,
+        "SPD": 0,
+        "REACH": 0,
+        "PEN": 0
+      },
+      "suggested_magic_bonus": 4,
+      "bonuses": {},
+      "flavor": "A house-shaped silver chasse with a sealed lid.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/silver_chasse_reliquary.png",
+      "dest_sha256": "e91341d8aef6e4dfdf2df41b564f7234ad434ede641192763eb8a5023132c111"
+    },
+    {
+      "id": "black_reliquary",
+      "name": "Black Reliquary",
+      "type": "reliquary",
+      "slot": "shield",
+      "rung": 4,
+      "rung_label": "late prize",
+      "hook": "nox · +Twin Reliquary",
+      "element": "nox",
+      "suggested_stats": {
+        "ATK": 0,
+        "SPD": 0,
+        "REACH": 0,
+        "PEN": 0
+      },
+      "suggested_magic_bonus": 6,
+      "bonuses": {},
+      "flavor": "Riqizaurkeis's signature. The order's black reliquary.",
+      "class": "Riqizaurkeis",
+      "icon": "riqizaurkeis/black_reliquary.png",
+      "dest_sha256": "820b69f47f112c372976f1ff0501aaa8ac578a5dccd8545681a772698a334af6"
+    }
+  ]
+}
