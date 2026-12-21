@@ -50,7 +50,7 @@ ICON_SHA256 = {
     "reedcutters_sickle": "6ac5475f3dc5a323b63b0afe3138e9fe48003b8323eb9f37f675b5a0e3b009b5",
     "peatcutters_billhook": "6adc56cb6a17f5e7f2fedaa71abf4a06ebf3ad6f223a576bb596c791c291e640",
     "silt_honed_sickle": "e2ccda7501a79fbed8a7da959349ca4d24b2467b3f510b01ad4f2c5df28cc8c0",
-    "mirestone_sickle": "bb0c24955cabfb246c5ee66062b7b4d924c7a823bb196bf948872e98a0f6b61b",
+    "mirestone_sickle": "68bb409dbc049b07e5316ce016aa43f172fbe516d564831ea844862afcebe5df",
     "drillmasters_rapier": "0ba76e59dc56f90d148ce8073735224cd76a5cf0fdd9bc0fc178d4a44901a12c",
     "cuphilt_rapier": "9a23843f8b6a5359a3277cc53d88aef13194b1c21691266ab3abad0f0c39999f",
     "swept_hilt_rapier": "3a35c123ea85106ffb212da7fb7d21401c6a0d40f2082424beb59121b80e786b",

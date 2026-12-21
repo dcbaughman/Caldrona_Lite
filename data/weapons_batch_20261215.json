@@ -880,7 +880,7 @@
       "rung": 4,
       "draft_hook": "earth · +20% Quake",
       "path": "assets/items/limotex/mirestone_sickle.png",
-      "dest_sha256": "bb0c24955cabfb246c5ee66062b7b4d924c7a823bb196bf948872e98a0f6b61b",
+      "dest_sha256": "68bb409dbc049b07e5316ce016aa43f172fbe516d564831ea844862afcebe5df",
       "why": "No Limotex job in classes.JOBS on main"
     },
     {
