@@ -116,6 +116,20 @@ CATALOG = {
         Equipment("shalehorn_crook", "Shalehorn Crook", "weapon", {"strength": 3, "magic": 3, "max_mp": 3},
                   "A Saint's weapon carved from Shalehorn's fallen horn.", jobs=("Saint",), basic_attack_fx="blunt_impact",
                   weapon_type="staff", icon="weapons/shalehorn_crook.png"),
+        # Found in the Old Waterway.
+        Equipment("sluice_ring", "Sluice Ring", "accessory", {"max_mp": 5, "magic": 1},
+                  "A keeper's ring. Its blue stone is always wet.", icon="goods/sapphire.png"),
+        Equipment("barrel_buckler", "Barrel Buckler", "shield", {"defense": 3, "agility": -1},
+                  "A lid off one of the Dregs' barrels. FOUR GOLD is still chalked on it.",
+                  icon="armor/wooden_buckler.png"),
+        Equipment("siltwalkers", "Siltwalkers", "accessory", {"evasion": 3, "agility": 1},
+                  "Waxed boots for bad water. Immune to Poison.",
+                  icon="goods/leather_strips.png", status_immunities=("poison",)),
+        Equipment("mossheart_charm", "Mossheart Charm", "accessory", {"max_hp": 12, "magic_defense": 2},
+                  "Green stone from the drowned vault. The moss on it never dries.", icon="goods/emerald.png"),
+        Equipment("sumpmaw_hide", "Sumpmaw Hide", "armor", {"defense": 3, "magic_defense": 2},
+                  "Thick, damp and slow to burn. Cuts incoming fire damage by 25%.",
+                  icon="armor/leather_jerkin.png", fire_resistance=25),
     )
 }
 STARTING_GEAR = {
@@ -294,6 +308,61 @@ def _signature_price(row, existing):
 def _icon_file(relative: str) -> Path:
     return Path(__file__).resolve().parent / "assets" / "items" / relative
 
+# Weapons 2026-12-21: Tidecaller whips and Weaver shears, by id in file order.
+# Each item is locked to its job. The Warden spears, Limotex daggers and
+# Ensifer falchions are art only ("stored_only" in the JSON) because those jobs
+# are not in Lite yet; this loader skips them. Does not depend on the Warden
+# (#9), Riqizaurkeis (#10), 2026-12-05 (#11) or weapons/hats (#12) loaders.
+WEAPONS_BATCH_20261221: dict[str, Equipment] = {}
+
+
+def _load_weapons_batch_20261221():
+    """Add the 8 wired items from ``data/weapons_batch_20261221.json``.
+
+    Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
+    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
+    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    no two-handed rule, so every item uses the weapon slot like any weapon.
+    """
+    path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261221.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Batch id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        # water/onyx/nox are not lineup element words; keep them on ``element`` only.
+        hook_parts = tuple(part for part in _parse_hook(hook)
+                           if not (element and part[0] == "note" and part[1].casefold() == element))
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                  "classes": (row["class"],),
+                                                  "basic_attack_fx": row.get("basic_attack_fx")}),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=hook_parts,
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        WEAPONS_BATCH_20261221[item.id] = item
+
 
 def _pack_description(row):
     if row["id"] == "practice_sword":
@@ -441,3 +510,4 @@ def _load_signature_lineup():
 
 _load_pack_equipment()
 _load_signature_lineup()
+_load_weapons_batch_20261221()

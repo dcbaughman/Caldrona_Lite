@@ -10,6 +10,7 @@ from crescendo import MAX_CHARGE, choices_for
 from classes import JOBS
 from depths import DEN_CHESTS
 from lower_workings import PAGES, RUBBINGS, STAGES
+import waterway_map
 
 VERSION = 1
 FIELDS = ('x','y','direction','hp','potions','gold','level','xp','party','supplies',
@@ -36,6 +37,10 @@ def capture(app):
     state['bazaar_bought'] = sorted(app.bazaar_bought)
     state['encounter_steps'] = app.encounters.steps_left
     state['cave_story'] = deepcopy(app.cave_story)
+    # The Old Waterway has shrines of its own, so a journey can be kept down there.
+    town = getattr(app, 'windehus', None)
+    if getattr(app, 'in_town', False) and town is not None and town.deep.inside:
+        state['below'] = 'waterway'
     return state
 
 def validate(state):
@@ -53,6 +58,8 @@ def validate(state):
     for key in ('x','y'):
         if type(state[key]) not in (int,float) or not math.isfinite(state[key]) or not 0 <= state[key] < 10000:
             raise SaveError('Invalid save position.')
+    if 'below' in state and (state['below'] != 'waterway' or not state['outdoors']):
+        raise SaveError('Invalid save position.')
     if state['direction'] not in ('up','down','left','right') or state['temur_story'] not in ('waiting','joined','declined','searching'):
         raise SaveError('Invalid journey state.')
     for key in MAP_FIELDS:
@@ -99,6 +106,8 @@ def validate(state):
                        'broken_support', 'corrupted_seal')
         if not isinstance(story.get('inspected'), list) or any(name not in discoveries for name in story['inspected']):
             raise SaveError('Invalid mining discoveries.')
+        if type(story.get('mill_reunion', False)) is not bool:
+            raise SaveError('Invalid mill reunion progress.')
         if type(story.get('trail_search', False)) is not bool:
             raise SaveError('Invalid trail search progress.')
         flags = ('den_unsealed', 'den_cleared', 'black_stone_attuned', 'black_stone_claimed', 'white_stone_seen')
@@ -107,6 +116,8 @@ def validate(state):
         chests = story.get('depths_chests', [])
         if not isinstance(chests, list) or any(not isinstance(chest, str) or chest not in DEPTHS_CHEST_IDS for chest in chests):
             raise SaveError('Invalid Depths treasure progress.')
+        if 'waterway' in story and not waterway_map.valid_progress(story['waterway']):
+            raise SaveError('Invalid Old Waterway progress.')
         workings = story.get('workings')
         if workings is not None:
             if (not isinstance(workings, dict) or workings.get('stage') not in STAGES

@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import math
 import random
 import tkinter as tk
+from dialogue import portrait_icon
 from stats import RETRI, RETRI_HP_PER_LEVEL, grow
 from classes import OUTFIT_JOBS, current_job
 from equipment import equipment_crit_bonus, item_for, resist_fire, stat_bonus, stat_value, worn_id
@@ -23,7 +24,8 @@ from ember_wyvern_fx import (ATTACK_TIMING as WYVERN_ATTACK_TIMING, PHASE_NAMES 
                              TRANSITION_SECONDS as WYVERN_REVEAL_SECONDS, EmberWyvernArt,
                              attack as draw_wyvern_attack, ground_flare)
 from brood_fx import BROOD_DURATION, BroodSilk, brood_shade
-from enemy_motion import BROOD_SHADE_STEPS, enemy_pose_frame, idle_offset, load_brood_shades, load_enemy_frames
+from enemy_motion import (BROOD_SHADE_STEPS, enemy_pose_frame, idle_offset, load_brood_shades, load_enemy_frames,
+                          load_enemy_sprite)
 from research import ATTACK_MULTIPLIERS, LESSONS
 from abilities import RESEARCH_FX, frame_index, learned_abilities, lesson_variant, strike_variant
 from arrow_fx import FLIGHT_MS, TAG as BOW_SHOT_TAG, draw_shot
@@ -246,7 +248,41 @@ EMBER_WYVERN = Enemy("Ember Wyvern", "ember-wyvern.png", 120, (14, 18), 3, 28, "
                     strength=12, defense=3, magic_defense=2, agility=7, luck=8, pursuit=8,
                     fire_damage_percent=50, status_immunities=("frozen",), level=5)
 
-ENEMY_ROSTER = (*ENEMIES, *GRASSLAND_ENEMIES, *DEPTHS_ENEMIES, SPIDERLING, DEN_MOTHER, SHALEHORN, EMBER_WYVERN)
+# The Old Waterway under Windehus (waterway.py). Tuned for a party around level 12: at that level it can
+# take four or five of these fights between shrines. The gang wants about 13, and Sumpmaw about 15.
+# Murklings are the foul water itself.
+WATERWAY_BEASTS = (
+    Enemy("Drain Toad", "drain-toad.png", 158, (32, 38), 1, 32, "tongue lashes", mp=4, strength=19, defense=4,
+          agility=12, evasion=3, accuracy=6, fire_damage_percent=125, status_immunities=("poison",), level=12),
+    Enemy("Bilge Rat", "bilge-rat.png", 142, (34, 40), 0, 30, "bites", mp=4, strength=19, defense=3, agility=16, luck=9,
+          evasion=6, accuracy=8, level=12),
+)
+MURKLING = Enemy("Murkling", "murkling.png", 180, (31, 37), 3, 40, "slaps", mp=6, strength=18, defense=4, magic=18,
+                 magic_defense=6, agility=10, status_immunities=("poison",), level=12, physical_damage_percent=75)
+DREG_LOOKOUT = Enemy("Dreg Lookout", "dreg-thief.png", 151, (33, 39), 1, 38, "slashes", mp=4, strength=19, defense=3,
+                     agility=15, luck=9, evasion=5, accuracy=8, level=12)
+VETCH = Enemy("Vetch", "dreg-vetch.png", 396, (34, 40), 2, 95, "swings", mp=8, strength=21, defense=5, magic=19,
+              magic_defense=7, agility=14, luck=10, accuracy=8, level=14)
+DREG_BRUISER = Enemy("Dreg Bruiser", "dreg-bruiser.png", 300, (37, 44), 2, 55, "swings", mp=4, strength=23,
+                     defense=6, agility=10, accuracy=6, level=13)
+DREG_GANG = (VETCH, DREG_BRUISER, DREG_LOOKOUT)
+
+SUMPMAW = Enemy("Sumpmaw", "sumpmaw.png", 1150, (53, 63), 3, 230, "tongue lashes", 12, 26, 8, 12, 9, 14, 8, 0, 8,
+                level=15, fire_damage_percent=125, status_immunities=("poison", "frozen", "webbed"))
+SUMPLING = Enemy("Sumpling", "drain-toad.png", 100, (30, 36), 0, 0, "nips", strength=18, agility=13,
+                 fire_damage_percent=125, status_immunities=("poison",), level=12)
+
+
+def waterway_encounter(rng, danger, party_size, foul=True, gang_gone=False):
+    """Who comes out of the dark: fewer kinds of them once the gang has left and the water is clean."""
+    pool = [*WATERWAY_BEASTS, *((MURKLING,) if foul else ()), *(() if gang_gone else (DREG_LOOKOUT,))]
+    if party_size <= 1 or rng.random() < .3:
+        return [rng.choice(pool)]
+    return rng.sample(pool, 3 if danger >= 2 and len(pool) > 2 and rng.random() < .2 else 2)
+
+
+ENEMY_ROSTER = (*ENEMIES, *GRASSLAND_ENEMIES, *DEPTHS_ENEMIES, SPIDERLING, DEN_MOTHER, SHALEHORN, EMBER_WYVERN,
+                *WATERWAY_BEASTS, MURKLING, DREG_LOOKOUT, DREG_BRUISER, VETCH, SUMPLING, SUMPMAW)
 
 
 class BattleModel(KitMixin):
@@ -1169,6 +1205,150 @@ class DenMotherBattle(BattleModel):
         self._check_outcome()
 
 
+class SumpmawBattle(BattleModel):
+    """The toad in the drain. It swallows a breath and holds it for a turn before it jumps: guard, or
+    hit it hard enough to knock the wind out of it. Below half it starts drinking its own bad water."""
+
+    TONGUE_LASH = EnemySkill("Tongue Lash", "sollers_venom_edge", rank=3)
+    FOUL_SPRAY = EnemySkill("Foul Spray", "sollers_smoke_spark")
+    CROAK = EnemySkill("Croak", "unbound_quarry_echo")
+    SWELL = EnemySkill("Swell (windup)", "seer_mist_ray")
+    BELLY_FLOP = EnemySkill("Belly Flop", "unbound_quarry_echo", rank=5)
+    WINDED = EnemySkill("Winded", "seer_mist_ray", rank=5)
+    DRINK = EnemySkill("Drink Deep", "seer_mist_ray")
+    NIP = EnemySkill("Nip", "sollers_venom_edge", rank=3)
+    FLOP_DAMAGE = 134
+    SPRAY_DAMAGE = 37
+    BREAK_DAMAGE = 250                   # this much in one breath and it can't hold it
+    DRINKS = 2
+
+    def __init__(self, hp=MAX_HP, potions=MAX_POTIONS, **kwargs):
+        super().__init__(SUMPMAW, hp, potions, **kwargs)
+        self.enemies.extend((SUMPLING, SUMPLING))
+        self.health.extend((0, 0))
+        self.enemy_turns.extend((0, 0))
+        self.enemy_mp.extend((0, 0))
+        self.stage = 1
+        self.swollen_at = None           # its HP when it took the breath, while it holds it
+        self.croaks = set()
+        self.drinks = 0
+        self.beat = 0                    # how far through lash, spray and swell it has come
+        self.drank_at = None
+
+    def _check_outcome(self):
+        if self.health[0] * 2 <= SUMPMAW.hp:
+            self.stage = 2
+        super()._check_outcome()
+
+    @property
+    def swollen(self):
+        return self.swollen_at is not None
+
+    @property
+    def winded(self):
+        """It has been hit hard enough since it took the breath."""
+        return self.swollen and self.swollen_at - self.health[0] >= self.BREAK_DAMAGE
+
+    def tell(self):
+        """What the party can see coming, in place of asking for a command."""
+        if self.winded:
+            return "Sumpmaw is losing its breath!"
+        if self.swollen:
+            left = self.BREAK_DAMAGE - (self.swollen_at - self.health[0])
+            return f"Sumpmaw holds its breath. Guard, or deal {left} more damage to knock it out!"
+        return None
+
+    def next_enemy_skill(self, index):
+        if index:
+            return self.NIP
+        if self.swollen:
+            return self.WINDED if self.winded else self.BELLY_FLOP
+        if self.enemy_turns[0] and self.stage not in self.croaks and not all(self.health[1:]):
+            return self.CROAK
+        if self.stage == 2 and self.drinks < self.DRINKS and self.beat % 3 == 0 and self.drank_at != self.beat:
+            return self.DRINK
+        return (self.TONGUE_LASH, self.SWELL, self.FOUL_SPRAY)[self.beat % 3]
+
+    def enemy_intent(self, index):
+        if index == 0 and self.swollen:
+            return "Winded" if self.winded else "Belly Flop · Guard!"
+        return self.next_enemy_skill(index).name
+
+    def _summon(self):
+        for i in range(1, len(self.enemies)):
+            if self.health[i] == 0:
+                self.health[i] = SUMPLING.hp
+                self.enemy_turns[i] = 0
+                if self.ctb is not None:
+                    key = ("enemy", i)
+                    self.ctb.ready[key] = self.ctb.tick + recovery(self.ctb.agility[key])
+
+    def _strike(self, index, damage, *, single_target=True):
+        key, ally = ("party", index), self.party[index]
+        if single_target and self._misses_in_darkness(("enemy", self.attacker), key):
+            return 0
+        reduction = max(self.wards.get(index, 0), 50 if index in self.guarded else 0)
+        damage = max(1, damage - stat_value(ally, "defense"))
+        damage = max(1, damage * (100 - reduction) // 100)
+        damage = self._take_party_damage(index, damage, clip=True, single_target=single_target)
+        self.statuses.remove(key, "frozen")
+        self.hits[index] = damage
+        return damage
+
+    def _reply(self, attacker=None):
+        self.pending_reply = False
+        self.attacker = 0 if attacker is None else attacker
+        skill = self.enemy_skill = self.next_enemy_skill(self.attacker)
+        self.enemy_turns[self.attacker] += 1
+        self.action_rank = skill.rank
+        self.effect, self.hits, self.damage = "enemy", {}, 0
+        living = [i for i, ally in enumerate(self.party) if ally["hp"] > 0]
+        self.defender = living[0]
+        record_observation(self.party, skill.name)
+        if skill in (self.TONGUE_LASH, self.FOUL_SPRAY, self.SWELL):
+            self.beat += 1
+        if skill is self.CROAK:
+            self._summon()
+            self.croaks.add(self.stage)
+            self.message = "Croak! Two more pairs of eyes come up out of the pool."
+        elif skill is self.SWELL:
+            self.swollen_at = self.health[0]
+            self.message = "Sumpmaw swallows a huge breath and holds it. Guard!"
+        elif skill is self.WINDED:
+            self.swollen_at = None
+            self.message = "The breath goes out of Sumpmaw in one long belch. It sags, winded."
+        elif skill is self.BELLY_FLOP:
+            self.swollen_at = None
+            for i in living:
+                self._strike(i, self.FLOP_DAMAGE, single_target=False)
+            self.effect = "tremor"
+            self.message = "Belly Flop! The whole pool jumps."
+        elif skill is self.DRINK:
+            self.drinks += 1
+            self.drank_at = self.beat
+            healed = min(SUMPMAW.hp - self.health[0], SUMPMAW.hp * 8 // 100)
+            self.health[0] += healed
+            self.message = f"Sumpmaw drinks deep and regains {healed} HP."
+        elif skill is self.FOUL_SPRAY:
+            sick = [self.party[i]["name"] for i in living
+                    if self._strike(i, self.SPRAY_DAMAGE, single_target=False)
+                    and self.apply_status(("party", i), "poison", .4)]
+            self.message = "Foul Spray soaks the party!" + (f" {' and '.join(sick)} poisoned!" if sick else "")
+        else:
+            self.defender = target = self.rng.choice(living)
+            self.damage = self._strike(target, self.rng.randint(*self.enemies[self.attacker].attack))
+            if self._kit_redirect:
+                self.defender, self.damage = self._kit_redirect
+            name = self.party[self.defender]["name"]
+            self.message = (f"{skill.name} hits {name} for {self.damage}!" if self.damage
+                            else f"{skill.name} misses {name} in the darkness.")
+        self.damage = self.damage or sum(self.hits.values())
+        self._check_outcome()
+
+
+SUMMONERS = (DenMotherBattle, SumpmawBattle)      # their first enemy is the boss; the rest come and go
+
+
 class EmberWyvernBattle(BattleModel):
     """The mountain spirit's binding gives way as the Wyvern loses HP."""
 
@@ -1470,6 +1650,8 @@ class BattleScene:
             for pattern in ("depths-abandoned-adventurer-glow-{}.png",
                             "depths-abandoned-halberdier-glow-{}.png")
         )
+        self.named_backgrounds = {}            # {name: its three glow frames}, once fought in front of
+        self.swollen_sumpmaw = None
         self.next_depths_background = 0
         self.background_rng = random.Random()
         self.background_bag = []
@@ -1495,7 +1677,8 @@ class BattleScene:
         self._fx_item = None
         self._camera_offset = (0, 0)
 
-    def start(self, model, now, *, outdoors=False, in_depths=False):
+    def start(self, model, now, *, outdoors=False, in_depths=False, backdrop=None):
+        """backdrop names a place's own picture, <name>-glow-0..2.png in assets/battle."""
         self.crescendo_fx.clear(self)
         self.shalehorn_fx.clear()
         self.darkness_silence_fx.clear(self)
@@ -1505,6 +1688,12 @@ class BattleScene:
             self.glow_frames = self.backgrounds[2]
             if self.wyvern_art is None:
                 self.wyvern_art = EmberWyvernArt(self.canvas, self.battle_assets, self.enemies[EMBER_WYVERN.sprite])
+        elif backdrop is not None:
+            if backdrop not in self.named_backgrounds:
+                self.named_backgrounds[backdrop] = [
+                    tk.PhotoImage(master=self.canvas, file=str(self.battle_assets / f"{backdrop}-glow-{i}.png"))
+                    for i in range(3)]
+            self.glow_frames = self.named_backgrounds[backdrop]
         elif outdoors:
             self.glow_frames = [self.grassland_background] * 3
         elif in_depths or isinstance(model, DenMotherBattle):
@@ -1564,6 +1753,11 @@ class BattleScene:
         wyvern = isinstance(model, EmberWyvernBattle)
         if isinstance(model, DenMotherBattle):
             self.enemy_positions = [(230, 177), (363, 140), (373, 243)]
+        elif isinstance(model, SumpmawBattle):
+            self.enemy_positions = [(214, 212), (404, 158), (436, 266)]
+            if self.swollen_sumpmaw is None:
+                self.swollen_sumpmaw = load_enemy_sprite(c, self.battle_assets,
+                                                         replace(SUMPMAW, sprite="sumpmaw-swollen.png"))
         elif isinstance(model, ShalehornBattle):
             self.enemy_positions = [(270, 190)]
         elif wyvern:
@@ -1719,6 +1913,8 @@ class BattleScene:
             message = f"{m.party[m.actor]['name']} draws the bow."
         if isinstance(m,ShalehornBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
             message=m.tell()
+        if isinstance(m, SumpmawBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
+            message = m.tell() or message
         if (isinstance(m, DenMotherBattle) and self.phase == "command"
                 and not self.item_menu and not self.ability_menu and m.embrace_target in m._webbed()):
             message = f"Death Embrace looms over {m.party[m.embrace_target]['name']}."
@@ -1749,7 +1945,7 @@ class BattleScene:
         if self._crescendo_badge_visible():
             self._draw_crescendo_badge(tags)
         c.create_text(326, 425, text="ENEMY", anchor="w", fill="#80eaf5", font=self.font(17), tags=tags)
-        den_boss = isinstance(m, DenMotherBattle) and m.target == 0
+        den_boss = isinstance(m, SUMMONERS) and m.target == 0
         c.create_text(326, 458, text=m.enemy.name + (f" · {chr(65+m.target)}" if len(m.enemies)>1 and not den_boss else ""), anchor="w", width=172,
                       fill="#ffffff", font=self.font(18), tags=tags)
         enemy_hp = self.crescendo_fx.starting_enemy_hp[m.target] if windup else m.enemy_hp
@@ -1835,6 +2031,7 @@ class BattleScene:
                     self.phase, self.phase_at = "last_brood", now
                     self._sync_party_sprites()
                     return
+            if isinstance(m, SUMMONERS):
                 self._sync_brood()
             if m.enemy_skill:
                 lesson_id=m.enemy_skill.animation
@@ -1911,7 +2108,8 @@ class BattleScene:
                 if cache_key not in self._turn_icons:
                     image = self.member_portrait(name) if self.member_portrait else self.party_sprites[index]
                     if image is not None:
-                        self._turn_icons[cache_key] = image.subsample(max(1, math.ceil(max(image.width(),image.height())/24)))
+                        factor = max(1, math.ceil(max(image.width(), image.height()) / 24))
+                        self._turn_icons[cache_key] = portrait_icon(image, factor)
                 image = self._turn_icons.get(cache_key)
                 if image is not None:
                     c.create_image(924, y+14, image=image, tags=tags)
@@ -1919,7 +2117,7 @@ class BattleScene:
                     c.create_text(924, y+14, text=name[:2], fill="#d4dce0", font=small_font, tags=tags)
             else:
                 foe=m.enemies[index]
-                boss = ((isinstance(m, DenMotherBattle) and index == 0) or
+                boss = ((isinstance(m, SUMMONERS) and index == 0) or
                         (foe.loot is not None and foe.loot.rank == "Boss"))
                 c.create_text(924, y+14, text="BOSS" if boss else f"MON {chr(65+index)}",
                               fill="#c9ad87" if boss else "#c2b3aa", font=small_font, tags=tags)
@@ -2567,6 +2765,8 @@ class BattleScene:
                 pose = self.enemy_frames[foe.sprite][pose_index]
                 if isinstance(self.model, EmberWyvernBattle):
                     pose = self.wyvern_art.pose(self.model.stage)
+                if i == 0 and isinstance(self.model, SumpmawBattle) and self.model.swollen:
+                    pose = self.swollen_sumpmaw
                 if i == 0 and isinstance(self.model, DenMotherBattle) and self.model.brood_consumed:
                     shade = brood_shade(now - self.phase_at) if self.phase == "last_brood" else BROOD_SHADE_STEPS
                     if shade:
@@ -2742,7 +2942,7 @@ class BattleScene:
         self._end_action(now)
 
     def _finish_action(self, now):
-        if isinstance(self.model, DenMotherBattle):
+        if isinstance(self.model, SUMMONERS):
             self._sync_brood()
         if self.model.outcome:
             self.shalehorn_fx.clear()
@@ -2850,7 +3050,7 @@ class BattleScene:
             if name not in self.reward_portraits:
                 portrait = self.member_portrait(name) if self.member_portrait else None
                 if portrait is not None:
-                    self.reward_portraits[name] = portrait.subsample(2)
+                    self.reward_portraits[name] = portrait_icon(portrait, 2)
             image = self.reward_portraits.get(name, self.party_sprites[i])
             if image is not None:
                 c.create_image(110, y + 10, image=image, tags=self.TAG)

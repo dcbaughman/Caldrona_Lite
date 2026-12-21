@@ -1,0 +1,215 @@
+"""Asset checks that complement viewing the cast in motion and in dialogue."""
+import tkinter as tk
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from classes import OUTFIT_JOBS
+from field_actors import BEATS_PER_TILE, HEIGHT, PHASES, STEP_SECONDS, stack, stand, walk_frame
+from prepare_field_cast import build
+from dialogue import DialogueBox, portrait_icon
+
+ASSETS = Path(__file__).resolve().parent / "assets"
+NAMES = "retri temur miller branto korward larvel rando hesk theo merren".split()
+
+
+class FieldArtTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tk.Tk()
+        cls.root.withdraw()
+        cls.addClassCleanup(cls.root.destroy)
+
+    def test_portraits(self):
+        for name in NAMES:
+            with self.subTest(name=name):
+                portrait = tk.PhotoImage(master=self.root, file=str(ASSETS / "portraits/cast" / f"{name}.png"))
+                self.assertEqual((portrait.width(), portrait.height()), (128, 128))
+                for x in (0, 127):
+                    for y in (0, 1, 2, 3, 4, 5):
+                        self.assertEqual(portrait.get(x, y), (0, 126, 128))
+                        self.assertFalse(portrait.transparency_get(x, y))
+
+    def test_party_miniatures(self):
+        box = DialogueBox(None, self.root, None)
+        for hero in ("retri", "temur"):
+            image = box.portrait(ASSETS / "portraits/cast" / f"{hero}.png", None)
+            for factor, side in ((2, 64), (6, 22)):
+                icon = portrait_icon(image, factor)
+                self.assertEqual((icon.width(), icon.height()), (side, side))
+                self.assertNotEqual(icon.tk.call(icon, "data", "-format", "png"),
+                                    image.tk.call(image.subsample(factor), "data", "-format", "png"))
+
+    def test_boots_stand_on_the_floor_row_of_the_tile(self):
+        atlas = tk.PhotoImage(master=self.root, file=str(ASSETS / "field-cast" / "retri.png"))
+        for boots in (HEIGHT - 1, HEIGHT - 3):
+            pose = tk.PhotoImage(master=self.root, width=16, height=HEIGHT)
+            pose.tk.call(pose, "copy", atlas, "-from", 0, 0, 16, boots + 1)
+            picture = stand(self.root, pose)
+            bottom = max(y for y in range(picture.height())
+                         if any(not picture.transparency_get(x, y) for x in range(picture.width())))
+            self.assertEqual((picture.width(), picture.height()), (32, 48))
+            self.assertEqual(bottom - picture.height() // 2 + 8 * 3, 47)
+
+    def test_camera_scroll_does_not_drift_at_fractional_display_scale(self):
+        from display_settings import ScaledCanvas
+        canvas = ScaledCanvas(self.root, 13)
+        self.addCleanup(canvas.destroy)
+        item = canvas.create_image(0, 0)
+        for x in range(0, 16, 2):
+            canvas.scroll_layer(item, (x, 0), (x+2, 0), 3)
+        self.assertEqual(canvas.coords(item), [-52, 0])
+
+    def test_whoever_stands_further_south_is_drawn_in_front(self):
+        canvas = tk.Canvas(self.root)
+        self.addCleanup(canvas.destroy)
+        picture = tk.PhotoImage(master=self.root, width=32, height=48)
+        near, middle, scenery, far, aside = (canvas.create_image(x, y, image=picture) for x, y in
+                                             ((100, 172), (100, 136), (300, 0), (100, 100), (132, 100)))
+        order = lambda: [item for item in canvas.find_all() if item != scenery]
+        stack(canvas, (near, middle, far, aside))
+        self.assertEqual([item for item in order() if item != aside], [far, middle, near])
+        canvas.tag_raise(scenery, far)                   # a wall between two people stays there
+        canvas.tag_raise(near)
+        before = canvas.find_all()
+        stack(canvas, (near, middle, far, aside))
+        self.assertEqual(canvas.find_all(), before)
+
+    def test_field_cast(self):
+        names = NAMES + ["crew0", "crew1", "crew2", "vetch", "dreg0", "dreg1"]
+        names += [hero + "-" + job.lower() for hero in NAMES[:2] for job in OUTFIT_JOBS]
+        with TemporaryDirectory() as tmp:
+            build(Path(tmp))
+            for name in names:
+                with self.subTest(name=name):
+                    path = ASSETS / "field-cast" / f"{name}.png"
+                    self.assertEqual(path.read_bytes(), (Path(tmp) / path.name).read_bytes())
+                    atlas = tk.PhotoImage(master=self.root, file=str(path))
+                    self.assertEqual((atlas.width(), atlas.height()), (144, 4 * HEIGHT))
+                    for y in range(0, 4 * HEIGHT, HEIGHT):
+                        frames = set()
+                        for x in range(0, atlas.width(), 16):
+                            foot = [i for i in range(16) if not atlas.transparency_get(x+i, y+HEIGHT-1)]
+                            self.assertTrue(foot)
+                            if x == 0:
+                                self.assertLessEqual(max(foot) - min(foot) + 1, 12)
+                            frames.add(atlas.tk.call(atlas, "data", "-from", x, y, x+16, y+HEIGHT, "-format", "png"))
+                        self.assertEqual(len(frames), 9 if y in (HEIGHT, 2 * HEIGHT) else 3)
+                    for x in (6, 9):
+                        self.assertEqual(atlas.get(x, 9), (24, 32, 96))
+
+
+                    # The swing foot lifts and crosses the planted foot. Measuring the
+                    # legs alone catches a frozen lower body even if both arms move.
+                    for row in (1, 2):
+                        soles = set()
+                        for phase in range(PHASES):
+                            x, y = 16 * (phase + 1), HEIGHT * row
+                            hands = [i for i in range(16) for j in range(14, 20)
+                                     if atlas.get(x+i, y+j) in ((248, 192, 136), (200, 104, 56))]
+                            self.assertGreaterEqual(max(hands) - min(hands), 4)
+                            soles.add(atlas.tk.call(atlas, "data", "-from", x, y+20, x+16, y+24, "-format", "png"))
+                            foot = [i for i in range(16) if not atlas.transparency_get(x+i, y+23)]
+                            if row == 2:
+                                foot = [15-i for i in reversed(foot)]
+                            toe = 1 + 2 * (phase % 4)
+                            self.assertEqual(foot[:6], list(range(toe, toe + 6)))
+                            self.assertEqual(len(foot), 9 if phase % 4 == 0 else 6)
+                        self.assertEqual(len(soles), PHASES)
+
+
+class FieldMovementTests(unittest.TestCase):
+    def setUp(self):
+        import test_battle_ui
+        self.game = test_battle_ui.BattleIntegrationTests()
+        self.game.setUp()
+        self.addCleanup(self.game.tearDown)
+        self.a = self.game.app
+
+    def test_tap_plays_every_beat_once_and_follower_turns_its_own_corner(self):
+        from unittest.mock import Mock, patch
+        from stats import TEMUR, member
+        from Caldrona_Lite import SCALE
+        a = self.a
+        a.temur_story = "joined"
+        a._recruit(member("Temur", TEMUR))
+        a._update_world()
+        a.encounters.step = Mock(return_value=False)
+        start = a.x, a.y
+        with patch("Caldrona_Lite.time.monotonic") as now:
+            for step, direction in enumerate(("right", "up")):
+                t = 100 + step
+                a.keys = {direction}
+                now.return_value = t
+                self.game.tick()
+                a.keys.clear()
+                goal = a.x, a.y
+                self.assertEqual(sum(abs(u-v) for u, v in zip(start, goal)), 16)
+                follower, _, pos = a.field_followers["temur"]
+                self.assertEqual(pos[:2], start)
+                if step:
+                    self.assertEqual(pos[2], "right")
+                for beat in range(BEATS_PER_TILE):
+                    now.return_value = t + (beat + .25) * STEP_SECONDS / BEATS_PER_TILE
+                    self.game.tick()
+                    self.assertEqual((a.x, a.y), goal)
+                    self.assertEqual(a.walk_frame, walk_frame(beat))
+                    for item, who, face in ((a.player_item, "Retri", direction), (follower, "Temur", pos[2])):
+                        picture = a.world_frames[who][face][walk_frame(beat)]
+                        self.assertEqual(a.canvas.itemcget(item, "image"), str(a.canvas._image(picture)))
+                    point = [u+(v-u)*beat/BEATS_PER_TILE for u, v in zip(start, goal)]
+                    screen = [a.canvas._value((v-c)*SCALE) for v, c in zip(point, a.world_camera)]
+                    self.assertEqual(a.canvas.coords(a.player_item), screen)
+                    if step:
+                        fx = start[0] - 16 + beat * 16 / BEATS_PER_TILE
+                        self.assertEqual(a.canvas.coords(follower)[0], a.canvas._value((fx-a.world_camera[0])*SCALE))
+                now.return_value = t + STEP_SECONDS + .01
+                self.game.tick()
+                self.assertIsNone(a.field_step)
+                self.assertEqual(a.walk_frame, 0)
+                self.assertEqual(a.encounters.step.call_count, step+1)
+                start = goal
+
+    def test_holding_a_direction_continues_on_the_other_foot_and_release_finishes_the_tile(self):
+        from unittest.mock import Mock, patch
+        a = self.a
+        a.encounters.step = Mock(return_value=False)
+        origin = a.x, a.y
+        a.keys = {"right"}
+        with patch("Caldrona_Lite.time.monotonic") as now:
+            for tile in range(2):
+                t = 100 + tile * (STEP_SECONDS + .001)
+                for beat in range(BEATS_PER_TILE):
+                    now.return_value = t + beat * STEP_SECONDS / BEATS_PER_TILE
+                    self.game.tick()
+                    n = tile * BEATS_PER_TILE + beat
+                    self.assertEqual(a.walk_frame, walk_frame(n))
+                    self.assertAlmostEqual((a.field_walkers[0][0] - origin[0]) * 3, 4 * n)
+                    self.assertEqual(a._world_tile(), (int(origin[0] // 16)+tile+1, int(origin[1] // 16)))
+                    if tile == 1 and beat == 3:
+                        a.keys.clear()
+            now.return_value = 101
+            self.game.tick()
+            self.assertEqual(a.field_walkers[0][:2], (origin[0]+32, origin[1]))
+            self.assertEqual(a.walk_frame, 0)
+            self.assertEqual(a.encounters.step.call_count, 2)
+
+    def test_trail_stops_at_rest_and_cannot_walk_through_branto(self):
+        a = self.a
+        a._draw_menu()
+        a.selection = 0
+        a._activate()
+        trail = a.opening_trail
+        a.dialogue.clear()
+        trail.branto_gifted = True
+        start = trail.position
+        trail.update("left", 100)
+        self.assertEqual(trail.position, start)
+        self.assertIsNone(trail.stride)
+        trail.update("right", 101)
+        self.assertIsNotNone(trail.stride)
+        trail.update(None, 101 + STEP_SECONDS / 2)
+        self.assertEqual(trail.stride.beat, BEATS_PER_TILE // 2)
+        trail.update(None, 102)
+        self.assertIsNone(trail.stride)
+        self.assertEqual(a.canvas.itemcget(trail.hero_item, "image"), str(a.canvas._image(trail.hero_frames["right"][0])))

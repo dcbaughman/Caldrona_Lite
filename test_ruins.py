@@ -3,17 +3,17 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock
 
-from grassland import (FENCE, FROM_TOWN, GATE, GrasslandInstance, KORWARD, RIDGE, ROAD, SENBRANKA_TILE,
-                       TOWN_ROAD)
+from grassland import (FENCE, FROM_TOWN, GATE, GrasslandInstance, KORWARD, RIDGE, ROAD, TOWN_ROAD)
 from ruins import BLOCKED, LAYOUT, PIECES, SIZE, TAG
 from save_game import capture
+from spillway import CLIFF_DOORSTEP
 from stats import TEMUR, member
 import test_battle_ui
 
 
 class RuinsLayoutTests(unittest.TestCase):
     def test_ruins_leave_the_road_and_landmarks_clear(self):
-        taken = ROAD | TOWN_ROAD | FENCE | RIDGE | {GATE, KORWARD, SENBRANKA_TILE, FROM_TOWN}
+        taken = ROAD | TOWN_ROAD | FENCE | RIDGE | {GATE, KORWARD, CLIFF_DOORSTEP, FROM_TOWN}
         # The row above each piece is hidden by it, so keep that off the road too.
         self.assertFalse((BLOCKED | {(x, y - 1) for x, y in BLOCKED}) & taken)
         self.assertEqual(len(BLOCKED), sum(PIECES[name][1] for name, _, _ in LAYOUT))

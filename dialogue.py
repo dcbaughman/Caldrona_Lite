@@ -19,6 +19,17 @@ class DialogueLine:
     portrait_region: tuple[int, int, int, int] | None = None
 
 
+def portrait_icon(image, factor):
+    """Use the matching small artwork when available, retaining the original fallback."""
+    source = getattr(image, "portrait_source", None)
+    if source is not None and factor > 1:
+        side = math.ceil(image.width() / factor)
+        variant = source.with_name(f"{source.stem}-{side}.png")
+        if variant.is_file():
+            return tk.PhotoImage(master=image, file=str(variant))
+    return image.subsample(factor)
+
+
 class DialogueBox:
     TAG = "dialogue"
 
@@ -57,6 +68,11 @@ class DialogueBox:
                     line.portrait, line.thought, line.portrait_region,
                 ))
         self.advance()
+
+    @property
+    def scripted(self) -> bool:
+        """Whether something happens once the last page has been read."""
+        return self.active and self._on_complete is not None
 
     def clear(self) -> None:
         self.lines.clear()
@@ -101,6 +117,8 @@ class DialogueBox:
             image = image.subsample(math.ceil(side / 128))
         elif side < 56:
             image = image.zoom(max(1, 128 // side))
+        if region is None:
+            image.portrait_source = Path(path)
         self.portraits[key] = image
         return image
 

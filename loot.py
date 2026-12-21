@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from equipment import item_for
 from research import ECHO_ANALECT, QUARRY_ANALECT
 
-BAZAAR_MATERIALS = {"Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12}
+BAZAAR_MATERIALS = {"Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12,
+                    "Toadstone": 9}
 # Gear, price, and cumulative materials sold to Merren.
 BAZAAR = {
     "field_guard": (24, {"Spider Silk": 3, "Shale Chip": 2}),
@@ -58,6 +59,27 @@ PROFILES = {
     "Brood Stalker": LootProfile("Elite", 3,
         (("Brood Silk", .66), ("Remedy", .40), ("silkweave_coat", .08), ("embersteel_blade", .05)),
         ("Brood Silk", "Remedy", "silkweave_coat")),
+    "Drain Toad": LootProfile("Regular", 2,
+        (("Toadstone", .40), ("Remedy", .16), ("Potion", .12), ("mossheart_charm", .01)),
+        ("Toadstone", "Remedy", "Ether")),
+    "Bilge Rat": LootProfile("Regular", 2,
+        (("Potion", .30), ("Remedy", .14), ("Ether", .06), ("lucky_charm", .02)),
+        ("Potion", "Remedy", "Ether")),
+    "Murkling": LootProfile("Regular", 3,
+        (("Ether", .30), ("Toadstone", .20), ("Remedy", .14), ("sluice_ring", .015)),
+        ("Ether", "Toadstone", "sluice_ring")),
+    "Dreg Lookout": LootProfile("Regular", 2,
+        (("Potion", .30), ("Ether", .14), ("Remedy", .12), ("barrel_buckler", .03)),
+        ("Potion", "Ether", "barrel_buckler")),
+    "Dreg Bruiser": LootProfile("Regular", 3,
+        (("Potion", .50), ("Remedy", .20), ("Shale Chip", .20), ("barrel_buckler", .05)),
+        ("Potion", "Shale Chip", "barrel_buckler")),
+    "Vetch": LootProfile("Elite", 4,
+        (("Ether", .60), ("Remedy", .50), ("Ember Feather", .20), ("lucky_charm", .05)),
+        ("Ether", "Ember Feather", "sluice_ring")),
+    "Sumpmaw": LootProfile("Boss", 7,
+        (("Toadstone", .75), ("Ether", .40), ("Ember Feather", .20), ("siltwalkers", .05)),
+        ("Toadstone", "Ether", "Ember Feather"), ("sumpmaw_hide",)),
     "Den Mother": LootProfile("Boss", 8,
         (("Brood Silk", 0.75), ("Ember Feather", 0.24), ("quarry_mantle", 0.20), ("pickpocket_dirk", 0.045)),
         ("Brood Silk", "Ember Feather", "pickpocket_dirk"), ("broodguard_seal", "silkweave_coat")),

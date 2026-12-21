@@ -373,8 +373,8 @@ In Player Moves, select a weapon strike or cast with Left/Right. **W** cycles
 Retri’s weapon and **S** cycles Temur’s without moving the playhead. Staff
 and rod selections follow the item between physical strikes and casts.
 **C** changes outfits. The preview allows any outfit. Battles use equipped
-items and retain normal gear restrictions. Greatsword, pike, halberd, bow
-and whip have standard preview art only until items exist in the catalog.
+items and retain normal gear restrictions. Weaver shears use the dagger
+motion. Greatsword, pike, halberd and bow have standard preview art only.
 Throwing knives leave the hand at release. The combat effect owns their flight.
 
 The live renderer layers the selected weapon between a character pose and

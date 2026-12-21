@@ -4,11 +4,11 @@ import unittest
 from unittest.mock import Mock
 
 import ruins
-from grassland import (FENCE, FROM_TOWN, GATE, GrasslandInstance, KORWARD, RIDGE, ROAD, SENBRANKA_TILE,
-                       TOWN_ROAD)
+from grassland import (FENCE, FROM_TOWN, GATE, GrasslandInstance, KORWARD, RIDGE, ROAD, TOWN_ROAD)
 from river import (BLOCKED, BRIDGE, COURSE, FALLS, FRAME_SECONDS, FRAMES, PIECES, RIVER, TAG, TILE, strips,
                    water_mask)
 from save_game import capture
+from spillway import CLIFF_DOORSTEP
 from stats import TEMUR, member
 import test_battle_ui
 
@@ -28,7 +28,7 @@ class RiverCourseTests(unittest.TestCase):
     def test_river_meets_the_road_only_at_the_bridge(self):
         self.assertEqual(RIVER & ROAD, BRIDGE)
         self.assertFalse(RIVER & (TOWN_ROAD | FENCE | RIDGE | ruins.BLOCKED
-                                  | {GATE, KORWARD, SENBRANKA_TILE, FROM_TOWN}))
+                                  | {GATE, KORWARD, CLIFF_DOORSTEP, FROM_TOWN}))
         self.assertFalse(FALLS & TOWN_ROAD)
         # Banks take half a tile a side, so a row needs three tiles to show a full tile of water,
         # and each row must share two with the next for the water to run through.
@@ -121,7 +121,7 @@ class RiverWorldTests(unittest.TestCase):
         stack = list(c.find_all())
         level = lambda tag: [stack.index(item) for item in c.find_withtag(tag)]
         self.assertLess(max(level("world")), min(level(TAG)))
-        self.assertLess(max(level(TAG)), min(level(ruins.TAG) + level("world_party") + level(a.white_stone_item)))
+        self.assertLess(max(level(TAG)), min(level(ruins.TAG) + level("world_party")))
         a.windehus.enter()
         self.assertEqual(self.showing(), [])
         a.windehus.leave(FROM_TOWN)

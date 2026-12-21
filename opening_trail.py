@@ -5,6 +5,7 @@ import tkinter as tk
 
 from consumables import item_gain_text
 from dialogue import DialogueLine
+from field_actors import BEATS_PER_TILE, TILE_PIXELS, STEP_SECONDS, Stride, stack, walk_frame
 from grassland import ENTRANCE, ROAD, GrasslandInstance
 from party_walk import DIRECTIONS, facing
 from trail_lantern import frame_paths, load_manifest, timeline_for
@@ -14,8 +15,8 @@ class OpeningTrail:
     LAMPS = ((33, 9), (33, 3))
     BRANTO = (31, 11)
     TEMUR = (32, 6)
-    TILE = 48
-    STEP = .14
+    TILE = TILE_PIXELS
+    STEP = STEP_SECONDS
     LAMP_ZOOM = 2         # 16x16 lantern art shown at 32px, nearest-neighbor
     LAMP_FOOT = 21        # canvas pixels below the lamp point where the old post ended
 
@@ -29,7 +30,7 @@ class OpeningTrail:
         self.map = GrasslandInstance()
         self.position, self.direction = (32, 11), "left"
         self.next_step = 0
-        self.step = 0
+        self.stride = None
         self.lit = set()
         self.branto_near = True
         self.branto_gifted = False
@@ -71,10 +72,10 @@ class OpeningTrail:
         self.hero_frames = app._load_player()
         self.temur_frames = app._load_player("Temur")
         self.branto_frames = app._load_player("Branto")
-        app.dialogue.register_portrait("Branto", assets / "portraits" / "branto-v2.png")
-        self.branto_item = c.create_image(*self.point(self.BRANTO), image=self.branto_frames["right"][1])
-        self.temur_item = c.create_image(*self.point(self.temur), image=self.temur_frames["down"][1])
-        self.hero_item = c.create_image(*self.point(self.position), image=self.hero_frames["left"][1])
+        app.dialogue.register_portrait("Branto", assets / "portraits" / "cast" / "branto.png")
+        self.branto_item = c.create_image(*self.point(self.BRANTO), image=self.branto_frames["right"][0])
+        self.temur_item = c.create_image(*self.point(self.temur), image=self.temur_frames["down"][0])
+        self.hero_item = c.create_image(*self.point(self.position), image=self.hero_frames["left"][0])
         self.lamp_item, self.lamp_shown, self.lamp_lit_at = {}, {}, {}
         for point in self.LAMPS:
             x, y = self.point(point)
@@ -122,11 +123,28 @@ class OpeningTrail:
         x, y = position
         return (x-22)*self.TILE+24,(y-2)*self.TILE+24
 
+    def draw_hero(self):
+        point = self.point(self.position)
+        frame = 0
+        if self.stride:
+            point = self.stride.position(point)
+            frame = self.stride.frame
+        self.canvas.coords(self.hero_item, *point)
+        self.canvas.itemconfigure(self.hero_item, image=self.hero_frames[self.direction][frame])
+        stack(self.canvas, (self.hero_item, self.temur_item, self.branto_item))
+
+    def stop_hero(self):
+        if self.stride:
+            self.stride = None
+            self.draw_hero()
+
     def dialogue(self, lines, complete=None):
+        self.stop_hero()
         self.app.keys.clear()
         self.app.dialogue.show(lines,on_complete=complete)
 
     def interact(self, now):
+        self.stop_hero()
         if self.app.dialogue.active:
             self.app.dialogue.advance()
             return
@@ -172,8 +190,16 @@ class OpeningTrail:
             else:
                 x,y = self.point(self.TEMUR)
                 c.coords(self.temur_item,x,y-elapsed*218)
-                c.itemconfigure(self.temur_item,image=self.temur_frames["up"][int(elapsed*11)%3])
+                beat = int(elapsed * 218 * BEATS_PER_TILE / self.TILE)
+                c.itemconfigure(self.temur_item, image=self.temur_frames["up"][walk_frame(beat)])
             return
+        first_beat = 0
+        if self.stride:
+            self.stride.advance(now)
+            if now >= self.next_step or self.stride.beat == BEATS_PER_TILE:
+                first_beat = self.stride.next_beat
+                self.stride = None
+            self.draw_hero()
         if direction not in DIRECTIONS or now < self.next_step:
             return
         dx,dy = DIRECTIONS[direction]
@@ -183,10 +209,9 @@ class OpeningTrail:
         can_walk = (23 <= x <= 41 and 3 <= y <= 12 and (x,y) in self.map.floor
                     and (x,y) not in (*self.LAMPS,self.BRANTO,self.temur))
         if can_walk and (y >= 6 or self.temur is None):
+            self.stride = Stride(now, [self.point(self.position)], first_beat)
             self.position = (x,y)
-            self.step = (self.step+1)%3
-        c.coords(self.hero_item,*self.point(self.position))
-        c.itemconfigure(self.hero_item,image=self.hero_frames[direction][self.step])
+        self.draw_hero()
         if self.LAMPS[0] in self.lit and not self.met and self.position[1] <= 7:
             self.meet_temur()
             return
@@ -217,7 +242,7 @@ class OpeningTrail:
 
     def face_branto(self):
         turn = facing(self.BRANTO,self.position,"right")
-        self.canvas.itemconfigure(self.branto_item,image=self.branto_frames[turn][1])
+        self.canvas.itemconfigure(self.branto_item,image=self.branto_frames[turn][0])
 
     def talk_to_branto(self):
         self.face_branto()
@@ -236,7 +261,7 @@ class OpeningTrail:
     def meet_temur(self):
         self.met = True
         direction = facing(self.TEMUR,self.position,"down")
-        self.canvas.itemconfigure(self.temur_item,image=self.temur_frames[direction][1])
+        self.canvas.itemconfigure(self.temur_item,image=self.temur_frames[direction][0])
         self.dialogue([
             DialogueLine("Retri", "Temur? Since when do you take paper and charcoal up the mountain?"),
             DialogueLine("Temur", "Since you started asking so many questions. I'll be quick."),
@@ -254,7 +279,7 @@ class OpeningTrail:
         a._set_music_gain(self.music_gain*gain)
         x,y = self.point(ENTRANCE)
         px,py = self.point(self.position)
-        c.coords(self.startle,px,py-34)
+        c.coords(self.startle,px,py-64)
         c.itemconfigure(self.startle,state="normal" if .25 <= elapsed < .68 else "hidden")
         shake = round(math.sin(elapsed*51)*2) if .46 <= elapsed < 1.6 else 0
         c.move(self.mouth,shake-self.shake,0)

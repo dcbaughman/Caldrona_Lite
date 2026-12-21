@@ -4,6 +4,7 @@ import random
 import time
 import tkinter as tk
 from dialogue import DialogueLine
+from field_actors import BEATS_PER_TILE, SPRITE_SCALE, walk_frame
 from stats import TEMUR, member
 
 ENTRY = (8, 3)
@@ -72,7 +73,7 @@ class CaveStory:
   self.fracture_frames = load_world_strip(app.root, art / "selvar-fracture.png", scale, width=3*TILE)
   self.stair_frame = 0
   self.fracture_frame = 0
-  self.images["miner-down"] = app._load_world_actor(art / "miner-down.png")
+  self.images["miner-down"] = app._load_player("Theo")["down"][0]
   detail = assets / "entrance-detail"
   self.stone = [
    tk.PhotoImage(master=app.root, file=str(detail / f"stone-{side}.png")).zoom(scale)
@@ -212,7 +213,7 @@ class CaveStory:
   a.screen = "seal_pulse"
   a.keys.clear()
   a.held_direction = None
-  a.walk_frame = 1
+  a.walk_frame = 0
   a._place_player(a.world_camera)
   self.pulse_started = time.monotonic()
   self.pulse_sounded = False
@@ -259,7 +260,7 @@ class CaveStory:
  def prepare_larvel(self):
   a = self.app
   self.larvel_frames = a._load_player("Larvel")
-  faces = {direction: frames[1] for direction, frames in self.larvel_frames.items()}
+  faces = {direction: frames[0] for direction, frames in self.larvel_frames.items()}
   self.larvel_item = a.canvas.create_image(
    0, 0, image=faces["left"], state="hidden", tags="world_party"
   )
@@ -289,18 +290,19 @@ class CaveStory:
  def update_walk(self, now):
   actor, start, beats, complete = self.walk
   elapsed = max(0, now - self.started)
+  traveled = 0
   for target, direction, duration in beats:
+   distance = math.dist(start, target)
    if elapsed < duration:
     progress = elapsed / duration
     x = start[0] + (target[0] - start[0]) * progress
     y = start[1] + (target[1] - start[1]) * progress
-    stride = 0
-    if target != start:
-     distance = math.dist(start, target)
-     stride = 1 + int(progress * distance * 4)
+    beat = int((traveled + progress * distance) * BEATS_PER_TILE)
+    stride = walk_frame(beat) if distance else 0
     self._place_walker(actor, x, y, direction, stride)
     return
    elapsed -= duration
+   traveled = traveled + distance if distance else 0
    start = target
   self._place_walker(actor, *target, direction, 0)
   self.walk = None
@@ -312,14 +314,16 @@ class CaveStory:
   if actor == "retri":
    a.x, a.y = x, y
    a.direction = direction
-   a.walk_frame = (2 if stride % 2 else 0) if stride else 1
+   a.walk_frame = stride
    a._update_world()
    return
   cx, cy = a._camera()
   item, _, faces = a.dialogue_actors[actor]
-  a.canvas.coords(item, (x - cx) * self.scale, (y - cy - stride % 2) * self.scale)
-  image = self.larvel_frames[direction][stride % 2 * 2] if actor == "larvel" and stride else faces[direction]
+  a.canvas.coords(item, (x - cx) * self.scale, (y - cy) * self.scale)
+  frames = self.larvel_frames if actor == "larvel" else a.world_frames["Temur"]
+  image = frames[direction][stride] if stride else faces[direction]
   a.canvas.itemconfigure(item, image=image, state="normal")
+  a._stack_actors()
 
  def start_collapse(self, now=None):
   a = self.app
@@ -380,20 +384,22 @@ class CaveStory:
   a.held_direction = None
   a.direction = "up"
   a._update_world()
-  # A low, side-on field pose with the ponytail and gold clasp against the rock.
-  palette = dict(zip("khvmsftiwbgl", (
-   "17121d 2b2132 514054 837083 b67859 f7c59d 673929 d9c8b5 "
-   "fff7dc 373555 f3bd4c 737da3").split()))
-  sprite = tk.PhotoImage(master=a.root, width=18, height=16)
+  # Flat on the ground with his head toward Retri: beard, spilled ponytail, a corner of paper in the fist.
+  palette = dict(zip("BCGHLYbfhklnorstw", (
+   "5058a8 e0d8bc ffe888 514052 936157 f8bb30 303878 f8c088 282033 "
+   "181420 8098d0 b0b8d8 984828 602830 c86838 8c4438 fff8dc").split()))
+  sprite = tk.PhotoImage(master=a.root, width=36, height=16)
   rows = (
-   ".kk..kkkkk", "kvhkkvmvvhk", "khvgkhhhvhk..kk.kk", ".kkkhhhfffkkkktkit",
-   "...kvffkkfklbkiktt", "...khssffskigbbkkt", "....kkkktwiilblktk",
-   ".......kkffkkkkkkk")
-  for y,row in enumerate(rows,7):
+   "..............kkkkkk........", "............kkHLHHLLkk......", "..kkkk.kkkkkHhHHHHLLHhk.....",
+   ".kYwCCkbkBlkHLfsffsHLHHk....", "kookCnbBYBBkLHffkffHHLHkk...", "kkrnkbbBYBBkHLffkfffHHkkkk..",
+   "kYwwCkbBGBBkLtffffffHhYLHhk.", "kookCnbbYBBkLtffffffHhYHLHhk", "kkrnkkbbYBbkHLffkfffHhkhHhhk",
+   ".kkkkkkkkbbkLHffkffHhhk.khhk", ".....kwwwfskkHHfsfsHhhk..kk.", ".....kCCwookkkhhHHhhkk......",
+   "......kkkkk...kkkkkk........")
+  for y,row in enumerate(rows,2):
    for x,ink in enumerate(row):
     if ink != ".":
-     sprite.put("#"+palette[ink], (17-x,y))
-  self.fallen_temur = sprite.zoom(self.scale)
+     sprite.put("#"+palette[ink], (x,y))
+  self.fallen_temur = sprite.zoom(SPRITE_SCALE)
   a.canvas.itemconfigure(a.temur_item, image=self.fallen_temur, state="normal")
   a.canvas.itemconfigure(a.cave_objective, text="Help Temur")
   a.dialogue.show([
@@ -440,20 +446,25 @@ class CaveStory:
    # Two short reaches, with a scatter of grit on each stroke.
    reach = abs(math.sin(min(t, .86) * math.pi / .43))
    cx, cy = a._camera()
-   shoulder_x = (a.x-cx-round(4*reach))*self.scale
+   shoulder_x = (a.x-cx-round(7*reach))*self.scale
    shoulder_y = (a.y-cy+round(2*reach))*self.scale
    c.coords(a.player_item, shoulder_x, shoulder_y)
    x = ((HOLLOW_TEMUR[0]+.5)*TILE-cx)*self.scale
    y = ((HOLLOW_TEMUR[1]+.5)*TILE-cy)*self.scale
-   if reach > .18:
-    # Sleeve and glove meet the shoulder before the grit lifts.
-    hand = shoulder_x - round(3+6*reach)*self.scale
+   if reach > .3:
+    # The far arm comes out past the chest, in the sleeve and glove of whatever Retri is wearing.
+    worn = (a._field_costume(a.party[0]) or a.player_frames)["left"][0]
+    # The two people are one map tile apart, but clothing pixels use the actor scale.
+    zoom = SPRITE_SCALE
+    sleeve, glove = ("#%02x%02x%02x" % worn.get(8*zoom, row*zoom) for row in (14, 17))
+    chest = shoulder_x - 4*zoom
+    hand = chest - round(1+5*reach)*zoom
     for left, right, top, bottom, ink in (
-     (hand, shoulder_x, 0, 3, "#17121d"),
-     (hand+self.scale, shoulder_x, 1, 2, "#f1e0ba"),
-     (hand, hand+3*self.scale, 1, 4, "#17121d"),
-     (hand+self.scale, hand+3*self.scale, 1, 3, "#c67e49")):
-     c.create_rectangle(left, shoulder_y+top*self.scale, right, shoulder_y+bottom*self.scale,
+     (hand+zoom, chest, -1, 3, "#181420"),
+     (hand, hand+3*zoom, 0, 3, "#181420"),
+     (hand+3*zoom, chest, 0, 2, sleeve),
+     (hand+zoom, min(chest, hand+3*zoom), 0, 2, glove)):
+     c.create_rectangle(left, shoulder_y+top*zoom, right, shoulder_y+bottom*zoom,
                         fill=ink, outline="", tags="rescue_dust")
    for at in (.15, .58):
     for i in range(8):

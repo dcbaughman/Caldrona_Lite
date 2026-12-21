@@ -6,7 +6,7 @@ import unittest
 from battle import BattleModel, ENEMIES
 from classes import RIQIZAURKEIS, SENBRANKA
 from save_game import capture, validate
-from grassland import SENBRANKA_TILE
+import spillway
 from stats import RETRI, TEMUR, member
 import test_battle_ui
 
@@ -75,14 +75,15 @@ class NightMagicTests(unittest.TestCase):
         self.assertEqual(model.health, [before[0] - 10, before[1] - 4, before[2]])  # Caleb: 40% echo
         self.assertIsNone(model.black_thread)
 
-    def test_senbranka_can_be_used_at_its_overworld_tile(self):
+    def test_senbranka_can_be_used_in_its_chamber(self):
         case = test_battle_ui.BattleIntegrationTests()
         case.setUp()
         self.addCleanup(case.tearDown)
         app = case.app
         app.grass_intro_seen = True
         app._change_area(True)
-        x, y = SENBRANKA_TILE
+        app.windehus.descend(spillway.CULVERT)
+        x, y = spillway.STONE
         app.x, app.y, app.direction = (x - .5) * 16, (y + .5) * 16, "right"
         app._update_world(force=True)
         app._activate()

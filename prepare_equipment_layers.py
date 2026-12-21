@@ -33,6 +33,7 @@ PALETTES = {
 # Left-facing heads. The centre row runs towards the grip. A dot leaves air
 # between fork tines, inside the astrolabe or underneath the crook.
 HEADS = {
+    "shears": "hhh..../..hhm../....mxx/..ssm../sss....",
     "dirk": ".......h/...hhhhh/hmmmmmmm/..ssssss",
     "purse": "..hhhm./.hmms../hmssmmm/..sssss",
     "push": "....hhm/..hhmmh/hhmmmmh/..sssmh/....ssm",
@@ -66,6 +67,10 @@ HEADS = {
     "mirror": "..hhh../.hmmms./hmhssms/hmssxms/smsssmm/.smsms./..sss..",
 }
 DESIGNS = {
+    "spinners_shears": "shears bronze", "loomwrights_shears": "shears silver",
+    "ebony_iron_shears": "shears ebony", "nightloom_shears": "shears shade",
+    "hemp_rigging_whip": "rope ash", "saltcedar_rope_whip": "rope oak",
+    "harbor_chain_whip": "chain iron", "deepcurrent_whip": "chain frost",
     "pickpocket_dirk": "dirk iron", "bronze_purse_knife": "purse bronze",
     "bronze_knife": "blade bronze", "iron_dagger": "blade iron",
     "bronze_push_dagger": "push bronze", "iron_push_dagger": "push iron",
@@ -98,12 +103,35 @@ DESIGNS = {
 }
 
 
+def lash(hand, vector, shape, colors):
+    cord = []
+    for (x,y),(u,v) in zip(vector, vector[1:]):
+        steps = max(abs(u-x), abs(v-y))
+        for i in range(steps):
+            cord.append((hand[0]+x+round((u-x)*i/steps), hand[1]+y+round((v-y)*i/steps)))
+    cord.append((hand[0]+vector[-1][0], hand[1]+vector[-1][1]))
+    art = {(x+i,y+j): "#17131b" for x,y in cord for i,j in ((1,0),(-1,0),(0,1),(0,-1))}
+    pattern = "hms" if shape == "chain" else "mmhm"
+    for i, point in enumerate(cord):
+        art[point] = colors[pattern[i % len(pattern)]]
+    art[cord[-1]] = colors["x"]
+    return art
+
+
 def item_pixels(key, style, hand, vector):
     if style == "throw" and vector is None:
         return {}  # Existing projectile takes over on release.
     shape, material = DESIGNS[key].split()
-    rows = HEADS[shape].split("/")
     colors = dict(zip("hmsx", ("#"+c for c in PALETTES[material].split())))
+    if style == "whip":
+        return lash(hand, vector, shape, colors)
+    rows = HEADS[shape].split("/")
+    if shape == "shears":
+        # Close at the thrust, then part the blades during recovery.
+        if vector == (-7, 0):
+            rows = [".hhhhm.", "hmmmmxx", "..sssm."]
+        elif vector in ((-5, -4), (-5, 3)):
+            rows = ["hhhhm..", "...smxx", "ssssm.."]
     short = style in ("dagger", "throw")
     long = style in ("staff", "cast_staff")
     if style == "cast_orb":
@@ -113,12 +141,12 @@ def item_pixels(key, style, hand, vector):
         vector = (-9, 4)
     elif style == "staff" and vector == (-6, 7):
         vector = (-9, 5)
-    elif shape == "fang" and vector == (-6, 4):
+    elif shape in ("fang", "shears") and vector == (-6, 4):
         vector = (-7, 3)
     dx, dy = vector
     length = hypot(dx, dy)
     if short:
-        length = 8 if shape in ("dirk", "needle", "fang", "kris") else 7
+        length = 8 if shape in ("dirk", "needle", "fang", "kris", "shears") else 7
     elif not style.startswith("cast_"):
         length = 12 if long else 9 if style == "mace" else 8
     ux, uy = dx/hypot(dx,dy), dy/hypot(dx,dy)
@@ -129,7 +157,8 @@ def item_pixels(key, style, hand, vector):
             along, cross = x*ux+y*uy, y*ux-x*uy
             u, v = round(anchor-along), round(cross)+(len(rows)-1)//2
             point = hand[0]+x, hand[1]+y
-            if -(9 if long else 3) <= along <= length-1 and abs(cross) <= .64:
+            shaft_end = 4 if shape == "shears" else length-1
+            if -(9 if long else 3) <= along <= shaft_end and abs(cross) <= .64:
                 ink[point] = "#a87048" if material not in ("ash", "dawn", "ebony") else colors["m"]
                 if long and along < -2:
                     ink[point] = colors["s"] if along > -8 else colors["h"]

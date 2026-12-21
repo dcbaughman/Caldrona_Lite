@@ -8,7 +8,6 @@ from ruins import BLOCKED as RUINS
 ENTRANCE = (32, 2)
 GATE = (32, 13)
 KORWARD = (33, 12)
-SENBRANKA_TILE = (8, 5)
 ROAD = {(32, y) for y in range(3, 18)} | {(x, 18) for x in range(7, 33)} | {(7, y) for y in range(3, 18)}
 # The west road runs on north through a cut in the cliffs. Stepping into the cut leads to Windehus.
 TOWN_ROAD = {(7, y) for y in range(3)}
@@ -27,7 +26,7 @@ class GrasslandInstance:
     def __init__(self):
         self.floor = {(x, y) for y in range(3, self.height - 1)
                       for x in range(1, self.width - 1)} - FENCE - RIDGE - RUINS - DEEP_WATER
-        self.floor -= {KORWARD, SENBRANKA_TILE}
+        self.floor -= {KORWARD}
 
     def walkable(self, px, py):
         return (int(px // 16), int(py // 16)) in self.floor

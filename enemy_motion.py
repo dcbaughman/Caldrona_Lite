@@ -69,6 +69,34 @@ MOTIONS = {
     ),
     "shalehorn.png": EnemyMotion("Shale shudder", 29, ((0, 0), (-2, 0), (2, -1), (-1, 0), (1, 1))),
     "ember-wyvern.png": EnemyMotion("Coil shift", 21, ((0, 0), (-1, 0), (-3, 0), (3, 0), (1, 0))),
+    "sumpmaw.png": EnemyMotion(
+        "Slow breath and blink", 18, ((0, 0), (0, -1), (0, -1), (0, -1), (1, 0), (0, 0)),
+        "sumpmaw-breath.png", (0, 1, 2, 2, 1, 3), ticks_per_second=8,
+    ),
+    "drain-toad.png": EnemyMotion(
+        "Throat pulse and hop", 18, ((0, 0), (0, 0), (1, -4), (2, -2), (1, 0)),
+        "drain-toad-stride.png", (0, 1, 3, 2, 0), ticks_per_second=10,
+    ),
+    "bilge-rat.png": EnemyMotion(
+        "Sniff and scuttle", 16, ((0, 0), (1, 0), (2, -1), (1, 0), (-1, 0)),
+        "bilge-rat-stride.png", (0, 1, 2, 3, 0),
+    ),
+    "murkling.png": EnemyMotion(
+        "Slop from side to side", 8, ((0, 0), (1, 0), (2, 0), (1, 0), (-1, 0), (0, 0)),
+        "murkling-stride.png", (0, 1, 2, 1, 3, 0), ticks_per_second=7,
+    ),
+    "dreg-vetch.png": EnemyMotion(
+        "Leaning on the boat hook", 20, ((0, 0), (1, 0), (1, 0), (0, 0), (0, 0)),
+        "dreg-vetch-stride.png", (0, 1, 2, 1, 0), ticks_per_second=8,
+    ),
+    "dreg-bruiser.png": EnemyMotion(
+        "Shifting feet", 24, ((0, 0), (-1, 0), (1, 0), (1, 0), (0, 0)),
+        "dreg-bruiser-stride.png", (0, 1, 2, 1, 0), ticks_per_second=8,
+    ),
+    "dreg-thief.png": EnemyMotion(
+        "Knife feint", 15, ((0, 0), (-1, 0), (2, 0), (2, -1), (0, 0)),
+        "dreg-thief-stride.png", (0, 1, 2, 1, 0),
+    ),
 }
 
 

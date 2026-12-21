@@ -135,11 +135,13 @@ class CaveProgressionTests(unittest.TestCase):
  def test_actor_foot_baseline_agrees_for_all_retri_and_temur_poses(self):
   a = self.a
   retri = [frame for frames in a.player_frames.values() for frame in frames]
-  temur = list(a.dialogue_actors["temur"][2].values())
+  temur = [frame for frames in a.world_frames["Temur"].values() for frame in frames]
   for frame in retri + temur:
    bottom = next(y for y in reversed(range(frame.height()))
                  if any(not frame.transparency_get(x,y) for x in range(frame.width())))
-   self.assertEqual(bottom, 15 * game.SCALE - 1)
+   # Every frame is exactly one tile tall, anchored at the tile center.
+   self.assertEqual((frame.width(), frame.height()), (32, game.TILE * game.SCALE))
+   self.assertEqual(bottom - frame.height() // 2 + 8 * game.SCALE, game.TILE * game.SCALE - 1)
 
  def test_miner_warning_and_inspected_props_persist(self):
   a=self.a;a.x,a.y=47.5*16,8.5*16

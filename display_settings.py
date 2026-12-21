@@ -158,6 +158,13 @@ class ScaledCanvas(tk.Canvas):
             return super().coords(item, *(self._value(v) for v in coords))
         return super().coords(item)
 
+    def scroll_layer(self, item, old, new, scale):
+        """Round camera endpoints, so sub-tile moves cannot accumulate display rounding error."""
+        if old != new:
+            dx = self._value(old[0]*scale) - self._value(new[0]*scale)
+            dy = self._value(old[1]*scale) - self._value(new[1]*scale)
+            super().move(item, dx, dy)
+
     def move(self, item, dx, dy):
         return super().move(item, self._value(dx), self._value(dy))
 

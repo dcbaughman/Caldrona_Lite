@@ -55,7 +55,7 @@ class WindehusTownTests(unittest.TestCase):
         a._play_music.assert_called_with(GRASSLAND_MUSIC)
         self.assertTrue(a.canvas.find_withtag(TAG))
         # Nothing from the fields shows in town.
-        for item in (a.merren_item, a.white_stone_item, a.cordon.guard, a.cordon.gate):
+        for item in (a.merren_item, a.stones["senbranka"].item, a.windehus.below.cliff_item, a.cordon.guard, a.cordon.gate):
             self.assertEqual(a.canvas.itemcget(item, "state"), "hidden")
         # The town is safe: walking it never rolls an encounter.
         a.encounters.step.reset_mock()

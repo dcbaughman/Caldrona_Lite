@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from dialogue import portrait_icon
 from pathlib import Path
 from typing import Callable
 
@@ -710,7 +711,7 @@ class GameMenu:
                 side = 128 if row_height >= 138 else 64
                 if image is not None and side == 64:
                     if name not in self._small_portraits:
-                        self._small_portraits[name] = image.subsample(2)
+                        self._small_portraits[name] = portrait_icon(image, 2)
                     image = self._small_portraits[name]
                 c.create_rectangle(311, top, 321 + side, top + side + 10,
                                    fill="#1e235f", outline="#d8e9e7", width=3, tags=tag)

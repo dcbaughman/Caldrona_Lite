@@ -17,7 +17,12 @@
   },
   "whip": {
     "body": 8,
-    "items": {}
+    "items": {
+      "hemp_rigging_whip": 1,
+      "saltcedar_rope_whip": 2,
+      "harbor_chain_whip": 3,
+      "deepcurrent_whip": 4
+    }
   },
   "dagger": {
     "body": 10,
@@ -37,7 +42,11 @@
       "shadow_kris": 13,
       "frost_fang": 14,
       "purse_knife": 15,
-      "stiletto": 16
+      "stiletto": 16,
+      "spinners_shears": 17,
+      "loomwrights_shears": 18,
+      "ebony_iron_shears": 19,
+      "nightloom_shears": 20
     }
   },
   "mace": {

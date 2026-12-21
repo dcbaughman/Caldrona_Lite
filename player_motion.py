@@ -99,7 +99,7 @@ def action_motion(member, tag="attack"):
         return MOTIONS["greatsword"]
     if kind in ("longbow", "shortbow"):
         return MOTIONS["bow"]
-    if kind in ("dagger", "knife"):
+    if kind in ("dagger", "knife", "shears"):
         return MOTIONS["dagger"]
     if kind == "thrown knife":
         return MOTIONS["throw"]

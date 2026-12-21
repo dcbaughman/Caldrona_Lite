@@ -8,6 +8,16 @@ from player_motion import WEAPON_CHOICES
 
 
 class EquipmentLayerTests(unittest.TestCase):
+    def test_tidecaller_and_weaver_weapon_tracks(self):
+        from equipment import WEAPONS_BATCH_20261221
+        from player_motion import action_motion
+        for key, item in WEAPONS_BATCH_20261221.items():
+            actor = {"job": item.jobs[0], "equipment": {"weapon": key}}
+            style = {"whip": "whip", "shears": "dagger"}[item.weapon_type]
+            self.assertIn(key, WEAPON_CHOICES[style])
+            for tag in ("attack", "weapon"):
+                self.assertEqual(action_motion(actor, tag).style, style)
+
     def test_equipment_layers(self):
         self.assertEqual(judge(Path(__file__).resolve().parent / "assets"), [])
 

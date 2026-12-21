@@ -245,11 +245,11 @@ class LowerWorkings:
         self.stele_items = {key: c.create_image(0, 0, anchor="s", tags=("workings",)) for key in RUBBINGS}
         larvel = app._load_player("Larvel")
         hesk = app._load_player("Hesk")
-        self.larvel_faces = {direction: frames[1] for direction, frames in larvel.items()}
-        self.hesk_faces = {direction: frames[1] for direction, frames in hesk.items()}
+        self.larvel_faces = {direction: frames[0] for direction, frames in larvel.items()}
+        self.hesk_faces = {direction: frames[0] for direction, frames in hesk.items()}
         self.larvel_item = c.create_image(0, 0, image=self.larvel_faces["left"], tags=("workings", "world_party"))
         self.hesk_item = c.create_image(0, 0, image=self.hesk_faces["down"], tags=("workings", "world_party"))
-        self.crew_images = tuple(tk.PhotoImage(master=app.root, file=str(art / f"crew-{i}.png")).zoom(scale)
+        self.crew_images = tuple(app._load_player(f"Crew{i}")["down"][0]
                                  for i in range(len(REFUGE_CREW)))
         self.crew_items = tuple(c.create_image(0, 0, image=image, tags=("workings", "world_party"))
                                 for image in self.crew_images)
@@ -552,7 +552,7 @@ class LowerWorkings:
     def _move_to(self, tile, direction):
         a = self.app
         a.x, a.y = (tile[0] + .5) * TILE, (tile[1] + .5) * TILE
-        a.direction, a.walk_frame = direction, 1
+        a.direction, a.walk_frame = direction, 0
         a.keys.clear()
         a.held_direction = None
         a.encounters.reset()
@@ -597,7 +597,7 @@ class LowerWorkings:
         a.screen = "workings_rupture"
         a.keys.clear()
         a.held_direction = None
-        a.walk_frame = 1
+        a.walk_frame = 0
         rng = random.Random(int(now * 1000))
         ox, oy = RUPTURE_AREA[0] + RUPTURE_ORIGIN[0], RUPTURE_AREA[1] + RUPTURE_ORIGIN[1]
         rocks = []

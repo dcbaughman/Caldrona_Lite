@@ -52,7 +52,7 @@ class FieldRuins:
             c.coords(item, (left - cx) * s, (top - cy) * s)
         # Slot each walker just below the first piece standing in front of it, back to front, so
         # a follower beside the leader keeps the order the field code gave it.
-        walkers = [(pos[1], item) for item, _, pos in a.field_followers.values()] + [(a.y, a.player_item)]
+        walkers = [(y, item) for _, y, item in a.field_walkers]
         for y, item in sorted(walkers, key=lambda walker: walker[0]):
             index = bisect_right(self.feet, y + TILE / 2)
             if index < len(self.pieces):

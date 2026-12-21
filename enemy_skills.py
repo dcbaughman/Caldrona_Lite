@@ -26,6 +26,13 @@ SKILLS = {
     "Emberwraith": (EnemySkill("Broodfire", "unbound_ember_arc", magic=True, palette="ember", element="fire"),),
     "Silk Sarcophagus": (EnemySkill("Spiral Seal", "seer_farseal", "webbed", .30, magic=True),),
     "Brood Stalker": (EnemySkill("Blackfang", "sollers_venom_edge", "poison", .55),),
+    "Drain Toad": (EnemySkill("Foul Spit", "sollers_venom_edge", "poison", .45),),
+    "Bilge Rat": (EnemySkill("Gnaw", "sollers_venom_edge", rank=3),),
+    "Murkling": (EnemySkill("Bad Water", "seer_mist_ray", "poison", .35, magic=True),),
+    "Dreg Lookout": (EnemySkill("Fistful of Grit", "sollers_smoke_spark", "darkness", .55),),
+    "Dreg Bruiser": (EnemySkill("Barrel Toss", "unbound_quarry_echo", rank=5),),
+    "Vetch": (EnemySkill("Four-Gold Water", "seer_mist_ray", "poison", .60, magic=True),
+              EnemySkill("Boat Hook", "unbound_hard_edge")),
     "Den Mother": (
         EnemySkill("Venom Fang", "sollers_venom_edge", "poison", .70),
         EnemySkill("Rime Howl", "seer_mist_ray", "frozen", .60, magic=True),

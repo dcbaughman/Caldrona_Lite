@@ -39,7 +39,9 @@ class SaveMenu:
                 state=data['state'];party=' / '.join(p['name'] for p in state['party'])
                 place='Sunrest Grasslands' if state['outdoors'] else 'Astral Hollow' if state['in_chamber'] else 'Sunrest Excavation'
                 tile = (int(state['x'] // 16), int(state['y'] // 16))
-                if not state['outdoors'] and tile in DEN_FLOOR:
+                if state.get('below'):
+                    place = 'Old Waterway'
+                elif not state['outdoors'] and tile in DEN_FLOOR:
                     place = den_location(tile)
                 text(292,y,f'{party}  ·  Lv {state["party"][0]["level"]}  ·  {state["gold"]} gold',20,anchor='w')
                 try:date=datetime.fromisoformat(data['saved_at']).strftime('%b %d, %Y  %I:%M %p')
