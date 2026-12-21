@@ -8,6 +8,7 @@ from stats import TEMUR, member
 
 ENTRY = (8, 3)
 TILE = 16
+HOLLOW_TEMUR = (69, 15)
 MINER_APPROACH = (10, 13)
 INTRO_STOP = (9, 7)
 RECRUIT_OPTIONS = ("Travel with Temur", "Continue alone")
@@ -361,11 +362,131 @@ class CaveStory:
   a.direction = "right"
   self.offer_temur(after_collapse=True)
 
+ def place_hollow_temur(self):
+  a = self.app
+  a.temur_tile = HOLLOW_TEMUR
+  item, _, faces = a.dialogue_actors["temur"]
+  a.dialogue_actors["temur"] = (item, HOLLOW_TEMUR, faces)
+  a.canvas.itemconfigure(item, image=faces["right"])
+
+ def rescue_temur(self):
+  """Only the trail opening leaves Retri searching after the boss."""
+  a = self.app
+  if not (a.in_chamber and not a.outdoors and a.boss_cleared
+          and a.cave_story["trail_search"] and a.temur_story == "searching"):
+   return False
+  self.place_hollow_temur()
+  a.keys.clear()
+  a.held_direction = None
+  a.direction = "up"
+  a._update_world()
+  # A low, side-on field pose with the ponytail and gold clasp against the rock.
+  palette = dict(zip("khvmsftiwbgl", (
+   "17121d 2b2132 514054 837083 b67859 f7c59d 673929 d9c8b5 "
+   "fff7dc 373555 f3bd4c 737da3").split()))
+  sprite = tk.PhotoImage(master=a.root, width=18, height=16)
+  rows = (
+   ".kk..kkkkk", "kvhkkvmvvhk", "khvgkhhhvhk..kk.kk", ".kkkhhhfffkkkktkit",
+   "...kvffkkfklbkiktt", "...khssffskigbbkkt", "....kkkktwiilblktk",
+   ".......kkffkkkkkkk")
+  for y,row in enumerate(rows,7):
+   for x,ink in enumerate(row):
+    if ink != ".":
+     sprite.put("#"+palette[ink], (17-x,y))
+  self.fallen_temur = sprite.zoom(self.scale)
+  a.canvas.itemconfigure(a.temur_item, image=self.fallen_temur, state="normal")
+  a.canvas.itemconfigure(a.cave_objective, text="Help Temur")
+  a.dialogue.show([
+   DialogueLine("Retri", "Temur!"),
+   DialogueLine("", "Temur lies still in the shale. A corner of folded paper sticks out of his fist."),
+  ], on_complete=self._approach_temur)
+  return True
+
+ def _approach_temur(self):
+  a = self.app
+  a.temur_story = "offering"
+  start = a._world_tile()
+  # Older cleared saves can return from the north, across the stone.
+  beats = []
+  if start[1] <= 14:
+   row = start[1]
+   if row == 14 and start[0] < 70:
+    row = 13
+    beats.append(((start[0], row), "up", .15))
+   if start[0] != 71:
+    beats.append(((71, row), "right" if start[0] < 71 else "left", .18))
+   beats.append(((71, 15), "down", .15*(15-row)))
+   beats.append(((70, 15), "left", .18))
+  else:
+   if start[0] != 70:
+    beats.append(((70, start[1]), "left" if start[0] > 70 else "right", .2))
+   if start[1] > 15:
+    beats.append(((70, 15), "up", .18*(start[1]-15)))
+  beats.append(((70, 15), "left", .12))
+  self._start_walk("retri", start, tuple(beats), self._brush_off)
+
+ def _brush_off(self, now):
+  a = self.app
+  self.started = now
+  a.screen = "temur_rescue"
+  self.update_rescue(now)
+
+ def update_rescue(self, now):
+  a = self.app
+  c = a.canvas
+  t = now - self.started
+  c.delete("rescue_dust")
+  if t < .96:
+   # Two short reaches, with a scatter of grit on each stroke.
+   reach = abs(math.sin(min(t, .86) * math.pi / .43))
+   cx, cy = a._camera()
+   shoulder_x = (a.x-cx-round(4*reach))*self.scale
+   shoulder_y = (a.y-cy+round(2*reach))*self.scale
+   c.coords(a.player_item, shoulder_x, shoulder_y)
+   x = ((HOLLOW_TEMUR[0]+.5)*TILE-cx)*self.scale
+   y = ((HOLLOW_TEMUR[1]+.5)*TILE-cy)*self.scale
+   if reach > .18:
+    # Sleeve and glove meet the shoulder before the grit lifts.
+    hand = shoulder_x - round(3+6*reach)*self.scale
+    for left, right, top, bottom, ink in (
+     (hand, shoulder_x, 0, 3, "#17121d"),
+     (hand+self.scale, shoulder_x, 1, 2, "#f1e0ba"),
+     (hand, hand+3*self.scale, 1, 4, "#17121d"),
+     (hand+self.scale, hand+3*self.scale, 1, 3, "#c67e49")):
+     c.create_rectangle(left, shoulder_y+top*self.scale, right, shoulder_y+bottom*self.scale,
+                        fill=ink, outline="", tags="rescue_dust")
+   for at in (.15, .58):
+    for i in range(8):
+     u = (t-at-i*.012)/.32
+     if 0 <= u < 1:
+      px = x + round(1 - (5+i)*u + i%3)*self.scale
+      py = y + round(2 - (6+i%4)*4*u*(1-u))*self.scale
+      size = self.scale * (2 if i%3 == 1 and u < .4 else 1)
+      c.create_rectangle(px, py, px+size, py+size, outline="",
+                         fill=("#d1b99a","#a28c79","#efdbb7")[i%3], tags="rescue_dust")
+   return
+  self.place_hollow_temur()
+  a.screen = "game"
+  a._update_world()
+  a.dialogue.show([
+   DialogueLine("Retri", "Easy. Hold on to my arm."),
+   DialogueLine("Temur", "...Did I get dust on the rubbing?"),
+   DialogueLine("Retri", "It's fine. You got the whole mountain on you, though."),
+   DialogueLine("Temur", "I got as far as the blue stone. Then the floor came up under me."),
+   DialogueLine("Retri", "You said you'd be quick."),
+   DialogueLine("Temur", "I was. Getting back took a little longer."),
+   DialogueLine("Temur", "I can walk. Room for one more?"),
+  ], on_complete=self.open_choice)
+
  def offer_temur(self, after_collapse=False):
   a = self.app
   a.screen = "game"
   a.temur_story = "offering"
   a._update_world()
+  if a.cave_story["trail_search"] and a.boss_cleared:
+   a.dialogue.show([DialogueLine("Temur", "Papers packed. Ready to head out together?")],
+                   on_complete=self.open_choice)
+   return
   if after_collapse:
    lines = [
     DialogueLine("Temur", "Are you hurt? I heard the roof come down."),
@@ -408,12 +529,22 @@ class CaveStory:
   a = self.app
   a.dialogue.clear()
   a.screen = "game"
+  rescue = a.cave_story["trail_search"] and a.boss_cleared
+  if rescue and self.choice != 0:
+   a.temur_story = "waiting"
+   a._update_world()
+   a.dialogue.show([
+    DialogueLine("Retri", "Catch your breath. I'll go on ahead."),
+    DialogueLine("Temur", "I'll be here by the blue stone if you need me."),
+   ], on_complete=self._finish_opening)
+   return
   if self.choice == 0:
    a.temur_story = "joined"
    a._recruit(member("Temur", TEMUR))
    a._update_world()
    a.dialogue.show([
-    DialogueLine("Retri", "I'm Retri. Let's find a way out."),
+    DialogueLine("Retri", "Together this time. Let's take a look at that blue stone." if rescue
+                 else "I'm Retri. Let's find a way out."),
     DialogueLine("", "Temur joined the party!"),
    ], on_complete=self._finish_opening)
   else:

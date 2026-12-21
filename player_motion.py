@@ -5,10 +5,15 @@ from pathlib import Path
 import tkinter as tk
 
 from arrow_fx import FLIGHT_MS, IMPACT_MS
-from classes import current_job
-from equipment import item_for, worn_id
+from classes import OUTFIT_JOBS, current_job
+from equipment import CATALOG, item_for, worn_id
+from equipment_layers import EquipmentLayers
+from sword_layers import SWORDS, SwordLayers
 
 
+PROFILE_JOBS = ("unbound", *(job.lower() for job in OUTFIT_JOBS))
+BODY_SLOTS = (*range(19), 46)
+PROFILE_HEROES = ("retri", "temur")
 CELL_W, CELL_H = 80, 40
 PAD_X = (CELL_W - 48) // 2
 STYLES = (
@@ -105,6 +110,36 @@ def action_motion(member, tag="attack"):
     return MOTIONS["fists"]
 
 
+LAYER_STYLES = tuple(s for s in STYLES[1:-1] if s not in ("cast_hand", "fists"))
+
+
+def _weapon_choices():
+    # Include basic attacks, physical lessons and casting. Keep catalog order stable.
+    choices = {style: [] for style in LAYER_STYLES}
+    for key, item in CATALOG.items():
+        if item.slot != "weapon":
+            continue
+        member = {"equipment": {"weapon": key}}
+        for tag in ("attack", "weapon", "magic"):
+            style = action_motion(member, tag).style
+            if style in choices and key not in choices[style]:
+                choices[style].append(key)
+    return {"sword": SWORDS, **{s: tuple(ids) for s, ids in choices.items() if ids}}
+
+
+WEAPON_CHOICES = _weapon_choices()
+
+
+def sword_slot(elapsed_ms, release_ms):
+    """Sample the 11 anticipation and 16 release cells on the combat clock."""
+    if elapsed_ms < release_ms:
+        return 19 + int(11 * max(0, elapsed_ms) / release_ms)
+    follow = elapsed_ms - release_ms
+    if follow < Motion.FOLLOW_THROUGH_MS:
+        return 30 + int(16 * follow / Motion.FOLLOW_THROUGH_MS)
+    return None
+
+
 class PlayerMotionArt:
     """Load a costume's authored frames only as they are used."""
 
@@ -113,10 +148,59 @@ class PlayerMotionArt:
         self.assets = assets / "battle" / "player-motion"
         self.atlases = {}
         self.frames = {}
+        self.swords = None
+        self.equipment = None
 
-    def frame(self, member, style, column=0):
+    def profile(self, slot, name="Retri", job=None, *, full=False, weapon=None):
+        """Body cells stay 32px for overlays. Actions use the full 80×40 cell."""
+        name = name.lower()
+        job = (current_job({"job": job}) or "unbound").lower()
+        if job not in PROFILE_JOBS:
+            job = "unbound"
+        if name in PROFILE_HEROES and 19 <= slot < 46:
+            if weapon not in SWORDS:
+                weapon = "training_sword"
+            if self.swords is None:
+                self.swords = SwordLayers(self.canvas, self.assets.parent / "sword-layers")
+            return self.swords.frame(name, job, slot - 19, weapon)
+        if name in PROFILE_HEROES and 47 <= slot < 47 + 5 * len(STYLES[1:-1]):
+            index, column = divmod(slot - 47, 5)
+            style = STYLES[index + 1]
+            if style in LAYER_STYLES:
+                if self.equipment is None:
+                    self.equipment = EquipmentLayers(self.canvas, self.assets.parent / "equipment-layers")
+                return self.equipment.frame(name, job, style, column, weapon)
+        key = "profile", name, job, slot, full
+        if key not in self.frames:
+            # Load only the compact pose sheet until this costume performs an action.
+            if not full and slot in BODY_SLOTS:
+                sheet = "poses"
+                w = h = 32
+                x = PROFILE_JOBS.index(job) * w
+                y = (PROFILE_HEROES.index(name)*len(BODY_SLOTS) + BODY_SLOTS.index(slot)) * h
+            else:
+                sheet = f"{name}-{job}"
+                w, h = CELL_W, CELL_H
+                x, y = slot % 8 * w, slot // 8 * h
+            if sheet not in self.atlases:
+                path = self.assets.parent / "party-profiles" / f"{sheet}.png"
+                self.atlases[sheet] = tk.PhotoImage(master=self.canvas, file=str(path))
+            frame = tk.PhotoImage(master=self.canvas, width=w, height=h)
+            frame.tk.call(frame, "copy", self.atlases[sheet], "-from", x,y,x+w,y+h)
+            self.frames[key] = frame.zoom(2)
+        return self.frames[key]
+
+    def frame(self, member, style, column=0, *, original=False):
         name = member["name"].lower()
         job = (current_job(member) or "unbound").lower()
+        if not original and name in PROFILE_HEROES:
+            if style == "critical":
+                slot = 2
+            elif style == "sword":
+                slot = (19, 26, 30, 35, 42)[column]
+            else:
+                slot = 47 + 5 * (STYLES.index(style)-1) + column
+            return self.profile(slot, name, job, weapon=worn_id(member, "weapon"))
         costume = name, job
         if costume not in self.atlases:
             path = self.assets / f"{name}-{job}.png"

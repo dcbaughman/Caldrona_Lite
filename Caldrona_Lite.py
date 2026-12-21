@@ -20,6 +20,7 @@ from side_drift import DRIFT_HALL, DRIFT_ROOM, SideDrift
 from lower_workings import GREY_MASKS as WORKINGS_GREY, LowerWorkings, WORKINGS_FLOOR, WORKINGS_HEIGHT
 from cave_story import (CaveStory, fresh_story, old_story, load_world_strip,
                         ENTRY, ENTRY_SHOULDERS, MINER, MINER_NAME)
+from player_motion import PlayerMotionArt
 from classes import BLUE_STONE, NOKTAKORO, OUTFIT_JOBS, RIQIZAURKEIS, SENBRANKA, current_job
 from den_art import black_stone, cave_exit_threshold, den_gate, egg_sacs, white_stone
 from depths import (BROOD_CHAMBER, DEN_CHESTS, DEN_DOOR, DEN_APPROACH, DEN_ENTRY, DEN_FLOOR, DEN_HEIGHT, DEN_HEART_GATE,
@@ -606,6 +607,15 @@ class CaldronaLite:
                 self._activate()
             elif key in ("left", "a", "right", "d", "up", "down"):
                 self._navigate_lab({"a": "left", "d": "right"}.get(key, key))
+            elif self.lab_tab == 3 and key in ("p", "b", "v", "h", "w", "s"):
+                lab = self.player_move_lab
+                if key in ("w", "s"):
+                    lab.cycle_weapon("Retri" if key == "w" else "Temur")
+                elif key == "p":
+                    lab.toggle_comparison()
+                    self._draw_player_move_lab()
+                elif lab.compare:
+                    lab.switch_view(key)
             elif key == "c":
                 if self.lab_tab == 1 and self.animation_lab.has_preview:
                     lab = self.animation_lab
@@ -741,21 +751,15 @@ class CaldronaLite:
     def _load_lab_sprites(self) -> None:
         # The title screen is available before the cavern creates BattleScene.
         # Load only the preview images here, without starting or changing a game.
-        root = ASSETS / "battle"
+        art = PlayerMotionArt(self.root, ASSETS)
         self.lab_sprites = []
         for name in ("Retri", "Temur"):
-            variants = [("Unbound", root / f"{name.lower()}-v2.png")]
+            self.lab_sprites.append((f"{name} · Unbound", art.profile(0, name)))
             for job in OUTFIT_JOBS:
-                variants.append((job, root / "classes" / f"{name.lower()}-{job.lower()}.png"))
-                variants.extend((f"{job} · {pose.title()}", root / "classes" /
-                                 f"{name.lower()}-{job.lower()}-{pose}.png")
-                                for pose in ("guard", "fainted"))
-            variants.append(("Guard", root / f"{name.lower()}-guard.png"))
-            faint = "retri-fainted-v2.png" if name == "Retri" else "temur-fainted-v1.png"
-            variants.append(("Fainted", root / faint))
-            for label, path in variants:
-                image = tk.PhotoImage(master=self.root, file=str(path)).zoom(2)
-                self.lab_sprites.append((f"{name} · {label}", image))
+                for slot, suffix in ((0, ""), (1, " · Guard"), (46, " · Fainted")):
+                    self.lab_sprites.append((f"{name} · {job}{suffix}", art.profile(slot, name, job)))
+            for slot, label in ((1, "Guard"), (46, "Fainted")):
+                self.lab_sprites.append((f"{name} · {label}", art.profile(slot, name)))
 
     def _draw_lab_tabs(self) -> None:
         tabs = ("CHARACTER SKINS", "TEST ANIMATION", "CRESCENDOS", "PLAYER MOVES", "ENEMY MOVES")
@@ -814,12 +818,21 @@ class CaldronaLite:
         self._draw_frame(show_title=False)
         self._draw_lab_tabs()
         self.player_move_lab.mount(time.monotonic(), self._font, CREAM, MUTED)
-        self._draw_animation_controls("   C / TRIANGLE: OUTFIT")
+        if self.player_move_lab.compare:
+            self._draw_animation_controls("   C: JOB  B: ART  H: SET  V: SIZE  P: BACK")
+        else:
+            self._draw_animation_controls("   C: OUTFIT   P: COMPARE")
 
     def _change_player_move_outfit(self):
         lab = self.player_move_lab
         lab.outfit = (lab.outfit + 1) % len(lab.OUTFITS)
-        self._draw_player_move_lab()
+        if lab.compare:
+            lab.version = 0
+            lab.job = lab.OUTFITS[lab.outfit]
+            self.canvas.itemconfigure(lab.title, text=f"{lab.LABELS[lab.style]} · {lab.job}")
+            lab._compare_frame(lab.rendered)
+        else:
+            self._draw_player_move_lab()
 
     def _draw_enemy_move_lab(self):
         if self.enemy_move_lab is None:
@@ -944,7 +957,7 @@ class CaldronaLite:
         if self.screen == "shop":
             self._buy_supply()
             return
-        if self.screen in ("faint", "cave_walk", "entrance_collapse", "seal_pulse", "workings_rupture"):
+        if self.screen in ("faint", "temur_rescue", "cave_walk", "entrance_collapse", "seal_pulse", "workings_rupture"):
             return
         if self.screen == "astral":
             self._finish_astral(self.astral_scene.confirm())
@@ -1091,7 +1104,7 @@ class CaldronaLite:
             self.held_direction = None
             self.next_step_at = time.monotonic() + STEP_INTERVAL
             return
-        if self.screen in ("faint", "game_over", "cave_walk", "entrance_collapse", "temur_choice", "seal_pulse",
+        if self.screen in ("faint", "game_over", "temur_rescue", "cave_walk", "entrance_collapse", "temur_choice", "seal_pulse",
                            "workings_rupture"):
             return
         if self.screen == "astral":
@@ -1631,6 +1644,8 @@ class CaldronaLite:
                 self.cave_story["entrance_collapsed"] = False
         for key in SAVE_FIELDS:
             setattr(self, key, state[key])
+        if self.temur_story == "waiting" and self.cave_story["trail_search"] and self.boss_cleared:
+            self.mine_story.place_hollow_temur()
         self.field_leader = state.get("field_leader", "Retri")
         self.route_map = state.get("route_map", False)
         self.cordon_open = state.get("cordon_open", False)
@@ -1652,6 +1667,7 @@ class CaldronaLite:
         self.held_direction = None
         self.next_step_at = time.monotonic() + .25
         self._update_world(force=True)
+        self.mine_story.rescue_temur()
         if self.outdoors or self._in_den():
             self._start_area_music()
 
@@ -1737,6 +1753,8 @@ class CaldronaLite:
             self._update_world(force=True)
             if not self.boss_cleared:
                 self._meet_shalehorn()
+            else:
+                self.mine_story.rescue_temur()
         elif tile == self.inner_door:
             self.in_chamber = False
             x, y = self.outer_door
@@ -2277,7 +2295,8 @@ class CaldronaLite:
             self._resume_area_music()
             if self.stone_reveal:
                 self.stone_reveal = False
-                self.dialogue.show([DialogueLine("Retri", "It was guarding that blue stone. I can reach it now.")])
+                if not self.mine_story.rescue_temur():
+                    self.dialogue.show([DialogueLine("Retri", "It was guarding that blue stone. I can reach it now.")])
         self.battle_transition.close()
 
     def _load_player(self, name="Retri", job=None) -> dict[str, list[tk.PhotoImage]]:
@@ -2524,7 +2543,7 @@ class CaldronaLite:
                     else self.lower_workings.location() if self.lower_workings.here()
                     else "Astral Hollow" if self.in_chamber else "Sunrest Excavation")
         self.canvas.itemconfigure(self.location_label, text=location)
-        searching = self.cave_story["trail_search"] and not self.outdoors and not in_den
+        searching = self.temur_story == "searching" and not self.outdoors and not in_den
         objective = ("Find Temur" if searching else "")
         if self.lower_workings.here():
             objective = self.lower_workings.objective()
@@ -2595,6 +2614,8 @@ class CaldronaLite:
         self.chunk_cache.clear()
         self._update_world(force=True)
         self._start_area_music()
+        if not outdoors:
+            self.mine_story.rescue_temur()
         if outdoors and not self.grass_intro_seen:
             self._grassland_intro()
 
@@ -2675,6 +2696,8 @@ class CaldronaLite:
                     label = "TALK"
                 elif tile == SENBRANKA_TILE:
                     label = "ATTUNE"
+            elif self.temur_story == "waiting" and tile == self.temur_tile:
+                label = "TALK"
             elif tile == self.save_sphere_tile and not self.in_chamber:
                 label = "SAVE"
             elif tile == DEN_SHRINE and self._in_den():
@@ -2767,6 +2790,8 @@ class CaldronaLite:
                     self.shop_selection = (self.shop_selection + step) % len(self._shop_stock())
                     self.shop_feedback = ""
                     self._draw_merren_shop()
+        elif self.screen == "temur_rescue":
+            self.mine_story.update_rescue(now)
         elif self.screen == "cave_walk":
             self.mine_story.update_walk(now)
         elif self.screen == "entrance_collapse":

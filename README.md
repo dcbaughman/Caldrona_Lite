@@ -12,7 +12,7 @@ Keyboard: arrows or WASD to move, Enter to select, Escape to open or close the i
 
 The opening cavern dialogue introduces Retri, a skirter checking calls for help before a collapse traps him inside. Press Enter, Cross, or click to advance each line. Walking pauses while the panel is open. Internal thoughts are italicized, and longer text is paged to fit the blue, silver-bordered box in `dialogue.py`.
 
-Temur approaches after the opening collapse. Choose Travel with Temur to recruit him or Continue alone to send him down the corridor and continue solo. In older journeys where he was still waiting, talking to him offers the same choice. The decision persists in saves. Battle turns use an Agility-based CTB queue; supplies can target party members. Allies and enemies recover independently, so faster combatants can act more often. Continue after a party defeat restores the party at the entrance. Use the save sphere outside the Shalehorn entrance to preserve recruitment and journey progress.
+After Shalehorn falls, Retri finds Temur unconscious beside the blue stone in Astral Hollow. Choose Travel with Temur to recruit him or Continue alone to leave him resting there. Talk to him again to recruit him later. Older journeys with an unfinished trail search can trigger this scene by returning to the cleared chamber. The decision persists in saves. Battle turns use an Agility-based CTB queue; supplies can target party members. Allies and enemies recover independently, so faster combatants can act more often. Continue after a party defeat restores the party at the entrance. Use the save sphere outside the Shalehorn entrance to preserve recruitment and journey progress.
 
 Temur has directional world poses and a separate left-facing battle sprite. His world poses share Retri’s visible foot baseline. His dialogue portrait is registered by speaker name, so every Temur line receives it automatically. The party menu displays both members' portraits after recruitment. Generated source art and the prompts are documented in `assets/temur-art-notes.md`.
 
@@ -334,8 +334,7 @@ for help he heard. He takes two steps into the room, pauses to look left and
 right, and takes another step before the cave-in. Falling debris, drifting dust,
 the supplied rock-fall sound, and Retri's startled jump mark the collapse. The
 stone shoulders stay joined to the cave wall as rubble plugs the tunnel. After
-the dust settles, Temur walks in to talk. If Retri declines the offer to travel
-together, Temur walks out of frame and is absent for the rest of the cave.
+the dust settles, Larvel points Retri toward the lower workings. Temur is still missing.
 
 
 A miner near Shalehorn's door warns about the blue rock, the creature guarding
@@ -369,6 +368,53 @@ casts, and critical kneeling. **C/Triangle** switches outfits. In battle, basic
 attacks and weapon-tagged lessons use the equipped weapon's motion. Magic holds
 the focus or hand in front for a short glimmer before release. Fighters kneel at
 25% HP or lower and use the fainted pose at zero HP.
+
+In Player Moves, select a weapon strike or cast with Left/Right. **W** cycles
+Retri’s weapon and **S** cycles Temur’s without moving the playhead. Staff
+and rod selections follow the item between physical strikes and casts.
+**C** changes outfits. The preview allows any outfit. Battles use equipped
+items and retain normal gear restrictions. Greatsword, pike, halberd, bow
+and whip have standard preview art only until items exist in the catalog.
+Throwing knives leave the hand at release. The combat effect owns their flight.
+
+The live renderer layers the selected weapon between a character pose and
+the foreground hands. For ordinary strikes and casts, each item has a row of
+five poses shared by all outfits. The first row is the standard art used
+when no weapon matches. The existing battle clock selects a single column
+for all layers. Swords use a separate 27-pose grip track.
+
+- Run `python prepare_sword_layers.py` for `assets/battle/sword-layers`.
+- Run `python prepare_equipment_layers.py` for `assets/battle/equipment-layers`.
+  Add new weapon designs in that script and check `action_motion` when adding types.
+- Run `python judge_equipment_layers.py` to check standard composites against
+  the party atlases, grip alignment, floor clearance, release and distinct art.
+  Run `python -m unittest test_equipment_layers test_sword_layers test_attack_fx`
+  to include the lab and battle paths. Unbound Retri’s Training Sword is
+  compared pixel for pixel against the current party atlas.
+
+In Player Moves, **P** opens a same-frame comparison for the selected outfit.
+**C/Triangle** cycles the seven outfits, **B** toggles original/live art,
+and **V** switches between inspection and battle size. **H** cycles older
+Unbound studies when they exist for the current pose. Left/Right selects
+standing, idle, guard, critical, sword or KO. Up/Down pauses and steps,
+and Enter replays. Press **P** again to return to the weapon list.
+
+Live art for Retri and Temur is in `assets/battle/party-profiles`. One PNG
+per hero and outfit contains eight 80×40 cells across, read from zero.
+Standing, guard and critical use slots 0–2. Idle uses 3–18, sword uses
+19–45 and KO uses 46. The remaining 15 equipment and casting styles use
+five poses each starting at 47, in the order of `STYLES[1:-1]` in
+`player_motion.py`. The central 32×32 crops share a ground line.
+The weapon paths and contact timing come from the existing combat rig.
+
+Rebuild with `python prepare_party_profiles.py` and check with
+`python judge_party_profiles.py`. These use the Python standard library.
+The judge compares Retri's 47 approved cells against the untouched
+`assets/battle/retri-profile/retri.png` reference, allowing only the live
+sleeve recoloring. Sleeves use each outfit's cloth palette. After edits to
+costumes or poses, rebuild all three sets of layers and rerun both judges.
+Inspect the lineup at both scales for face, silhouette, costume and motion.
+The legacy PNGs and earlier comparison studies remain separate.
 
 The standard sword keeps its blade length from windup through recovery.
 Player Moves also previews the greatsword, pike, halberd, bow, and whip. The

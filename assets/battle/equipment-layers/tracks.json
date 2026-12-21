@@ -1,0 +1,149 @@
+{
+  "greatsword": {
+    "body": 0,
+    "items": {}
+  },
+  "pike": {
+    "body": 2,
+    "items": {}
+  },
+  "halberd": {
+    "body": 4,
+    "items": {}
+  },
+  "bow": {
+    "body": 6,
+    "items": {}
+  },
+  "whip": {
+    "body": 8,
+    "items": {}
+  },
+  "dagger": {
+    "body": 10,
+    "items": {
+      "pickpocket_dirk": 1,
+      "bronze_purse_knife": 2,
+      "bronze_knife": 3,
+      "iron_dagger": 4,
+      "bronze_push_dagger": 5,
+      "bronze_parrying_dagger": 6,
+      "iron_purse_knife": 7,
+      "iron_push_dagger": 8,
+      "iron_stiletto": 9,
+      "iron_parrying_dagger": 10,
+      "steel_dirk": 11,
+      "golden_stiletto": 12,
+      "shadow_kris": 13,
+      "frost_fang": 14,
+      "purse_knife": 15,
+      "stiletto": 16
+    }
+  },
+  "mace": {
+    "body": 12,
+    "items": {
+      "bronze_weighted_cosh": 1,
+      "iron_weighted_cosh": 2,
+      "linen_bound_cudgel": 3,
+      "bronze_mace": 4,
+      "gilt_aspergillum": 5,
+      "iron_mace": 6,
+      "silvered_flanged_mace": 7,
+      "pilgrims_mace": 8,
+      "cairn_mace": 9,
+      "font_aspergillum": 10,
+      "crown_of_dawn": 11
+    }
+  },
+  "staff": {
+    "body": 14,
+    "items": {
+      "shalehorn_crook": 1,
+      "scrying_orb_staff": 2,
+      "iron_augur_staff": 3,
+      "ebony_omen_staff": 4,
+      "pale_ash_crook": 5,
+      "hallowed_quarterstaff": 6,
+      "whitewood_lily_staff": 7,
+      "greywood_runestaff": 8,
+      "augur_staff": 9,
+      "scrying_staff": 10,
+      "omen_staff": 11
+    }
+  },
+  "rod": {
+    "body": 16,
+    "items": {
+      "yew_seer_wand": 1,
+      "hazel_divining_rod": 2,
+      "bronze_astrolabe_rod": 3,
+      "birch_rune_wand": 4,
+      "whalebone_wand": 5,
+      "steel_starglass_rod": 6,
+      "ruby_wand": 7,
+      "whitewood_mending_wand": 8,
+      "gilt_sunburst_rod": 9,
+      "alabaster_orb_scepter": 10,
+      "healing_wand": 11,
+      "divining_rod": 12,
+      "astrolabe_rod": 13,
+      "rune_scriber": 14,
+      "starglass_rod": 15
+    }
+  },
+  "throw": {
+    "body": 18,
+    "items": {
+      "bronze_throwing_knife": 1,
+      "iron_throwing_knife": 2,
+      "throwing_knife": 3,
+      "lineup_throwing_knife": 4,
+      "knife_fan": 5,
+      "venom_flight": 6,
+      "night_flight": 7
+    }
+  },
+  "cast_wand": {
+    "body": 20,
+    "items": {
+      "yew_seer_wand": 1,
+      "hazel_divining_rod": 2,
+      "bronze_astrolabe_rod": 3,
+      "birch_rune_wand": 4,
+      "whalebone_wand": 5,
+      "steel_starglass_rod": 6,
+      "ruby_wand": 7,
+      "whitewood_mending_wand": 8,
+      "gilt_sunburst_rod": 9,
+      "healing_wand": 10,
+      "divining_rod": 11,
+      "astrolabe_rod": 12,
+      "rune_scriber": 13,
+      "starglass_rod": 14
+    }
+  },
+  "cast_staff": {
+    "body": 22,
+    "items": {
+      "shalehorn_crook": 1,
+      "scrying_orb_staff": 2,
+      "iron_augur_staff": 3,
+      "ebony_omen_staff": 4,
+      "pale_ash_crook": 5,
+      "hallowed_quarterstaff": 6,
+      "whitewood_lily_staff": 7,
+      "greywood_runestaff": 8,
+      "augur_staff": 9,
+      "scrying_staff": 10,
+      "omen_staff": 11
+    }
+  },
+  "cast_orb": {
+    "body": 24,
+    "items": {
+      "obsidian_scrying_mirror": 1,
+      "alabaster_orb_scepter": 2
+    }
+  }
+}

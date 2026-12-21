@@ -4,8 +4,6 @@ from dataclasses import dataclass, replace
 from math import hypot
 from pathlib import Path
 
-from PIL import Image, ImageDraw
-
 from arrow_fx import DRAW_HAND, NOCKED_TIP, arrow_parts
 from classes import OUTFIT_JOBS
 from player_motion import CAST_STYLES, CELL_H, CELL_W, PAD_X, STYLES
@@ -329,6 +327,8 @@ def glimmer(draw, spot, size):
 
 
 def actor_frame(source, head, character, palette, legs, pose, style, vector, column=0, spark=0):
+    from PIL import Image, ImageDraw
+
     image = Image.new("RGBA", (CELL_W, CELL_H))
     draw = ImageDraw.Draw(image)
     skin = SKIN[character]
@@ -369,6 +369,8 @@ def actor_frame(source, head, character, palette, legs, pose, style, vector, col
 
 
 def make_battle_sheets(jobs=None):
+    from PIL import Image, ImageDraw
+
     battle = ROOT / "battle"
     output = battle / "player-motion"
     output.mkdir(exist_ok=True)
@@ -405,6 +407,8 @@ def make_battle_sheets(jobs=None):
 
 
 def make_temur_walk():
+    from PIL import Image, ImageDraw
+
     names = ("temur-world-v4.png", "mine-polish/temur-left.png",
              "mine-polish/temur-right.png", "mine-polish/temur-up.png")
     atlas = Image.new("RGBA", (48, 64))

@@ -36,7 +36,7 @@ from crescendo import (Crescendo, HIT_CHARGE, MAX_CHARGE, SUPPORT_CHARGE,
                         add_charge, add_progress, charge, equipped_crescendo)
 from crescendo_fx import CrescendoFX
 from kit_effects import KitMixin
-from player_motion import PROJECTILE_OFFSETS, PlayerMotionArt, action_motion
+from player_motion import PROJECTILE_OFFSETS, PlayerMotionArt, action_motion, sword_slot
 
 # Tune encounters here. Only successful tile moves call EncounterMeter.step().
 ENCOUNTER_CHANCE = 0.08
@@ -1444,28 +1444,17 @@ class BattleScene:
             if foe.sprite not in self.enemy_frames:
                 self.enemy_frames[foe.sprite] = load_enemy_frames(canvas, self.battle_assets, foe)
         self.enemies = {file: frames[0] for file, frames in self.enemy_frames.items()}
-        self.hero = tk.PhotoImage(master=canvas, file=str(assets / "battle" / "retri-v2.png")).zoom(2)
-        self.fainted = tk.PhotoImage(master=canvas, file=str(assets / "battle" / "retri-fainted-v2.png")).zoom(2)
-        self.temur = tk.PhotoImage(master=canvas, file=str(assets / "battle" / "temur-v2.png")).zoom(2)
-        self.temur_fainted = tk.PhotoImage(master=canvas, file=str(assets / "battle" / "temur-fainted-v1.png")).zoom(2)
+        profile = self.player_art.profile
+        self.hero, self.temur = profile(0), profile(0, "Temur")
+        self.fainted, self.temur_fainted = profile(46), profile(46, "Temur")
         self.fainted_sprites = {"Retri": self.fainted, "Temur": self.temur_fainted}
-        self.guard_sprites = {
-            name: tk.PhotoImage(master=canvas, file=str(assets / "battle" / f"{name.lower()}-guard.png")).zoom(2)
-            for name in ("Retri", "Temur")
-        }
-        self.class_sprites = {
-            (name, job): tk.PhotoImage(
-                master=canvas,
-                file=str(assets / "battle" / "classes" / f"{name.lower()}-{job.lower()}.png"),
-            ).zoom(2)
-            for name in ("Retri", "Temur") for job in OUTFIT_JOBS
-        }
-        self.class_poses = {
-            (name, job, pose): tk.PhotoImage(master=canvas, file=str(
-                assets / "battle" / "classes" / f"{name.lower()}-{job.lower()}-{pose}.png"
-            )).zoom(2)
-            for name in ("Retri", "Temur") for job in OUTFIT_JOBS for pose in ("guard", "fainted")
-        }
+        names = ("Retri", "Temur")
+        self.guard_sprites = {name: profile(1, name) for name in names}
+        self.class_sprites = {(name, job): profile(0, name, job)
+                              for name in names for job in OUTFIT_JOBS}
+        self.class_poses = {(name, job, pose): profile(slot, name, job)
+                            for name in names for job in OUTFIT_JOBS
+                            for pose, slot in (("guard", 1), ("fainted", 46))}
         self.backdrop = tk.PhotoImage(master=canvas, file=str(assets / "battle" / "crystal-quarry.png"))
         self.backgrounds = [
             [tk.PhotoImage(master=canvas, file=str(assets / "battle" / pattern.format(i)))
@@ -1618,6 +1607,8 @@ class BattleScene:
                 item = c.create_image(x, y, image=image, tags=self.TAG)
             self.party_items.append(item)
         self.party_fainted = [None] * len(model.party)
+        self._idle_slots = [0] * len(model.party)
+        self._idle_starts = [i * .375 for i in range(len(model.party))]
         self.party_pose = [None] * len(model.party)
         self._sync_party_sprites()
         self.hero_item = self.party_items[0]
@@ -1637,6 +1628,9 @@ class BattleScene:
                 pose = "standing"
             if self.party_pose[i] == pose:
                 continue
+            if pose == "standing" and self.party_pose[i] is not None:
+                self._idle_slots[i] = 0
+                self._idle_starts[i] = None
             self.party_pose[i], self.party_fainted[i] = pose, fainted
             item = self.party_items[i]
             if self.party_sprites[i] is None:
@@ -1653,6 +1647,8 @@ class BattleScene:
         base = self.party_sprites[index]
         if self._actor_frame is not None and index == self.model.actor and pose != "fainted":
             return self._actor_frame
+        if base is not None and pose == "standing":
+            return self.player_art.profile(self._idle_slots[index], member["name"], current_job(member))
         if pose == "critical":
             return self.player_art.frame(member, "critical") or base
         images = self.fainted_sprites if pose == "fainted" else self.guard_sprites if pose == "guard" else {}
@@ -1665,8 +1661,15 @@ class BattleScene:
         if self.party_sprites[actor] is None:
             return
         column = self.player_motion.column(elapsed_ms, release_ms)
-        frame = (self.player_art.frame(self.model.party[actor], self.player_motion.style, column)
-                 if column is not None else None)
+        if self.player_motion.style == "sword":
+            slot = sword_slot(elapsed_ms, release_ms)
+            member = self.model.party[actor]
+            frame = (self.player_art.profile(slot, member["name"], current_job(member),
+                                             weapon=worn_id(member, "weapon"))
+                     if slot is not None else None)
+        else:
+            frame = (self.player_art.frame(self.model.party[actor], self.player_motion.style, column)
+                     if column is not None else None)
         if frame is not self._actor_frame:
             self._actor_frame = frame
             self.canvas.itemconfigure(self.party_items[actor], image=self.party_image(actor))
@@ -2584,6 +2587,20 @@ class BattleScene:
                     self.canvas.coords(self.enemy_items[i], x + dx, y + dy)
             if self.crescendo_fx.cue is None:
                 self._sync_party_sprites()
+                for i, sprite in enumerate(self.party_sprites):
+                    if sprite is None or self.party_pose[i] != "standing":
+                        continue
+                    if i == self.model.actor and self._actor_frame is not None:
+                        continue
+                    if self.model.statuses.has(("party", i), "frozen"):
+                        continue
+                    if self._idle_starts[i] is None:
+                        self._idle_starts[i] = elapsed
+                    phase = int(max(0, elapsed - self._idle_starts[i]) * 8) % 16
+                    slot = 0 if phase in (0, 15) else 3 + phase
+                    if self._idle_slots[i] != slot:
+                        self._idle_slots[i] = slot
+                        self.canvas.itemconfigure(self.party_items[i], image=self.party_image(i))
             index = (0, 1, 2, 1)[int(max(0, now - self.glow_started) / 0.4) % 4]
             if index != self.glow_index:
                 self.glow_index = index

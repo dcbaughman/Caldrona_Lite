@@ -10,12 +10,13 @@ from battle import (BattleModel, BattleScene, DEN_MOTHER, EMBER_WYVERN, EMBERWRA
                     SILK_SARCOPHAGUS, SPIDERLING, _center_y_on_ground)
 from brood_fx import BROOD_DURATION, BroodSilk, brood_shade
 from classes import OUTFIT_JOBS
+from equipment import item_for
 from crescendo import LOADOUTS, MAX_CHARGE, UNLOCKS
 from ember_wyvern_fx import PHASE_NAMES as WYVERN_PHASE_NAMES, TRANSITION_SECONDS, EmberWyvernArt
 from enemy_motion import (MOTIONS as ENEMY_MOTIONS, enemy_pose_frame, idle_duration, idle_offset,
                           load_brood_shades, load_enemy_frames)
 from quarry_floor import QuarryFloor
-from player_motion import MOTIONS, PlayerMotionArt, STYLES
+from player_motion import MOTIONS, PlayerMotionArt, STYLES, WEAPON_CHOICES, sword_slot
 from shalehorn_fx import ShalehornEffects
 from stats import RETRI, TEMUR, member
 from statuses import StatusBook
@@ -32,8 +33,8 @@ class QuarryPreview:
         self.master = master
         self.backdrop = tk.PhotoImage(master=master, file=str(assets / "crystal-glow-0.png"))
         self.boss = tk.PhotoImage(master=master, file=str(assets / "shalehorn.png")).zoom(2)
-        self.party = tuple(tk.PhotoImage(master=master, file=str(assets / f"{name}-v2.png")).zoom(2)
-                           for name in ("retri", "temur"))
+        art = PlayerMotionArt(master, assets.parent)
+        self.party = tuple(art.profile(0, name) for name in ("Retri", "Temur"))
         ground = self.BOSS[1] + self.boss.height() // 2 - 5
         self.floor = QuarryFloor(self.backdrop, (self.BOSS[0], ground))
         self.frames = {}
@@ -345,8 +346,10 @@ class PlayerMoveLab(FramePlayer):
     """Show both fighters' key poses at the same scale and on the same baseline."""
 
     MOVES = STYLES
+    VERSIONS = (("profile", "LIVE 32", 1), ("revised", "REVISED 32", 1), ("", "FIRST 32", 1), ("64", "TRIAL 64", 2))
+    COMPARISON = ("standing", "idle", "guard", "critical", "sword", "fainted")
     OUTFITS = ("Unbound", *OUTFIT_JOBS)
-    LABELS = {"sword": "Standard Sword", "greatsword": "Greatsword",
+    LABELS = {"fainted": "KO", "standing": "Standing", "idle": "Idle", "guard": "Guard", "sword": "Standard Sword", "greatsword": "Greatsword",
               "pike": "Pike", "halberd": "Halberd", "bow": "Bow", "whip": "Whip",
               "dagger": "Dagger", "mace": "Blunt Weapon",
               "staff": "Staff Swing", "rod": "Rod Strike", "throw": "Thrown Knife",
@@ -359,21 +362,44 @@ class PlayerMoveLab(FramePlayer):
         self.assets = assets / "battle"
         self.art = PlayerMotionArt(canvas, assets)
         self.index = self.outfit = 0
+        self.compare = self.prototype = False
+        self.version = 0
+        self.weapon_indices = {style: {"Retri": 0, "Temur": 0} for style in WEAPON_CHOICES}
+        self.sword_indices = self.weapon_indices["sword"]
+        self.scale = 6
+        self.sheets = {}
         self.images = {}
 
     @property
     def last_frame(self):
+        if self.MOVES[self.index] == "idle":
+            return 119
         move = MOTIONS.get(self.MOVES[self.index])
         return ceil((move.windup_ms + move.release_duration_ms) * self.FPS / 1000) if move else 0
 
     def mount(self, now, font, ink, muted):
         self.job = self.OUTFITS[self.outfit]
         self.style = self.MOVES[self.index]
+        self.FPS = 60 if self.compare or self.style == "sword" else FramePlayer.FPS
+        if self.job != "Unbound" or self.style == "fainted":
+            self.version = 0
         c = self.canvas
-        c.create_text(480, 109, text=f"{self.LABELS[self.style]} · {self.job}",
-                      fill=ink, font=font(24, True))
-        c.create_rectangle(126, 143, 834, 411, fill="#202839", outline="#55627a", width=2)
-        c.create_line(185, 334, 775, 334, fill="#526478", width=2)
+        self.title = c.create_text(480, 109, text=f"{self.LABELS[self.style]} · {self.job}",
+                      fill=ink, font=font(16 if self.style in WEAPON_CHOICES else 24, True))
+        if self.compare:
+            self.LOOP_HOLD = 1 if self.style == "idle" else 48
+            if not hasattr(self, "quarry"):
+                self.quarry = tk.PhotoImage(master=c, file=str(self.assets / "crystal-quarry.png"))
+                panel = tk.PhotoImage(master=c, width=708, height=268)
+                panel.tk.call(panel, "copy", self.quarry, "-from", 126, 53, 834, 321)
+                self.quarry = panel
+            c.create_image(480, 277, image=self.quarry)
+            self.badge = c.create_text(480, 164, font=font(19, True), fill=ink)
+        else:
+            self.LOOP_HOLD = FramePlayer.LOOP_HOLD
+            c.create_rectangle(126, 143, 834, 411, fill="#202839", outline="#55627a", width=2)
+        if not self.compare:
+            c.create_line(185, 334, 775, 334, fill="#526478", width=2)
         if self.style == "bow":
             xs = (387, 742)
         else:
@@ -389,6 +415,42 @@ class PlayerMoveLab(FramePlayer):
         self.counter = c.create_text(480, 446, fill=muted, font=font(17))
         self.replay(now)
 
+    def _weapon(self, name):
+        if self.style in WEAPON_CHOICES:
+            return WEAPON_CHOICES[self.style][self.weapon_indices[self.style][name]]
+
+    def cycle_sword(self, name="Retri"):
+        self.cycle_weapon(name)
+
+    def cycle_weapon(self, name):
+        if self.style not in WEAPON_CHOICES:
+            return
+        indices = self.weapon_indices[self.style]
+        indices[name] = (indices[name] + 1) % len(WEAPON_CHOICES[self.style])
+        # Keep a staff or wand selected when moving between casts and strikes.
+        selected = self._weapon(name)
+        for style, choices in WEAPON_CHOICES.items():
+            if selected in choices:
+                self.weapon_indices[style][name] = choices.index(selected)
+        if self.compare:
+            self.prototype, self.version = True, 0
+        frame = self.rendered
+        self.rendered = None
+        self._draw(frame)
+
+    def _weapon_title(self, live=True):
+        if self.style not in WEAPON_CHOICES:
+            return
+        left, right = (item_for(self._weapon(name)).name for name in ("Retri", "Temur"))
+        title = (f"[W] {left}  ·  {self.job}  ·  {right} [S]"
+                 if live else f"{self.LABELS[self.style]} · {self.job}")
+        self.canvas.itemconfigure(self.title, text=title)
+        # Only retain enlarged versions of the selected weapons.
+        for key in list(self.images):
+            if (key[-1] in WEAPON_CHOICES[self.style]
+                    and (key[1] != self.job or key[-1] != self._weapon(key[0]))):
+                del self.images[key]
+
     def _bow_target(self, x, y):
         c = self.canvas
         c.create_polygon(x-3, y+13, x+3, y+13, x+3, 329, x+15, 329,
@@ -403,25 +465,118 @@ class PlayerMoveLab(FramePlayer):
     def _draw(self, frame):
         if frame == self.rendered:
             return
+        if self.compare:
+            self._compare_frame(frame)
+            return
         move = MOTIONS.get(self.style)
         elapsed_ms = frame * 1000 / self.FPS
         column = move.column(elapsed_ms, move.windup_ms) if move else 0
         for name, item in self.actors:
-            key = name, self.job, self.style if column is not None else "standing", column
-            if key not in self.images:
-                if column is not None:
-                    source = self.art.frame({"name": name, "job": self.job}, self.style, column)
-                    image = source.zoom(3)
-                else:
-                    path = (self.assets / f"{name.lower()}-v2.png" if self.job == "Unbound" else
-                            self.assets / "classes" / f"{name.lower()}-{self.job.lower()}.png")
-                    image = tk.PhotoImage(master=self.canvas, file=str(path)).zoom(6)
-                self.images[key] = image
+            if column is None or self.style == "sword":
+                slot = sword_slot(elapsed_ms, move.windup_ms) if column is not None else 0
+                weapon = self._weapon(name)
+                key = name, self.job, "profile", slot, weapon
+                if key not in self.images:
+                    self.images[key] = self.art.profile(slot, name, self.job, weapon=weapon).zoom(3)
+            else:
+                weapon = self._weapon(name)
+                key = name, self.job, self.style, column, weapon
+                if key not in self.images:
+                    member = {"name": name, "job": self.job, "equipment": {"weapon": weapon}}
+                    self.images[key] = self.art.frame(member, self.style, column).zoom(3)
             self.canvas.itemconfigure(item, image=self.images[key])
+        self._weapon_title()
         if self.style == "bow":
             self.canvas.delete(BOW_SHOT_TAG)
             for center, target in zip(self.centers, self.BOW_TARGETS):
                 draw_shot(self.canvas, center, target, elapsed_ms - move.windup_ms, scale=6, tags=())
         label = f"Frame {frame + 1:02} / {self.last_frame + 1:02}" if move else "25% HP OR LOWER"
+        if self.style in WEAPON_CHOICES:
+            label = f"{self.LABELS[self.style]}   ·   {label}"
         self.canvas.itemconfigure(self.counter, text=label)
+        self.rendered = frame
+
+    def toggle_comparison(self):
+        self.compare = not self.compare
+        if self.compare:
+            self.version = 0
+            self.saved_index = self.index
+            self.MOVES = self.COMPARISON
+            self.index = 0
+            self.prototype = True
+        else:
+            self.MOVES = STYLES
+            self.index = self.saved_index
+
+    def switch_view(self, key):
+        if key == "b":
+            self.prototype = not self.prototype
+        elif key == "h":
+            if self.job != "Unbound" or self.style == "fainted":
+                return
+            self.version = (self.version + 1) % len(self.VERSIONS)
+            self.prototype = True
+        else:
+            self.scale = 8 - self.scale
+        self._compare_frame(self.rendered)
+
+    def _compare_frame(self, frame):
+        # The first extended sword frame lands on the existing release boundary.
+        ms = frame * 1000 / self.FPS
+        pose, slot = self.style, 0
+        if pose == "sword":
+            move = MOTIONS["sword"]
+            column = move.column(ms, move.windup_ms)
+            if column is None:
+                pose = "standing"
+            elif not self.prototype:
+                slot = column
+            else:
+                slot = sword_slot(ms, move.windup_ms)
+        elif self.prototype:
+            slot = {"guard": 1, "critical": 2, "fainted": 46, "idle": 3 + frame * 16 // 120}.get(pose, 0)
+        elif pose == "idle":
+            pose = "standing"
+
+        c = self.canvas
+        folder, version, density = self.VERSIONS[self.version] if self.prototype else ("", "ORIGINAL", 1)
+        self._weapon_title(folder == "profile")
+        for (name, item), (x, _) in zip(self.actors, self.centers):
+            weapon = self._weapon(name) if folder == "profile" else None
+            key = name, self.job, version, self.scale, pose, slot, weapon
+            if key not in self.images:
+                if folder == "profile":
+                    image = self.art.profile(slot, name, self.job, full=True, weapon=weapon)
+                    if self.scale == 6:
+                        image = image.zoom(3)
+                elif self.prototype:
+                    sheet = name, version
+                    if sheet not in self.sheets:
+                        path = self.assets / "unbound-preview" / folder / f"{name.lower()}.png"
+                        self.sheets[sheet] = tk.PhotoImage(master=c, file=str(path))
+                    width, height = 80 * density, 40 * density
+                    left, top = slot % 8 * width, slot // 8 * height
+                    image = tk.PhotoImage(master=c, width=width, height=height)
+                    image.tk.call(image, "copy", self.sheets[sheet], "-from",
+                                  left, top, left+width, top+height)
+                    image = image.zoom(self.scale // density)
+                elif pose in ("sword", "critical"):
+                    member = {"name": name, "job": self.job}
+                    image = self.art.frame(member, pose, slot, original=True)
+                    if self.scale == 6:
+                        image = image.zoom(3)
+                else:
+                    suffix = "" if pose == "standing" else f"-{pose}"
+                    if self.job == "Unbound":
+                        if pose == "fainted":
+                            suffix += "-v2" if name == "Retri" else "-v1"
+                        path = self.assets / f"{name.lower()}{suffix or '-v2'}.png"
+                    else:
+                        path = self.assets / "classes" / f"{name.lower()}-{self.job.lower()}{suffix}.png"
+                    image = tk.PhotoImage(master=c, file=str(path)).zoom(self.scale)
+                self.images[key] = image
+            c.coords(item, x, 334 - 12 * self.scale)
+            c.itemconfigure(item, image=self.images[key])
+        c.itemconfigure(self.badge, text=f"{version}   {self.scale // density}x")
+        c.itemconfigure(self.counter, text=f"Frame {frame+1:03} / {self.last_frame+1:03}")
         self.rendered = frame
