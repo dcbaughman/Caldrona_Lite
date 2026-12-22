@@ -12,7 +12,7 @@ from crescendo import MAX_CHARGE, charge, choices_for, equipped_crescendo, is_un
 from equipment import (SLOTS, SLOT_LABELS, STAT_LABELS, available_count, can_wear,
                        equip, item_for, owned_items, preview_value, stat_value, worn_id)
 from item_slots import SlotGlint, draw_item_slot
-from items import gear_icon, supply_icon
+from items import gear_icon, item_icon
 from research import lessons_for
 
 ITEM_ROW_TOP = 150
@@ -956,7 +956,7 @@ class GameMenu:
         return self._fit_photo(path) if path else None
 
     def _supply_photo(self, name):
-        path = supply_icon(name)
+        path = item_icon(name)
         return self._fit_photo(path) if path else None
 
     def _ability_photo(self, ability, member):
