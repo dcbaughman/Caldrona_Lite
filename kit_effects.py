@@ -11,6 +11,7 @@ import math
 from classes import RIQIZAURKEIS, current_job
 from combat_math import CRIT_MULTIPLIER, physical_damage
 from crescendo import add_progress
+from ctb import recovery
 from equipment import stat_value
 from stats import RETRI
 from research import PURIFY_CURES, RINSE_CURES
@@ -18,9 +19,6 @@ from statuses import AILMENTS, curable
 
 WAVE_MOVES = frozenset(("tidecaller_rolling_tide", "tidecaller_undertow", "tidecaller_ebb",
                         "tidecaller_spring_tide"))
-# Lower action rank = the next turn comes sooner (CTB recovery is speed x rank).
-FAST_ACTIONS = {"sollers_knife_flick": 2, "ensifer_sheath_step": 1, "pruinor_hold_breath": 2,
-                "tidecaller_swell": 2, "reliquary_lid_shut": 2}
 BOSSES = ("Den Mother", "Shalehorn", "Ember Wyvern")
 STUCK = ("slow", "bogged", "sinking")
 CRIT = CRIT_MULTIPLIER  # same 1.5x as battle._roll_critical (combat_math.critical_damage)
@@ -469,8 +467,6 @@ class KitMixin:
             self.swell.pop(self.actor, None)
         self.acted.add(self.actor)
         self.rewind = [p["hp"] for p in self.party]
-        if action == "Ability" and ability_id in FAST_ACTIONS:
-            self.action_rank = FAST_ACTIONS[ability_id]
         self._flush_notes()
 
     # ----------------------------------------------------------- Crescendos
@@ -599,9 +595,7 @@ class KitMixin:
         if lid == "seer_foretell":
             self._buff(ekey, "foretold", 3, 20, me)
             add_progress(member, "Seer", 1)
-            weaknesses = [element for element in ("fire", "water", "ice") if self.enemy_element_percent(element) > 100]
-            weak = ("Weak to " + " and ".join(weaknesses) + "!" if weaknesses else
-                    "Resists fire." if self.enemy_element_percent("fire") < 100 else "No weakness.")
+            weak = self.matchup_hint() or "No weakness."
             say = f"Foretell marks {foe}. {weak}"
         elif lid == "seer_starfall_omen":
             say = f"{name} hits for {spell(2.2)}!"
@@ -859,7 +853,15 @@ class KitMixin:
     # -------------------------------------------------- existing-move riders
     def kit_lesson_rider(self, ability, member):
         lid = ability.id
-        if lid == "sollers_pilfer":
+        if lid == "unbound_low_sweep" and self.enemy_hp and self.ctb is not None:
+            if self.enemy.loot and self.enemy.loot.rank != "Regular":
+                self._note("Resists delay.")
+            else:
+                key = ("enemy", self.target)
+                self.ctb.ready[key] += recovery(self.ctb.agility[key], 1, self.ctb.status.get(key))
+                self._buff(key, "delayed", 1)
+                self._note("Turn delayed.")
+        elif lid == "sollers_pilfer":
             chance = 50 + stat_value(member, "luck")
             if self.status_rng.random() * 100 < chance:
                 pinch = 5

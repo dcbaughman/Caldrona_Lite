@@ -251,15 +251,12 @@ class Waterway(Underground):
         return ENCOUNTER_ODDS[danger] / (1 if self.foul() else 2)
 
     def battle(self, party_size, battle_args):
-        from battle import BattleModel, DREG_GANG, SumpmawBattle, waterway_encounter
+        from battle import BattleModel, SumpmawBattle, VetchBattle, waterway_encounter
         pending, self.pending = self.pending, None
         if pending == "boss":
             return SumpmawBattle(**battle_args)
         if pending == "gang":
-            model = BattleModel(list(DREG_GANG), **battle_args)
-            model.message = "Vetch spits. \"Put them in the channel.\""
-            model.gang = True
-            return model
+            return VetchBattle(**battle_args)
         danger = M.zone(self.app._world_tile())[1]
         model = BattleModel(waterway_encounter(self.app.encounters.rng, danger, party_size,
                                                self.foul(), self.progress["gang"]), **battle_args)

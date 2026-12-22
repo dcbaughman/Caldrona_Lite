@@ -59,9 +59,13 @@ class DenMotherTests(unittest.TestCase):
             self.assertEqual(battle.damage, 1)
 
         hero.update(job="Tidecaller", researched=["tidecaller_tide_dart"])
-        battle = BattleModel(EMBERWRAITH, party=[hero], rng=rng)
-        self.assertTrue(battle.command("Ability", ability_id="tidecaller_tide_dart"))
-        self.assertEqual(battle.damage, 14)
+        for affinity, expected in ((100, 14), (150, 21)):
+            with self.subTest(water=affinity):
+                foe = replace(EMBERWRAITH, water_damage_percent=affinity)
+                battle = BattleModel(foe, party=[hero.copy()], rng=rng)
+                self.assertTrue(battle.command("Ability", ability_id="tidecaller_tide_dart"))
+                self.assertEqual(battle.damage, expected)
+                self.assertEqual("Weak to water" in battle.message, affinity > 100)
 
     def test_lost_spirits_use_finite_magic_and_have_distinct_fire_affinities(self):
         for foe, move, damage in ((EMBERWRAITH, "Broodfire", 10),

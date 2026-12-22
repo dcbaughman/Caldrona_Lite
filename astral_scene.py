@@ -6,6 +6,7 @@ import tkinter as tk
 from pathlib import Path
 
 from abilities import remember
+from research import initialize_research
 from classes import BLUE_STONE, NOKTAKORO, SENBRANKA, STONE_NAMES, STONE_PATHS, DESCRIPTIONS, EMBLEMS, bind_job, current_job
 from den_art import STONE_OUTLINE, black_stone, white_stone
 
@@ -229,6 +230,7 @@ class AstralScene:
                 member = self.party[self.member_index]
                 job = self.paths[self.selection]
                 if bind_job(member, job, self.stone):
+                    initialize_research(member)
                     remember(member)
                     self.feedback = f"{member['name']} is bound to {job}."
                 else:

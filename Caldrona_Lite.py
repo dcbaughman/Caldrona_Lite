@@ -1742,6 +1742,8 @@ class CaldronaLite:
             if current_job(person) == RIQIZAURKEIS:
                 person["job"] = RIQIZAURKEIS
             rename_researched(person)
+            initialize_research(person)
+            remember(person)
             if person["hp"] <= 0:
                 person.pop("ailments", None)
                 person.pop("crescendo_charge", None)

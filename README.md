@@ -70,25 +70,74 @@ after starting or finishing a battle are safe; the default averages roughly 25
 steps between encounters. Standing still, hitting a wall, dialogue, and menus
 never roll an encounter.
 
-A short alternating shutter transitions into a side-view battle with Retri on
-the right and one randomly selected Ivory Spider, Echo Bat, or Rock Crawler on
-the left. Each sprite uses a 32×32 transparent asset at the same pixel scale.
-The supplied Cavern Battle theme loops during combat. Music fades down during
-the transition, then the incoming theme fades in; exploration music returns
-after battle.
+A short alternating shutter leads into a side-view fight. The quarry can field
+one to three Ivory Spiders, Echo Bats and Rock Crawlers. The Cavern Battle theme
+loops during combat and exploration music returns afterward.
 
-Battles are strictly turn-based: arrows/WASD or the PS4 D-pad select Attack,
-Guard, Items, or Flee; Enter/Cross confirms. Escape/Circle highlights Flee
-without executing it. Mouse command selection also works. An enemy replies
-once after your action, and never attacks while you are choosing a command.
-Choose Items, then Potion and a party member to restore up to 30 HP. The white
-pointer marks the selected target; Back or Circle cancels targeting without
-using a turn. Potions cannot revive fainted members. Guard halves the next hit, and fleeing has a 75%
-success chance. Retri starts with 60 HP and three potions. Victory awards gold,
-restores up to 8 HP to surviving active members, and replenishes one potion (maximum three). Defeat returns
-Retri to the entrance with full health and potions. Confirm the result screen
-to resume exploring. These stats and rewards last for the current journey;
-saving and equipment remain future features.
+### Playing the matchup
+
+Use arrows, WASD or the D-pad to choose Attack, Guard, Items, Flee, Abilities or
+Magic. Enter or Cross confirms. Back or Circle cancels targeting without spending
+a turn. Combat waits for input. Each combatant has an independent turn counter.
+Watch the queue as you highlight a move. Fast moves bring the next turn sooner.
+The move list shows MP costs. Selecting a target shows the matchup multiplier
+when it differs from normal. The percentage describes the matchup before
+critical hits, marks and other battle effects.
+
+| Enemy | Counter | Effect |
+| --- | --- | --- |
+| Flying | Bow, dagger, thrown knife or quick strike | Double damage |
+| Agile | Dagger, thrown knife or quick strike | 50% more damage |
+| Armored | Greatsword, halberd, mace, heavy strike or offensive spell | 50% more damage |
+| Elemental weakness | Matching spell or elemental weapon | Varies by foe and boss phase |
+
+Quick strikes include Quick Cut, Knife Flick, Drawing Cut and Cutlass Cut.
+Heavy strikes include Hard Edge, Smite, Reprisal, Boarding Lunge and Admiral's
+Cut. Only the stronger of a trait bonus and elemental bonus applies. Elemental
+resistance takes precedence. Physical resistance still matters. The red level
+indicator means the foe is at least three levels above the current fighter.
+Enemy levels are fixed. They describe the authored encounters and do not
+multiply damage or scale up with the party.
+
+Unbound starts with Quick Cut (1 MP) and Flint Burst (2 MP). The other five
+core moves are First Aid, Cover, Read Stance, Low Sweep and Steady Breath.
+Four discoveries remain available through exploration or observation, including
+Hard Edge and Quarry Echo. Old saves retain previously learned moves.
+Bound classes get their opening lesson for free once eligible. Research the
+remaining moves in the Tome. Low Sweep delays regular foes by one rank of
+recovery. Elites and bosses resist this delay.
+
+Run `combat_trial.py` in PyCharm for standalone practice. Use the arrows,
+Enter and Escape. Press R to restart the current fight. Number keys jump to
+a fresh encounter at any time. Practice runs without saves, world progress,
+controller input or music.
+
+| Key | Fight | Party level |
+| --- | --- | --- |
+| 1 | Cave trio | 1 |
+| 2 | Shalehorn | 3 |
+| 3 | Grassland trio | 4 |
+| 4 | Bilge Rat and Murkling | 12 |
+| 5 | Dreg Lookout and captive Drain Toad | 12 |
+| 6 | Vetch, Dreg Bruiser and Dreg Lookout | 13 |
+| 7 | Sumpmaw and its Sumplings | 15 |
+
+The Spillway trials pair Seer Retri with Corsair Temur. Try Mind Flare to
+Silence a handler or disrupt Vetch. Temur brings the Embersteel Blade for the sump.
+
+### Vetch at the Cooperage
+
+With both hands standing, Vetch alternates orders with his own attacks.
+Gold markers identify the attacker and the intended victim. Guard on the
+marked character to cancel the extra damage from Crush or the Darkness from
+Blindside. Silencing Vetch breaks a pending order. The crew still gets its
+regular turns.
+
+When one crew member falls, Vetch stops issuing orders. His Red Stone chip
+pulses and his attacks gain 25% power. He also takes 25% more direct damage.
+Alone, both bonuses reach 50%. Garnet Hook hunts the hero with the least
+remaining HP. Guard with that hero to change Vetch's recovery from rank 2 to
+rank 5 and give the party time to strike back.
 
 Victories also award experience equal to twice the enemy's gold reward. The
 next level requires 30 times the current level in XP; excess carries over.
@@ -120,7 +169,8 @@ tool, not a runtime dependency. Enemy generation details are in
 
 The timber door in the north wall of the northeastern quarry room leads to Astral Hollow.
 Walk into the door or face it and confirm. Inside, Shalehorn stands over a blue stone.
-Watch the charge target and Guard with that fighter to expose its flank. Quarry Tremor hits
+Guard with the charge target to expose its flank. Physical attacks then deal
+triple damage until Shalehorn's next action. Quarry Tremor hits
 all standing fighters. During Burrow, use the turn to guard or heal. First Boss plays for
 this encounter. After victory, approach or face the stone to see its reveal and open
 Astral Sync. Use L1/R1 to choose a party member, up/down to choose a path, and
@@ -211,7 +261,8 @@ effective equipment-adjusted Agility. Breakpoints are implemented in `ctb.py`:
 15–16:12, 17–18:11, 19–22:10, 23–28:9, 29–34:8, 35–43:7, 44–61:6,
 62–97:5, 98–169:4, 170–255:3. Values outside 0–255 clamp to the endpoints.
 
-Attack, Flee, and Steal use rank 3. Items, Guard, marks, and wards use rank 2.
+Attack, Flee, and Steal use rank 3. Items, Guard, marks, wards, Quick Cut,
+Knife Flick, Swell and Lid Shut use rank 2. Sheath Step uses rank 1.
 Healing/MP recovery lessons use rank 3. Other offensive lessons use rank 4,
 or rank 6 when learned at level 12 or later. Guard and wards expire at the
 recipient's next turn; they can cover multiple intervening enemy actions.

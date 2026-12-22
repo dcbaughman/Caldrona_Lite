@@ -4,6 +4,10 @@ from dataclasses import dataclass
 from classes import RIQIZAURKEIS, current_job
 from statuses import AILMENTS, PLAYER_AILMENTS
 
+# Rank drives both the turn preview and the actual recovery after the move.
+FAST_ACTIONS = {"unbound_quick_cut": 2, "sollers_knife_flick": 2, "ensifer_sheath_step": 1,
+                "pruinor_hold_breath": 2, "tidecaller_swell": 2, "reliquary_lid_shut": 2}
+
 CATEGORIES = ("Combat", "Healing", "Arcane", "Support")
 QUARRY_ANALECT = "Quarry Analect"
 ECHO_ANALECT = "Echo Analect"
@@ -37,6 +41,8 @@ class Lesson:
 
     @property
     def action_rank(self):
+        if self.id in FAST_ACTIONS:
+            return FAST_ACTIONS[self.id]
         if self.effect == "steal":
             return 3
         if self.effect in ("ward", "mark"):
@@ -90,7 +96,7 @@ def _lessons(prefix, rows):
 
 LESSONS = {
     "Unbound": _lessons("unbound", (
-        ("quick_cut", "Quick Cut", "Combat", 1, 1, 1, "physical", 3, "", "", "weapon"),
+        ("quick_cut", "Quick Cut", "Combat", 1, 0, 1, "physical", 3, "", "", "weapon"),
         ("hard_edge", "Hard Edge", "Combat", 3, 2, 2, "physical", 7, QUARRY_ANALECT, "", "weapon"),
         ("low_sweep", "Low Sweep", "Combat", 5, 3, 2, "physical", 10, "", "", "weapon"),
         ("counter_cut", "Counter Cut", "Combat", 8, 4, 3, "physical", 14, "", "", "weapon"),
@@ -99,12 +105,12 @@ LESSONS = {
         ("field_dress", "Field Dressing", "Healing", 6, 3, 3, "heal", 22),
         ("steady_breath", "Steady Breath", "Healing", 9, 4, 3, "restore", 5),
         ("spark", "Spark", "Arcane", 4, 2, 2, "arcane", 3, ECHO_ANALECT),
-        ("flint_burst", "Flint Burst", "Arcane", 7, 3, 3, "arcane", 7),
+        ("flint_burst", "Flint Burst", "Arcane", 1, 0, 2, "arcane", 9),
         ("quarry_echo", "Quarry Echo", "Arcane", 5, 3, 4, "arcane", 13,
          "Witness Quarry Tremor"),
         ("ember_arc", "Ember Arc", "Arcane", 15, 6, 6, "arcane", 20),
         ("cover", "Cover", "Support", 2, 2, 2, "ward", 35),
-        ("read_stance", "Read Stance", "Support", 5, 3, 2, "mark", 5),
+        ("read_stance", "Read Stance", "Support", 4, 2, 1, "mark", 12),
         ("hold_line", "Hold the Line", "Support", 12, 5, 3, "ward", 70),
         ("sleepers_ward", "Sleeper's Ward", "Support", 6, 3, 3, "ward", 55, SELVAR_ANALECT),
     )),
@@ -265,6 +271,11 @@ KIT_TARGETS = {
 
 # Menu text for kit moves and reused moves whose behaviour changed (from movesets.md).
 KIT_TEXT = {
+    "unbound_quick_cut": "Hits flying and agile foes harder.",
+    "unbound_hard_edge": "Heavy strike against armored foes.",
+    "unbound_flint_burst": "Fire spell. 50% chance of Darkness.",
+    "unbound_cover": "Reduce damage by 35% until the ally's next turn.",
+    "unbound_low_sweep": "Strike and delay one regular foe.",
     "seer_foretell": "Mark a foe: shows weakness, +20% damage 3 turns.",
     "seer_starfall_omen": "2.2x magic damage to one foe, ignoring armor.",
     "seer_lunar_drop": "Deal twice Magic + 13. +25% on a Foretold foe.",
@@ -367,12 +378,19 @@ def researched_ids(member):
     return known
 
 
+# Seven ordinary Unbound moves, plus discoveries earned through exploration.
+# Retired upgrades remain playable on every journey that already learned them.
+UNBOUND_CORE = ("quick_cut", "flint_burst", "first_aid", "cover", "low_sweep", "steady_breath", "read_stance")
+UNBOUND_POOL = frozenset("unbound_" + key for key in UNBOUND_CORE)
+
+
 def lessons_for(member):
     job = current_job(member)
     entries = LESSONS.get(job, LESSONS["Unbound"])
     kit = KITS.get(job)
     if kit is None:
-        return entries
+        known = researched_ids(member)
+        return tuple(move for move in entries if move.id in UNBOUND_POOL or move.source or move.id in known)
     by_key = {lesson.id.split("_", 1)[1]: lesson for lesson in entries}
     pool = tuple(by_key[key] for key in kit)
     if not KEEP_LEGACY_LEARNED:
@@ -397,6 +415,14 @@ def initialize_research(member):
     member.setdefault("rp", 2)
     member.setdefault("researched", [])
     member.setdefault("observations", [])
+    # Never charge RP at the start of a journey or just to try a new path.
+    # Also runs on load and level-up, for old saves and early bindings.
+    job = current_job(member)
+    known = researched_ids(member)
+    starters = kit_for(job)[:1] if job else LESSONS["Unbound"]
+    for lesson in starters:
+        if (job or lesson.rp == 0) and lesson.level <= member.get("level", 1) and lesson.id not in known:
+            member["researched"].append(lesson.id)
 
 
 def record_observation(party, move):

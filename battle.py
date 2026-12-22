@@ -21,6 +21,7 @@ from ctb import CTBQueue, recovery
 from statuses import StatusBook, AILMENTS, PLAYER_AILMENTS, describe
 from enemy_skills import EnemySkill, SKILLS
 import dreg_lash
+import vetch_fx
 import golden_dust
 import frog_motion
 from ember_wyvern_fx import (ATTACK_TIMING as WYVERN_ATTACK_TIMING, PHASE_NAMES as WYVERN_PHASE_NAMES,
@@ -165,6 +166,9 @@ class Enemy:
     sprite_bob: int = 0
     ink_outline: bool = False
     physical_damage_percent: int = 100
+    trait: str = ""
+    water_damage_percent: int = 100
+    ice_damage_percent: int = 100
 
     @property
     def loot(self):
@@ -186,19 +190,20 @@ ENEMIES = (
     Enemy("Ivory Spider", "spider.png", 22, (5, 8), 1, 8, "bites", 4, 6, 1, 1, 1, 7, 6, 4, 5,
           fire_damage_percent=150),
     Enemy("Echo Bat", "bat.png", 19, (4, 7), 0, 6, "swoops", 4, 5, 0, 1, 1, 9, 6, 5, 5,
-          sprite_lift=10),
-    Enemy("Rock Crawler", "crawler.png", 25, (6, 9), 2, 12, "rams", 3, 7, 2, 1, 2, 5, 6, 2, 5),
+          sprite_lift=10, trait="flying"),
+    Enemy("Rock Crawler", "crawler.png", 25, (6, 9), 2, 12, "rams", 3, 7, 2, 1, 2, 5, 6, 2, 5,
+          level=2, trait="armored"),
 )
 
 GRASSLAND_ENEMIES = (
     Enemy("Cinder Hornet", "cinder-hornet-wild.png", 30, (7, 10), 0, 15, "stings",
-          mp=4, strength=8, agility=11, evasion=6, accuracy=7, level=3,
+          mp=4, strength=8, agility=11, evasion=6, accuracy=7, level=3, trait="flying", water_damage_percent=150,
           sprite_scale=(2, 1), sprite_lift=FIELD_GRID),
     Enemy("Ashmane Wolf", "ashmane-wolf-wild.png", 38, (8, 12), 1, 19, "lunges",
-          mp=4, strength=10, defense=1, agility=12, luck=8, accuracy=8, pursuit=12, level=4,
+          mp=4, strength=10, defense=1, agility=12, luck=8, accuracy=8, pursuit=12, level=4, trait="agile",
           sprite_scale=(2, 1)),
     Enemy("Torshield Ram", "torshield-ram-wild.png", 46, (9, 13), 3, 22, "rams",
-          mp=4, strength=11, defense=3, magic_defense=2, agility=7, level=5,
+          mp=4, strength=11, defense=3, magic_defense=2, agility=7, level=5, trait="armored",
           sprite_scale=(2, 1)),
 )
 
@@ -206,13 +211,13 @@ EMBERWRAITH = Enemy(
     "Emberwraith", "emberwraith.png", 46, (9, 13), 4, 16, "lashes",
     mp=4, strength=9, magic=8, magic_defense=3, agility=9, luck=8, pursuit=6,
     fire_damage_percent=50, status_immunities=("webbed",), level=5,
-    physical_damage_percent=5,
+    physical_damage_percent=5, water_damage_percent=150, ice_damage_percent=150,
 )
 SILK_SARCOPHAGUS = Enemy(
     "Silk Sarcophagus", "silk-sarcophagus.png", 59, (11, 15), 2, 21, "sweeps",
     mp=4, strength=10, defense=2, magic=8, magic_defense=2, agility=8, luck=8, pursuit=9,
     fire_damage_percent=125, status_immunities=("webbed",), level=6,
-    sprite_lift=FIELD_GRID, sprite_bob=3,
+    sprite_lift=FIELD_GRID, sprite_bob=3, trait="flying",
 )
 
 DEPTHS_OUTER_ENEMIES = (
@@ -234,7 +239,7 @@ DEN_MOTHER = Enemy("Den Mother", "den-mother.png", 335, (26, 36), 4, 76,
                    "bites", 12, 17, 4, 4, 5, 14, 8, 4, 7, level=9,
                    pursuit=68, fire_damage_percent=150, status_immunities=("poison", "webbed", "frozen"))
 SPIDERLING = Enemy("Spiderling", "spiderling.png", 18, (9, 12), 0, 0, "nibbles",
-                   agility=9, fire_damage_percent=200, status_immunities=("poison", "webbed"))
+                   agility=9, level=4, fire_damage_percent=200, status_immunities=("poison", "webbed"))
 
 
 def cave_encounter(rng):
@@ -254,7 +259,7 @@ def depths_encounter(rng, danger, party_size):
 
 
 SHALEHORN = Enemy("Shalehorn", "shalehorn.png", 150, (16, 22), 4, 32, "charges",
-                  strength=14, defense=4, luck=9, status_immunities=("frozen", "silence"))
+                  strength=14, defense=4, luck=9, agility=9, level=4, status_immunities=("frozen", "silence"))
 
 # The bound beast beneath the Lower Workings.
 WYVERN_GROUND = 312
@@ -269,16 +274,16 @@ WATERWAY_BEASTS = (
     Enemy("Drain Toad", frog_motion.SPRITE, 158, (32, 38), 1, 32, "tongue lashes", mp=4, strength=19, defense=4,
           agility=12, evasion=3, accuracy=6, fire_damage_percent=125, status_immunities=("poison",), level=12),
     Enemy("Bilge Rat", "bilge-rat-wild.png", 142, (34, 40), 0, 30, "bites", mp=4, strength=19, defense=3, agility=16, luck=9,
-          evasion=6, accuracy=8, level=12),
+          evasion=6, accuracy=8, level=12, trait="agile"),
 )
 MURKLING = Enemy("Murkling", "murkling-wild.png", 180, (31, 37), 3, 40, "slaps", mp=6, strength=18, defense=4, magic=18,
-                 magic_defense=6, agility=10, status_immunities=("poison",), level=12, physical_damage_percent=75)
+                 magic_defense=6, agility=10, status_immunities=("poison",), level=12, physical_damage_percent=75, ice_damage_percent=150)
 DREG_LOOKOUT = Enemy("Dreg Lookout", "dreg-thief.png", 151, (33, 39), 1, 38, "lashes", mp=4, strength=19, defense=3,
-                     agility=15, luck=9, evasion=5, accuracy=8, level=12)
+                     agility=15, luck=9, evasion=5, accuracy=8, level=12, trait="agile")
 VETCH = Enemy("Vetch", "dreg-vetch.png", 396, (34, 40), 2, 95, "swings", mp=8, strength=21, defense=5, magic=19,
               magic_defense=7, agility=14, luck=10, accuracy=8, level=14)
 DREG_BRUISER = Enemy("Dreg Bruiser", "dreg-bruiser.png", 300, (37, 44), 2, 55, "swings", mp=4, strength=23,
-                     defense=6, agility=10, accuracy=6, level=13)
+                     defense=6, agility=10, accuracy=6, level=13, trait="armored")
 DREG_GANG = (VETCH, DREG_BRUISER, DREG_LOOKOUT)
 DRAIN_TOAD = WATERWAY_BEASTS[0]
 
@@ -303,6 +308,18 @@ def waterway_encounter(rng, danger, party_size, foul=True, gang_gone=False):
 
 ENEMY_ROSTER = (*ENEMIES, *GRASSLAND_ENEMIES, *DEPTHS_ENEMIES, SPIDERLING, DEN_MOTHER, SHALEHORN, EMBER_WYVERN,
                 *WATERWAY_BEASTS, MURKLING, DREG_LOOKOUT, DREG_BRUISER, VETCH, SUMPLING, SUMPMAW)
+
+
+SPELL_ELEMENTS = {
+    "unbound_flint_burst": "fire", "unbound_ember_arc": "fire", "tidecaller_tide_dart": "water",
+    "seer_mist_ray": "ice", "weaver_silkbolt": "onyx", "corsair_salt_spark": "water",
+    "tidecaller_undertow": "water", "sollers_fox_fire": "fire", "saint_votive_flame": "fire",
+}
+QUICK_STRIKES = {"unbound_quick_cut", "sollers_knife_flick", "ensifer_drawing_cut", "corsair_cutlass_cut"}
+HEAVY_STRIKES = {"unbound_hard_edge", "unbound_last_stand", "saint_smite", "warden_reprisal",
+                 "corsair_boarding_lunge", "corsair_admirals_cut"}
+TRAIT_HINT = {"flying": "Flying: bow or quick strike", "agile": "Agile: quick strike",
+              "armored": "Armor: heavy hit or spell"}
 
 
 class BattleModel(KitMixin):
@@ -371,16 +388,34 @@ class BattleModel(KitMixin):
         side, index = key
         return self.party[index]["hp"] > 0 if side == "party" else self.health[index] > 0
 
+    def turn_prompt(self):
+        actor = self.party[self.actor]
+        # Teach the two starting counters without interrupting play or suggesting
+        # a spell the actor cannot cast. Later fights use the compact enemy panel.
+        if (self.actor not in self.acted and actor.get("level", 1) <= 2
+                and not current_job(actor) and self.enemy in ENEMIES):
+            for move in learned_abilities(actor):
+                if not isinstance(move, Lesson) or actor.get("mp", 0) < move.mp:
+                    continue
+                if move.id == "unbound_quick_cut" and self.enemy.trait == "flying":
+                    return "Abilities > Quick Cut deals double damage to flying foes."
+                if (move.id == "unbound_flint_burst" and not self.statuses.has(("party", self.actor), "silence")
+                        and self.hit_percent(False, move.id, "fire") > 100):
+                    return f"Magic > Flint Burst hits the {self.enemy.name} harder."
+        return f"What will {actor['name']} do?"
+
     def _prepare_ctb_actor(self):
         if self.ctb.current is not None and self.ctb.current[0] == "party":
             self.actor = self.ctb.current[1]
+            if not self.enemy_hp:
+                self.target = next((i for i, hp in enumerate(self.health) if hp), 0)
             self.pending_reply = False
             # Guard/wards last until the recipient's next turn, even if several
             # foes attack first. A fast actor can choose to renew Guard.
             self.guarded.discard(self.actor)
             self.wards.pop(self.actor, None)
             self.ward_sources.pop(self.actor, None)
-            self.message = f"What will {self.party[self.actor]['name']} do?"
+            self.message = self.turn_prompt()
             self.kit_turn_start(self.actor)
             self._flush_notes()
 
@@ -557,7 +592,13 @@ class BattleModel(KitMixin):
         if physical and damage > 0:
             self.statuses.remove(("enemy", self.target), "frozen")
             damage = max(1, damage * self.enemy.physical_damage_percent // 100)
-        affinity = self.enemy_element_percent(element)
+        # Echoes and stored wounds already incorporate the original hit.
+        affinity = self.hit_percent(physical, self._kit_current, element) if include_mark else 100
+        if affinity > 100 and affinity > self.enemy_element_percent(element):
+            note = ("Exposed!" if self.enemy == VETCH else
+                    f"{self.enemy.trait.title()} weakness!" if self.enemy.trait else "Fractured armor!")
+            if note not in self.kit_notes:
+                self._note(note)
         if affinity != 100:
             damage = math.ceil(damage * affinity / 100)
         if can_crit and ("enemy", self.target) not in self.critical_hits:  # no double crit (Backstab)
@@ -672,7 +713,47 @@ class BattleModel(KitMixin):
         return weapon.element if weapon is not None else None
 
     def enemy_element_percent(self, element):
-        return self.enemy.fire_damage_percent if element == "fire" else 100
+        if element == "fire":
+            return self.enemy.fire_damage_percent
+        if element == "water":
+            return self.enemy.water_damage_percent
+        if element == "ice":
+            return self.enemy.ice_damage_percent
+        return 100
+
+    def hit_percent(self, physical, move, element):
+        elemental = self.enemy_element_percent(element)
+        return elemental if elemental < 100 else max(elemental, self.trait_percent(physical, move))
+
+    def trait_percent(self, physical, move):
+        """Only one advantage per hit. A resistance still matters with a good weapon."""
+        trait = self.enemy.trait
+        if not trait:
+            return 100
+        if not physical:
+            return 150 if trait == "armored" else 100
+        style = action_motion(self.party[self.actor]).style
+        quick = move in QUICK_STRIKES or style in ("dagger", "throw")
+        if trait == "flying" and (quick or style == "bow"):
+            return 200
+        if trait == "agile" and quick:
+            return 150
+        if trait == "armored" and (move in HEAVY_STRIKES or style in ("greatsword", "halberd", "mace")):
+            return 150
+        return 100
+
+    def matchup_hint(self):
+        hints = []
+        if self.enemy.trait:
+            hints.append(TRAIT_HINT[self.enemy.trait])
+        if self.enemy.physical_damage_percent < 100:
+            hints.append("Resists physical")
+        for relation, label in ((1, "Weak to"), (-1, "Resists")):
+            elements = [e for e in ("fire", "water", "ice")
+                        if (self.enemy_element_percent(e) - 100) * relation > 0]
+            if elements:
+                hints.append(label + " " + " / ".join(elements))
+        return "  ·  ".join(hints)
 
     def _show_element_affinity(self, element):
         percent = self.enemy_element_percent(element)
@@ -680,6 +761,34 @@ class BattleModel(KitMixin):
             self.message += f" Weak to {element}!"
         elif percent < 100:
             self.message += f" Resists {element}!"
+
+    def target_preview(self, ability):
+        """Describe a direct hit without rolling damage, consuming a buff or advancing CTB."""
+        if ability is None:
+            move, name, physical = None, "Attack", True
+        elif isinstance(ability, Lesson):
+            move, name = ability.id, ability.name
+            if ability.effect == "physical" or move in ("ensifer_drawing_cut", "ensifer_sword_wheel", "warden_reprisal"):
+                physical = True
+            elif ability.effect == "arcane" or move in ("seer_starfall_omen", "tidecaller_undertow",
+                                                       "weaver_onyx_lash", "reliquary_hollow_tithe",
+                                                       "ensifer_arsenal_fall"):
+                physical = False
+            else:
+                return self.message
+        else:
+            return self.message
+        element = self._weapon_element(self.party[self.actor]) if physical else SPELL_ELEMENTS.get(move)
+        percent = self.hit_percent(physical, move, element)
+        if physical:
+            percent = percent * self.enemy.physical_damage_percent // 100
+        if getattr(self, "buried", False):
+            return "Underground! Guard or use this turn to recover."
+        result = f"{name} > {self.enemy.name}"
+        if percent != 100:
+            result += f"  ·  {percent}% damage"
+        hint = self.matchup_hint()
+        return result + ("  ·  " + hint if hint else "")
 
     def _player_physical_damage(self, power=0):
         member = self.party[self.actor]
@@ -939,8 +1048,7 @@ class BattleModel(KitMixin):
             self.message = f"{ability.name} hits for {self.damage}!"
             self._show_element_affinity(element)
         elif effect == "arcane":
-            element = {"unbound_ember_arc": "fire", "tidecaller_tide_dart": "water", "seer_mist_ray": "ice",
-                       "weaver_silkbolt": "onyx", "corsair_salt_spark": "water"}.get(ability.id)
+            element = SPELL_ELEMENTS.get(ability.id)
             self._hit_target(stat_value(member, "magic") * 2 + power, element=element)
             self.message = f"{ability.name} hits for {self.damage}!"
             self._show_element_affinity(element)
@@ -1016,6 +1124,11 @@ class BattleModel(KitMixin):
                 maximum = stat_value(member, "max_hp", hp)
                 add_charge(member, min(20, 8 + 30 * loss // maximum))
 
+    def _enemy_strike(self, foe, magical, living):
+        mark = living[self.rng.randrange(len(living))] if len(living) > 1 else living[0]
+        power = max(1, foe.magic * 2 + 2) if magical else self.rng.randint(*foe.attack)
+        return mark, power
+
     def _reply(self, attacker=None):
         self.pending_reply = False
         self.attacker = next(i for i, hp in enumerate(self.health) if hp) if attacker is None else attacker
@@ -1033,10 +1146,9 @@ class BattleModel(KitMixin):
         self.action_rank=skill.rank if skill else 3
         record_observation(self.party,skill.name if skill else {"bites":"Bite","swoops":"Echo Swoop","rams":"Rock Ram"}.get(foe.move,foe.move))
         living=[i for i,p in enumerate(self.party) if p["hp"]>0]
-        self.defender=living[self.rng.randrange(len(living))] if len(living)>1 else living[0]
         magical=skill is not None and skill.magic
         self._kit_incoming_magic=magical
-        damage=max(1,foe.magic*2+2) if magical else self.rng.randint(*foe.attack)
+        self.defender, damage = self._enemy_strike(foe, magical, living)
         if self.driven_toad is not None:
             damage += 4  # One guarded physical hit on the handler's turn, no extra CTB turn.
         if self.garnet_attack:
@@ -1068,6 +1180,143 @@ class BattleModel(KitMixin):
         if skill and skill.status and damage:self.apply_status(("party",self.defender),skill.status,skill.chance)
         self._check_outcome()
         if not self.outcome:self.actor=next(i for i,p in enumerate(self.party) if p["hp"]>0)
+
+
+class VetchBattle(BattleModel):
+    """The Cooperage. Each order spends Vetch's turn and modifies one crew turn."""
+
+    gang = True
+    CAPTAIN, BRUISER, LOOKOUT = range(3)  # DREG_GANG order, independent of screen positions
+    STAGES = ("Crew captain", "Greed", "Red Stone")
+
+    def __init__(self, **kwargs):
+        super().__init__(DREG_GANG, **kwargs)
+        self._order = None
+        self.next_hand = self.BRUISER
+        self.message = 'Vetch: "Put them in the channel."'
+
+    @property
+    def losses(self):
+        return sum(hp == 0 for hp in self.health[1:])
+
+    @property
+    def order(self):
+        if self._order is None:
+            return None
+        hand, mark = self._order
+        if (not self.health[0] or not self.health[hand] or not self.party[mark]["hp"]
+                or self.statuses.has(("enemy", 0), "silence")
+                or self.statuses.has(("enemy", hand), "frozen")):
+            return None
+        return self._order
+
+    def _can_order(self):
+        return (not self.losses and self.order is None and self.enemy_turns[0] % 2 == 0
+                and not self.statuses.has(("enemy", 0), "silence")
+                and not self.statuses.has(("enemy", self.next_hand), "frozen"))
+
+    def weakest(self):
+        return min(self._living_allies(), key=lambda i: self.party[i]["hp"])
+
+    def enemy_intent(self, index):
+        if index == self.CAPTAIN:
+            if self.losses == 2:
+                return "Garnet Hook"
+            if self._can_order():
+                return "Give orders"
+        if self.order and index == self.order[0]:
+            return "Crush" if index == self.BRUISER else "Blindside"
+        return super().enemy_intent(index)
+
+    def turn_prompt(self):
+        if self.order:
+            hand, mark = self.order
+            move = self.enemy_intent(hand)
+            return f"{move} targets {self.party[mark]['name']}! Guard or Silence Vetch."
+        if self.health[0] and self.losses == 2 and self._living_allies():
+            name = self.party[self.weakest()]["name"]
+            return f"Garnet Hook targets {name}! Guard to stagger Vetch."
+        return super().turn_prompt()
+
+    def _issue_order(self):
+        hand = self.next_hand
+        self.next_hand = self.LOOKOUT if hand == self.BRUISER else self.BRUISER
+        living = self._living_allies()
+        mobile = [i for i in living if not self.statuses.has(("party", i), "frozen")] or living
+        mark = mobile[0]
+        if self.ctb:
+            ready = self.ctb.ready
+            mark = min(mobile, key=lambda i: ready["party", i])
+            # Party wins ties. Never pull a crew turn forward or add another attack.
+            ready["enemy", hand] = max(ready["enemy", hand], ready["party", mark])
+        self._order = hand, mark
+        self.pending_reply = False
+        self.attacker, self.defender = self.CAPTAIN, mark
+        self.enemy_turns[0] += 1
+        self.action_rank = 3
+        self.enemy_skill = None
+        self.effect, self.damage, self.hits = "order", 0, {}
+        name = self.party[mark]["name"]
+        self.message = (f'Vetch: "Bruiser! Put {name} through the boards!"' if hand == self.BRUISER
+                        else f'Vetch: "Lookout! Blind {name}!"')
+        record_observation(self.party, "Give Orders")
+
+    def hit_percent(self, physical, move, element):
+        if self.target == self.CAPTAIN:
+            return 100 + 25 * self.losses
+        return super().hit_percent(physical, move, element)
+
+    def next_enemy_skill(self, index):
+        # Ordered strikes and the final hook use the physical strike animations.
+        if (index == self.CAPTAIN and self.losses == 2) or (self.order and index == self.order[0]):
+            return None
+        return super().next_enemy_skill(index)
+
+    def _enemy_strike(self, foe, magical, living):
+        if self.order and self.attacker == self.order[0]:
+            hand, mark = self.order
+            power = self.rng.randint(*foe.attack)
+            if mark not in self.guarded and hand == self.BRUISER:
+                power = power * 3 // 2
+            return mark, power
+        if foe == VETCH and self.losses == 2:
+            mark = self.weakest()
+            self.action_rank = 5 if mark in self.guarded else 2
+            return mark, self.rng.randint(*foe.attack) * 3 // 2
+        mark, power = super()._enemy_strike(foe, magical, living)
+        if foe == VETCH and self.losses:
+            power = power * 5 // 4
+        return mark, power
+
+    def _reply(self, attacker=None):
+        index = self._living_enemies()[0] if attacker is None else attacker
+        if index == self.CAPTAIN and self._can_order():
+            self._issue_order()
+            return
+        ordered = self.order and index == self.order[0]
+        solo = index == self.CAPTAIN and self.losses == 2
+        mark = self.order[1] if ordered else self.weakest() if solo else None
+        guarded = mark in self.guarded
+        super()._reply(index)
+        if ordered:
+            self._order = None
+        if ordered or solo:
+            move = "Garnet Hook" if solo else "Crush" if index == self.BRUISER else "Blindside"
+            record_observation(self.party, move)
+            name = self.party[self.defender]["name"]
+            self.message = f"{move} hits {name} for {self.damage}!" if self.damage else f"{move} misses!"
+            if guarded:
+                self.message += " Vetch staggers!" if solo else " Order blocked!"
+            elif ordered and index == self.LOOKOUT and self.damage:
+                self.apply_status(("party", self.defender), "darkness")
+
+    def resolve_turn_end(self):
+        # A lost turn (Frozen, Prophecy or Sleight of Hand) spends the order too.
+        spent = self._order and self.ctb and self.ctb.current == ("enemy", self._order[0])
+        events = super().resolve_turn_end()
+        if spent or not self.order:
+            self._order = None
+        return events
 
 
 class DenMotherBattle(BattleModel):
@@ -1561,9 +1810,14 @@ class ShalehornBattle(BattleModel):
         self.buried = False
         self.boss_move = None
 
+    def hit_percent(self, physical, move, element):
+        if physical and self.exposed:
+            return 300
+        return super().hit_percent(physical, move, element)
+
     def tell(self):
         return (f"Stonebreaker Charge aims at {self.party[self.mark]['name']}. Guard!",
-                "Its flank is exposed! Tremor incoming." if self.exposed else "Its foreclaws rise. Tremor incoming.",
+                "Flank exposed! Physical hits deal triple damage." if self.exposed else "Its foreclaws rise. Tremor incoming.",
                 "Shalehorn digs at the shale.", "Underground! Brace for its return.")[self.move_index]
 
     def command(self, action, target=None, ability_id=None):
@@ -1576,17 +1830,7 @@ class ShalehornBattle(BattleModel):
             self.healed = {}
             self.message = "Your strike finds only loose shale."
             return True
-        accepted = super().command(action, target=target, ability_id=ability_id)
-        if accepted and action == "Attack" and self.exposed:
-            self.enemy_hp = max(0, self.enemy_hp - self.damage)
-            self.damage *= 2
-            if self.damage:
-                hit = "Critical hit! " if self.critical_hits else ""
-                self.message = f"{hit}Fractured armor! {self.damage} damage."
-            if self.enemy_hp == 0:
-                self.outcome, self.pending_reply = "victory", False
-                self.collect_kill_drops()
-        return accepted
+        return super().command(action, target=target, ability_id=ability_id)
 
     def _reply(self, attacker=None):
         self.pending_reply = False
@@ -1679,6 +1923,8 @@ class BattleScene:
             if foe.sprite not in self.enemy_frames:
                 self.enemy_frames[foe.sprite] = load_enemy_frames(canvas, self.battle_assets, foe)
         self.garnet_frames = load_garnet_frames(canvas, self.battle_assets, DRAIN_TOAD)
+        self.vetch_frames = {}
+        self.vetch_stage = 0
         self.enemies = {file: frames[0] for file, frames in self.enemy_frames.items()}
         profile = self.player_art.profile
         self.hero, self.temur = profile(0), profile(0, "Temur")
@@ -1768,6 +2014,10 @@ class BattleScene:
             self.background_index = self.background_bag.pop()
             self.glow_frames = self.backgrounds[self.background_index]
         self.model = model
+        self.vetch_stage = 0
+        if isinstance(model, VetchBattle) and not self.vetch_frames:
+            for stage in (1, 2):
+                self.vetch_frames[stage] = vetch_fx.stone_frames(self.enemy_frames[VETCH.sprite], stage)
         self.poison_fx.begin(model)
         self._frog_windup = None
         self._frog_impact_at = None
@@ -1965,7 +2215,7 @@ class BattleScene:
             x, y = self._party_position(self.ally_target)
             c.create_text(x-48, y, text="▶", fill="#ffffff", font=self.font(24, True),
                           tags=(*tags, "battle_target_indicator"))
-        message=m.message
+        message = m.target_preview(self.chosen_ability) if self.phase == "target" else m.message
         if self.phase == "ally_target" and self.item_menu:
             ally = m.party[self.ally_target]
             state = describe(ally, m.statuses.for_actor(("party", self.ally_target)))
@@ -1987,16 +2237,28 @@ class BattleScene:
         if (isinstance(m, DenMotherBattle) and self.phase == "command"
                 and not self.item_menu and not self.ability_menu and m.embrace_target in m._webbed()):
             message = f"Death Embrace looms over {m.party[m.embrace_target]['name']}."
-        c.create_text(40, 350, text=message, anchor="w", width=872,
-                      fill="#ffffff", font=self.font(18 if len(message)>64 else 23), tags=tags)
+        # Fit the actual font. Consolas is wider than VT323 on some displays.
+        size = min(22, max(14, 1120 // max(len(message), 1)))
+        line = c.create_text(40, 350, text=message, anchor="w", width=872,
+                             fill="#ffffff", font=self.font(size), tags=(*tags, "battle_message"))
+        while size > 11 and c.bbox(line)[1] < c._value(328):
+            size -= 1
+            c.itemconfigure(line, font=self.font(size))
         names = m.item_names()
         commands = self.COMMANDS
         if self.ability_menu:
-            commands = tuple(ability.name for ability in self._menu_abilities()) + ("Back",)
+            entries = self._menu_abilities()
+            commands = tuple(ability.name for ability in entries) + ("Back",)
         elif self.item_menu:
             commands = tuple(f"{name} x{m.supply_count(name)}" for name in names) + ("Back",)
         start = min(max(0, self.selection - 2), max(0, len(commands) - 4)) if self.ability_menu or self.item_menu else 0
         visible = commands[start:start+4] if self.ability_menu or self.item_menu else commands
+        highlighted = self.selection
+        if self.phase in ("target", "ally_target") and not self.item_menu:
+            if self.chosen_ability is None:
+                highlighted = commands.index("Attack")
+            else:
+                highlighted = commands.index(self.ability_page) if self.ability_page in commands else -1
         for i, command in enumerate(visible, start):
             x, y = self._command_position(i)
             if self.item_menu and i < len(names):
@@ -2009,19 +2271,35 @@ class BattleScene:
             if i == self.selection and self.phase == "command":
                 c.create_text(42 if self.item_menu else x-12, y, text="▶", anchor="e", fill="#ffffff",
                               font=self.font(16, True), tags=tags)
-            c.create_text(x, y, text=command, anchor="w", font=self.font(19 if self.item_menu or self.ability_menu else 20),
-                          fill="#ffe37e" if i == self.selection else "#ffffff", tags=tags)
+            color = "#ffe37e" if i == highlighted else "#ffffff"
+            size = 18 if self.item_menu or self.ability_menu else 16
+            if self.ability_menu and i < len(entries) and isinstance(entries[i], Lesson):
+                cost = entries[i].mp
+                affordable = cost <= m.party[m.actor].get("mp", 0)
+                if not affordable:
+                    color = "#d6a29b" if i == self.selection else "#aba6bd"
+                c.create_text(278, y, text=f"{cost} MP", anchor="e", font=self.font(13),
+                              fill="#80eaf5" if affordable else "#ff9587", tags=(*tags, "battle_cost"))
+                size = min(17, 210 // len(command))
+            c.create_text(x, y, text=command, anchor="w", font=self.font(size), fill=color, tags=tags)
         if self._crescendo_badge_visible():
             self._draw_crescendo_badge(tags)
-        c.create_text(326, 425, text="ENEMY", anchor="w", fill="#80eaf5", font=self.font(17), tags=tags)
         den_boss = isinstance(m, SUMMONERS) and m.target == 0
-        c.create_text(326, 458, text=m.enemy.name + (f" · {chr(65+m.target)}" if len(m.enemies)>1 and not den_boss else ""), anchor="w", width=172,
-                      fill="#ffffff", font=self.font(18), tags=tags)
+        rank = m.enemy.loot.rank if m.enemy.loot else "Regular"
+        label = "BOSS" if den_boss else "ENEMY" if rank == "Regular" else rank.upper()
+        c.create_text(326, 415, text=label, anchor="w", fill="#80eaf5" if label == "ENEMY" else "#ffe37e",
+                      font=self.font(15), tags=tags)
+        danger = m.enemy.level >= m.party[m.actor].get("level", m.level) + 3
+        c.create_text(498, 415, text=f"LV {m.enemy.level}", anchor="e", fill="#ff9587" if danger else "#ffe37e",
+                      font=self.font(14, True), tags=(*tags, "battle_level"))
+        name = m.enemy.name + (f" · {chr(65+m.target)}" if len(m.enemies)>1 and not den_boss else "")
+        c.create_text(326, 438, text=name, anchor="w", fill="#ffffff",
+                      font=self.font(min(15, 219 // len(name))), tags=tags)
         enemy_hp = self.crescendo_fx.starting_enemy_hp[m.target] if windup else m.enemy_hp
         if self._bow_target_hp is not None:
             enemy_hp = self._bow_target_hp
-        c.create_text(326, 482, text=f"HP {enemy_hp}/{m.enemy.hp}", anchor="w",
-                      fill="#ffffff", font=self.font(17), tags=tags)
+        c.create_text(326, 461, text=f"HP {enemy_hp}/{m.enemy.hp}", anchor="w",
+                      fill="#ffffff", font=self.font(14), tags=tags)
         enemy_detail=m.statuses.label(("enemy",m.target)) or (f"Next: {m.enemy_intent(m.target)}" if not isinstance(m,ShalehornBattle) else "Watch its tell")
         if isinstance(m, EmberWyvernBattle):
             if m.breath_waiting is not None:
@@ -2032,13 +2310,11 @@ class BattleScene:
             if m.stage == 3:
                 heat = f"  ·  HEAT {m.heat_turns}" if m.heat_turns else ""
                 c.create_text(25, 43, text="SCORCHED GROUND" + heat, anchor="w", fill="#f0a16e", font=self.font(13), tags=tags)
-        c.create_text(326, 503, text=enemy_detail, anchor="w", width=174, fill="#c8bf9e", font=self.font(11), tags=tags)
-        if m.enemy.loot is not None and m.enemy.loot.rank != "Regular":
-            c.create_text(490, 425, text="BOSS" if den_boss else m.enemy.loot.rank.upper(), anchor="e",
-                          fill="#ffe37e", font=self.font(13, True), tags=tags)
-        elif m.enemy.level > 1:
-            c.create_text(490, 425, text=f"LV {m.enemy.level}", anchor="e",
-                          fill="#ffe37e", font=self.font(13, True), tags=tags)
+        hint = self._enemy_tip()
+        c.create_text(326, 483, text=hint, anchor="w", fill="#a7eab6",
+                      font=self.font(min(13, 222 // max(1, len(hint)))), tags=(*tags, "battle_tip"))
+        c.create_text(326, 505, text=enemy_detail, anchor="w", fill="#c8bf9e",
+                      font=self.font(min(13, 222 // max(1, len(enemy_detail)))), tags=tags)
         for i, member in enumerate(m.party):
             y = 416 + i * 38
             active = m.ctb.current == ("party", i) and self.phase != "result"
@@ -2067,9 +2343,35 @@ class BattleScene:
             if meter:
                 c.create_rectangle(547, y+13, 547 + 125 * meter / MAX_CHARGE, y+17,
                                    fill="#ffc779" if ready else "#a996e8", outline="", tags=meter_tags)
+        if isinstance(m, VetchBattle) and m.health[0] and not m.outcome:
+            stage = self.vetch_stage
+            info = ("Silence stops orders", "Damage dealt and taken +25%", "Damage dealt and taken +50%")[stage]
+            if m.order:
+                info = f"{m.enemy_intent(m.order[0])} > {m.party[m.order[1]]['name']}"
+            elif not stage and m.statuses.has(("enemy", 0), "silence"):
+                info = "Silenced"
+            c.create_rectangle(16, 12, 332, 56, fill="#211623", outline=("#b6884d", "#cb5340", "#f03d53")[stage], tags=tags)
+            c.create_text(26, 24, text=f"VETCH  /  {m.STAGES[stage].upper()}", anchor="w",
+                          font=self.font(13, True), fill="#ffdb96" if not stage else "#ff9587", tags=tags)
+            c.create_text(26, 43, text=info, anchor="w", font=self.font(12), fill="#fff3d7", tags=tags)
         self._draw_turn_queue((self.TAG, "battle_turn_queue", "battle_ui"))
         self._draw_status_labels()
         if self.phase != "result":self.darkness_silence_fx.draw(self,self.phase_at)
+
+    def _enemy_tip(self):
+        m = self.model
+        if isinstance(m, ShalehornBattle):
+            return ("Guard charge", "Physical x3" if m.exposed else "Tremor", "Burrowing", "Guard eruption")[m.move_index]
+        if m.enemy == DREG_LOOKOUT and any(e == DRAIN_TOAD and hp for e, hp in zip(m.enemies, m.health)):
+            return "Silence stops lash"
+        if m.enemy == VETCH and isinstance(m, VetchBattle):
+            return ("Gang leader", "Guard dropped", "Guard to stagger")[self.vetch_stage]
+        if m.enemy == VETCH:
+            return "Gang leader"
+        if m.enemy.trait:
+            return {"flying": "Bow / quick hit", "agile": "Quick hit", "armored": "Heavy hit / magic"}[m.enemy.trait]
+        weak = [e for e in ("fire", "water", "ice") if m.enemy_element_percent(e) > 100]
+        return "Weak: " + " / ".join(weak) if weak else m.matchup_hint()
 
     def _draw_crescendo_badge(self, tags):
         c = self.canvas
@@ -2287,6 +2589,20 @@ class BattleScene:
             return
         self._finish_action(now)
 
+    def _describe_selection(self):
+        if not self.ability_menu or self.ability_page == "Crescendo":
+            return
+        entries = self._menu_abilities()
+        if not entries:
+            self.model.message = "No moves here. Check the Tome for your class lessons."
+        elif self.selection >= len(entries):
+            self.model.message = "Return to battle commands."
+        else:
+            move = entries[self.selection]
+            rank = getattr(move, "action_rank", 4)
+            speed = "Fast" if rank <= 2 else "Normal" if rank == 3 else "Slow" if rank == 4 else "Very slow"
+            self.model.message = f"{speed}  ·  {move.description}"
+
     def _menu_abilities(self):
         member = self.model.party[self.model.actor]
         if self.ability_page == "Crescendo":
@@ -2402,6 +2718,7 @@ class BattleScene:
                 step = -1 if direction in ("up", "left") else 1
                 count = len(self.model.item_names()) + 1 if self.item_menu else len(self._menu_abilities()) + 1
                 self.selection = (self.selection + step) % count
+                self._describe_selection()
             else:
                 row, column = divmod(self.selection, 2)
                 if direction in ("up", "down"):
@@ -2467,7 +2784,7 @@ class BattleScene:
                 self.ability_page = self.COMMANDS[self.selection]
                 self.ability_menu, self.selection = True, 0
                 self.chosen_ability = None
-                self.model.message = "Choose magic." if self.ability_page == "Magic" else "Choose an ability."
+                self._describe_selection()
                 self.draw_status()
                 return None
             if not self.item_menu and self.COMMANDS[self.selection] == "Attack":
@@ -2508,7 +2825,8 @@ class BattleScene:
             self.phase, self.held = "command", None
             if self.chosen_ability is not None:
                 self.ability_menu, self.item_menu = True, False
-                self.model.message = "Choose magic." if self.ability_page == "Magic" else "Choose an ability."
+                self.chosen_ability = None
+                self._describe_selection()
             else:
                 self.item_menu = True
                 self.model.message = "Choose an item."
@@ -2522,6 +2840,9 @@ class BattleScene:
                 if self.ability_page == "Crescendo":
                     self.model.message = self.chosen_ability.description
                 self.chosen_ability = None
+                self._describe_selection()
+            else:
+                self.model.message = self.model.turn_prompt()
             self.draw_status()
             return
         if self.phase == "command":
@@ -2539,7 +2860,7 @@ class BattleScene:
         self.ability_page = "Abilities"
         self.ability_menu = False
         self.chosen_ability = None
-        self.model.message = f"What will {self.model.party[self.model.actor]['name']} do?"
+        self.model.message = self.model.turn_prompt()
         self.draw_status()
 
     def _confirm_ability(self, now):
@@ -2548,6 +2869,10 @@ class BattleScene:
             self._close_ability_menu()
             return
         ability = entries[self.selection]
+        if isinstance(ability, Lesson) and ability.mp > self.model.party[self.model.actor].get("mp", 0):
+            self.model.message = f"Not enough MP for {ability.name}."
+            self.draw_status()
+            return
         if ability.target == "two enemies" and sum(hp > 0 for hp in self.model.health) < 2:
             self.model.message = "Black Thread needs two living enemies."
             self.draw_status()
@@ -2868,6 +3193,11 @@ class BattleScene:
                 if driven:
                     charged = now - self.phase_at >= dreg_lash.CRACK
                 frames = self.garnet_frames if charged else self.enemy_frames[foe.sprite]
+                if foe == VETCH and isinstance(self.model, VetchBattle):
+                    if self.vetch_stage:
+                        frames = self.vetch_frames[self.vetch_stage]
+                    if action_elapsed is not None and self.model.effect == "order":
+                        pose_index = 4 if .12 <= action_elapsed < .82 else 1
                 pose = frames[pose_index]
                 if isinstance(self.model, EmberWyvernBattle):
                     pose = self.wyvern_art.pose(self.model.stage)
@@ -2922,6 +3252,12 @@ class BattleScene:
                 self.canvas.itemconfigure(self.level_item, fill=colors[int((now-self.result_at)*5) % len(colors)])
                 self.canvas.coords(self.level_item, 712, 65 + int((now-self.result_at)*4) % 3)
             return
+        if isinstance(self.model, VetchBattle):
+            vetch_fx.draw(self, now)
+            if self.phase == "stone_surge":
+                if now - self.phase_at >= vetch_fx.SURGE_SECONDS:
+                    self._finish_action(now)
+                return
         if self.phase != "result":self._draw_ailments(now)
         if self.phase == "last_brood":
             self._animate_last_brood(now)
@@ -2988,7 +3324,8 @@ class BattleScene:
         elif striker in DREG_GANG and self.model.enemy_skill is None:
             impact = DREG_CONTACT
         enemy_hit_elapsed = elapsed - impact
-        offset = 0 if striker == DRAIN_TOAD else lunge_offset(elapsed)
+        giving_order = enemy_attacking and self.model.effect == "order"
+        offset = 0 if striker == DRAIN_TOAD or giving_order else lunge_offset(elapsed)
         c = self.canvas
         self.enemy_item = self.enemy_items[index]
         ex, ey = self.enemy_positions[index]
@@ -3053,6 +3390,8 @@ class BattleScene:
             targets = [self._party_position(i) for i in self.model.hits]
             draw_wyvern_attack(c, wyvern_move, elapsed, mouth, targets, (self.TAG, "wyvern_effect"))
         duration=boss_fx.duration if boss_fx else max(.65,self._enemy_variant.total_ms/1000) if enemy_attacking and self._enemy_variant is not None else .65
+        if giving_order:
+            duration = vetch_fx.ORDER_SECONDS
         if wyvern_timing:
             duration = wyvern_timing[1]
         if frog_attack:
@@ -3076,8 +3415,18 @@ class BattleScene:
         self._end_action(now)
 
     def _finish_action(self, now):
-        if isinstance(self.model, SUMMONERS):
+        if isinstance(self.model, (*SUMMONERS, VetchBattle)):
             self._sync_brood()
+        if isinstance(self.model, VetchBattle):
+            m = self.model
+            self.canvas.delete(vetch_fx.TAG)
+            if m.health[0] and not m.outcome and m.losses > self.vetch_stage:
+                self.vetch_stage = m.losses
+                self.phase, self.phase_at = "stone_surge", now
+                m.message = ('The Red Stone pulses. Vetch: "One less share to pay."' if m.losses == 1
+                             else 'The Red Stone takes hold. Vetch: "MINE! ALL OF IT!"')
+                self.draw_status()
+                return
         if self.model.outcome:
             self.shalehorn_fx.clear()
             self.shalehorn_fx.update_backdrop(self)

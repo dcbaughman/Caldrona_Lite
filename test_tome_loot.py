@@ -22,16 +22,20 @@ def rng_with(*rolls):
 class ResearchRulesTests(TestCase):
     def test_research_gates_and_lesson_execution(self):
         self.assertEqual({path: len(lessons_for({"job": path})) for path in LESSONS},
-                         {"Unbound": 16, "Seer": 7, "Sollers": 7, "Saint": 7, "Weaver": 7,
+                         {"Unbound": 11, "Seer": 7, "Sollers": 7, "Saint": 7, "Weaver": 7,
                           RIQIZAURKEIS: 7, "Tidecaller": 7, "Corsair": 7, "Ensifer": 7, "Warden": 7})
         retri = member("Retri", RETRI)
         initialize_research(retri)
         quick_cut, hard_edge = lessons_for(retri)[:2]
-        self.assertEqual(learned_abilities(retri), ())
+        self.assertEqual([move.name for move in learned_abilities(retri)], ["Quick Cut", "Flint Burst"])
         self.assertEqual(research_status(retri, hard_edge, {}), "Reach Lv 3")
-        self.assertEqual(research_lesson(retri, quick_cut, {}), "Learned Quick Cut.")
         self.assertEqual(research_lesson(retri, quick_cut, {}), "Learned")
-        self.assertEqual(retri["rp"], 1)
+        self.assertEqual(retri["rp"], 2)
+        aid = next(x for x in lessons_for(retri) if x.id == "unbound_first_aid")
+        retri["level"] = 2
+        self.assertEqual(research_lesson(retri, aid, {}), "Learned First Aid.")
+        self.assertEqual(research_lesson(retri, aid, {}), "Learned")
+        self.assertEqual(retri["rp"], 0)
         damage_rng = Mock()
         damage_rng.randint.return_value = 256
         crit_rng = Mock()
@@ -78,12 +82,15 @@ class ResearchFlowTests(TestCase):
         case.setUp()
         self.addCleanup(case.tearDown)
         app = case.app
+        app.party[0]["level"] = 2
         app.game_menu.open()
         app.game_menu.selection = 1
         app._activate()
         self.assertEqual(app.screen, "tome")
         app._activate()
+        app.tome.change_category(1)
         app._activate()
+        self.assertIn("unbound_first_aid", app.party[0]["researched"])
         self.assertIn("unbound_quick_cut", app.party[0]["researched"])
         app._back()
         app._back()
@@ -94,7 +101,7 @@ class ResearchFlowTests(TestCase):
         model.command("Attack")
         app._finish_battle("victory")
         self.assertEqual(app.analects[ECHO_ANALECT], 1)
-        self.assertEqual(app.party[0]["rp"], 2)
+        self.assertEqual(app.party[0]["rp"], 1)
         self.assertEqual(app.materials["Echo Wing"], 1)
         app._open_merren_shop()
         app.materials.update({"Spider Silk": 3, "Shale Chip": 2})
