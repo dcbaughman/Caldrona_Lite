@@ -131,8 +131,12 @@ class DenMotherTests(unittest.TestCase):
 
     def test_brood_is_inactive_until_summoned_and_feast_heals(self):
         self.battle.begin_ctb()
-        self.assertEqual(self.battle.ctb.current, ("enemy", 0))
+        self.assertEqual(self.battle.ctb.current[0], "party")
         self.assertNotIn(("enemy", 1), self.battle.ctb.preview())
+        while self.battle.ctb.current[0] == "party":
+            self.battle.command("Guard")
+            self.battle.finish_ctb_turn()
+        self.assertEqual(self.battle.ctb.current, ("enemy", 0))
         self.assertEqual(self.boss_turn(), self.battle.SPIN_WEB)
         self.battle.finish_ctb_turn()
         self.assertEqual(self.boss_turn(), self.battle.BROOD_CALL)
@@ -243,6 +247,10 @@ class DenLairTests(unittest.TestCase):
         self.assertIsInstance(a.battle.model, DenMotherBattle)
         self.assertIs(a.battle.glow_frames, a.battle.depths_backgrounds[0])
         self.assertEqual(a.canvas.itemcget(a.battle.enemy_items[1], "state"), "hidden")
+        if a.battle.phase == "command":
+            a.battle.selection = 1
+            a.battle.confirm(time.monotonic())
+            a.battle.update(time.monotonic() + 1)
         a.battle.update(time.monotonic() + 3)
         web, = a.canvas.find_withtag("battle_webbed")
         self.assertEqual(a.canvas.type(web), "image")

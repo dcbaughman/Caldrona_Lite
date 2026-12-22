@@ -37,6 +37,8 @@ class StatusRulesTests(unittest.TestCase):
         slow=hero();slow['agility']=0
         m=BattleModel(replace(ENEMIES[0],agility=44),party=[slow],status_rng=sure())
         m.begin_ctb();m.health[0]=1;m.statuses.apply(('enemy',0),'poison')
+        self.assertEqual(m.ctb.current,('party',0))
+        m.command('Guard');m.finish_ctb_turn()
         m.resolve_turn_end();self.assertEqual(m.outcome,'victory');self.assertEqual(m.health,[0])
         self.assertEqual(m.finish_ctb_turn(),None)
         self.assertEqual(m.rolled_kills,{0})

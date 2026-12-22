@@ -48,7 +48,11 @@ class SaveJourneyTests(unittest.TestCase):
         self.assertEqual(a.screen,'save_slots');self.assertEqual(a.save_scene.mode,'load')
         a.save_scene.selection=1;a._activate()
         self.assertEqual(a.screen,'game');self.assertFalse(a.dialogue.active)
-        self.assertEqual(capture(a),expected)
+        loaded=capture(a)
+        self.assertIn('seer_foretell', loaded['party'][0]['researched'])
+        expected['party'][0]['researched']=['seer_gale','seer_foretell']
+        expected['party'][1]['researched']=['unbound_quick_cut','saint_mend']
+        self.assertEqual(loaded,expected)
         self.assertEqual(a.canvas.itemcget(a.chest_item,'image'),str(a.canvas._image(a.chest_images[1])))
         self.assertEqual(a.canvas.itemcget(a.save_sphere_item,'state'),'normal')
         door_x, door_y = a.outer_door

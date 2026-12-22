@@ -83,10 +83,10 @@ without executing it. Mouse command selection also works. An enemy replies
 once after your action, and never attacks while you are choosing a command.
 Choose Items, then Potion and a party member to restore up to 30 HP. The white
 pointer marks the selected target; Back or Circle cancels targeting without
-using a turn. Potions cannot revive fainted members. Guard halves the next hit, and fleeing has a 75%
+using a turn. Potions cannot revive fainted members. Guard halves incoming hits until that ally's next CTB turn, and fleeing has a 75%
 success chance. Retri starts with 60 HP and three potions. Victory awards gold,
-restores up to 8 HP to surviving active members, and replenishes one potion (maximum three). Defeat returns
-Retri to the entrance with full health and potions. Confirm the result screen
+restores up to 8 HP and 2 MP to surviving active members, revives KO allies at 25% HP, and replenishes one potion when the stock is below three. Defeat returns
+the party to the entrance with full health, keeps any potion hoard, and loses half the party's gold. Confirm the result screen
 to resume exploring. These stats and rewards last for the current journey;
 saving and equipment remain future features.
 
@@ -97,7 +97,7 @@ Every second level also adds 1 Defense, Magic, Magic Defense, Agility and maximu
 After attunement, Seer gains extra Magic and MP, Sollers gains Agility and Accuracy,
 and Saint gains HP and Defense. These bonuses apply to future levels only.
 Reserve members grow with the party; fainted members display their character's
-standard fainted pose across all classes and remain fainted after victory.
+standard fainted pose across all classes and rise at 25% HP after victory.
 Continuing after defeat restores the party.
 Level and XP persist during
 the current journey, including through defeat; saving remains a future feature.
@@ -218,8 +218,9 @@ recipient's next turn; they can cover multiple intervening enemy actions.
 Shalehorn's telegraphed sequence advances on its own CTB turns.
 
 The opening is deterministic: each actor starts with `tick_speed * 3` wait;
-equal counters resolve in party/enemy registration order. A separate randomized
-opening formula was not supplied. Every living monster has its own counter.
+equal counters resolve in party/enemy registration order. Faster enemies wait
+until every living ally has had an opening turn, so Guard is available before
+the first hit. A separate randomized opening formula was not supplied. Every living monster has its own counter.
 Dead combatants are excluded from forecasts and future turns.
 
 The scheduler supports Haste (half recovery) and Slow (double recovery). Applying

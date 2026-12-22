@@ -60,4 +60,6 @@ def bind_job(member, job, stone=None):
     if stone is not None:
         member["attuned_stone"] = stone
     member.pop("crescendo_choice", None)
+    from research import grant_opening_skill
+    grant_opening_skill(member)
     return True

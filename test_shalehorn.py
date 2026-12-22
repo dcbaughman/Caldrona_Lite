@@ -51,6 +51,7 @@ class ShalehornTests(unittest.TestCase):
         a.battle.confirm(0)
         a.battle.confirm(0)
         a.battle.update(1)
+        a.battle.update(2)
         for _ in range(6):
             if a.screen != "battle":
                 break
@@ -132,6 +133,7 @@ class ShalehornTests(unittest.TestCase):
         a.battle.confirm(0)
         a.battle.confirm(0)
         a.battle.update(1)
+        a.battle.update(2)
         self.assertEqual(a.battle.phase, "result")
         labels = {a.canvas.itemcget(i, "text") for i in a.canvas.find_withtag("battle") if a.canvas.type(i) == "text"}
         self.assertTrue({"TEMUR", "MIRA", "ORIN"} <= labels)

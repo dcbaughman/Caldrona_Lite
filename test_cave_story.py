@@ -214,7 +214,10 @@ class ShalehornAnimationTests(unittest.TestCase):
  def boss(self,move):
   p=dict(self.case.app.party[0]);p.update(hp=1000,max_hp=1000,agility=0)
   model=ShalehornBattle(SHALEHORN,party=[p],rng=random.Random(3));model.move_index=move
-  self.scene.start(model,0);return model
+  self.scene.start(model,0)
+  # Animation checks inspect the boss move itself; opening fairness is covered elsewhere.
+  model.ctb.current=('enemy',0);self.scene._begin_ctb_actor(0)
+  return model
 
  def test_burrow_digs_before_hiding_and_hole_persists_to_eruption(self):
   model=self.boss(2);c=self.scene.canvas

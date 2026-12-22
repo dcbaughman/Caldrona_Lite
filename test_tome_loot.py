@@ -27,11 +27,11 @@ class ResearchRulesTests(TestCase):
         retri = member("Retri", RETRI)
         initialize_research(retri)
         quick_cut, hard_edge = lessons_for(retri)[:2]
-        self.assertEqual(learned_abilities(retri), ())
+        self.assertEqual([lesson.id for lesson in learned_abilities(retri)], ["unbound_quick_cut"])
         self.assertEqual(research_status(retri, hard_edge, {}), "Reach Lv 3")
-        self.assertEqual(research_lesson(retri, quick_cut, {}), "Learned Quick Cut.")
+        self.assertEqual(research_status(retri, quick_cut, {}), "Learned")
         self.assertEqual(research_lesson(retri, quick_cut, {}), "Learned")
-        self.assertEqual(retri["rp"], 1)
+        self.assertEqual(retri["rp"], 2)
         damage_rng = Mock()
         damage_rng.randint.return_value = 256
         crit_rng = Mock()
@@ -94,7 +94,7 @@ class ResearchFlowTests(TestCase):
         model.command("Attack")
         app._finish_battle("victory")
         self.assertEqual(app.analects[ECHO_ANALECT], 1)
-        self.assertEqual(app.party[0]["rp"], 2)
+        self.assertEqual(app.party[0]["rp"], 3)
         self.assertEqual(app.materials["Echo Wing"], 1)
         app._open_merren_shop()
         app.materials.update({"Spider Silk": 3, "Shale Chip": 2})

@@ -4,9 +4,9 @@ Add items to CATALOG with a unique id, one of the four SLOTS, and stat bonuses.
 The inventory stores total owned copies; equipment on party members reserves
 copies, so the same sword cannot be worn by two characters at once.
 
-Pack weapons are extra catalog rows. Their ATK, SPD, REACH, PEN, magic bonus,
-and suggested price are stored and are not added to ``bonuses``, so they do
-not change the damage, defense, or shop prices already in the game.
+Pack weapons are extra catalog rows. ATK adds to physical damage. SPD, REACH,
+PEN, magic bonus, and suggested price are stored and are not added to
+``bonuses``, so they do not change defense or shop prices already in the game.
 
 Signature weapons from ``data/signature_lineup.json`` are four rungs per
 weapon type. Main hands use the weapon slot. Saint spellbooks, Sollers
@@ -124,6 +124,12 @@ STARTING_GEAR = {
     "training_sword": 1, "miner_blade": 1,
     "wood_shield": 1, "lucky_charm": 1, "quartz_pendant": 1,
 }
+STARTER_LOADOUT = {
+    "Retri": {"armor": "leather_vest", "weapon": "training_sword",
+              "shield": "wood_shield", "accessory": "lucky_charm"},
+    "Temur": {"armor": "quarry_coat", "weapon": "miner_blade",
+              "accessory": "quartz_pendant"},
+}
 
 
 def item_for(item_id):
@@ -156,6 +162,24 @@ def stat_bonus(member, stat, equipment=None):
 def stat_value(member, stat, default=0, equipment=None):
     value = member.get(stat, default) + stat_bonus(member, stat, equipment)
     return max(1 if stat in ("max_hp", "strength") else 0, value)
+
+
+def weapon_atk(member):
+    """Return the equipped weapon's ATK, or 0 when unarmed."""
+    item = item_for(worn_id(member, "weapon"))
+    return max(0, item.atk) if item is not None else 0
+
+
+def equip_starters(member, owned, roster):
+    """Wear the new-journey starter pieces that are still free."""
+    for slot, item_id in STARTER_LOADOUT.get(member.get("name"), {}).items():
+        if worn_id(member, slot):
+            continue
+        item = item_for(item_id)
+        if item is None or available_count(owned, roster, item_id) <= 0:
+            continue
+        if can_wear(member, item):
+            equip(member, slot, item_id, owned, roster)
 
 
 def equipment_crit_bonus(member):
