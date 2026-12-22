@@ -1,4 +1,4 @@
-"""movesets.md on Caleb's current roster (6 classes): 7-move kits at fixed levels, 4 Crescendos, unlock counters,
+"""movesets.md on Caleb's current roster (9 classes): 7-move kits at fixed levels, 4 Crescendos, unlock counters,
 Retribution, and the Rinse / Purify cure split."""
 from dataclasses import replace
 import random
@@ -29,6 +29,12 @@ SPEC_KITS = {
                    ("Grave Weight", 13), ("Ashen Hush", 15), ("Twin Reliquary", 17)],
     "Saint": [("Mend", 1), ("Vigil Strike", 1), ("Smite", 3), ("Sanctuary", 5), ("Purify", 7),
               ("Restoration", 8), ("Benediction", 10)],
+    "Corsair": [("Cutlass Cut", 1), ("Bearing", 3), ("Salt Spark", 4), ("Boarding Lunge", 6),
+                ("Sea Brace", 8), ("Rake", 10), ("Admiral's Cut", 12)],
+    "Ensifer": [("Drawing Cut", 1), ("Sheath Step", 2), ("Edge Mirror", 4), ("Sword Wheel", 6),
+                ("Bearer's Oath", 8), ("Arsenal Fall", 11), ("Thousand Edges", 14)],
+    "Warden": [("Challenge", 1), ("Intercept", 2), ("Vigil", 4), ("Reprisal", 6),
+               ("Sentry's Call", 8), ("Vadimon", 10), ("Last Watch", 12)],
 }
 SPEC_CRESCENDOS = {
     "Seer": ("Starbreak", "Clear Sky", "Starlit Shelter", "Constellation Sweep"),
@@ -37,10 +43,14 @@ SPEC_CRESCENDOS = {
     "Sollers": ("Gilded Strike", "Lucky Recovery", "Curtain Call", "Knife Rain"),
     RIQIZAURKEIS: ("Lid Crack", "Mourning Bell", "Ashen Vespers", "Nox Sepulta"),
     "Saint": ("Dawn Chorus", "Radiant Verdict", "Sanctuary Bell", "Last Light"),
+    "Corsair": ("Boarding Rush", "Powder Line", "Sea Chest", "Admiral's Gale"),
+    "Ensifer": ("Oath Cut", "Edge Rain", "Bearer's Vow", "Arsenal Sky"),
+    "Warden": ("Hold the Gate", "Sentry Beacon", "Unbroken Watch", "Last Reckoning"),
 }
 SPEC_THRESHOLDS = {"Seer": (10, 30, 60), "Tidecaller": (500, 1500, 3000),
                    "Weaver": (10, 30, 60), "Sollers": (50, 150, 300), RIQIZAURKEIS: (400, 1200, 2400),
-                   "Saint": (5, 15, 30)}
+                   "Saint": (5, 15, 30), "Corsair": (10, 30, 60), "Ensifer": (5, 15, 30),
+                   "Warden": (5, 15, 30)}
 
 
 class Sure:
@@ -64,10 +74,9 @@ def model_for(party, foes=None, **kw):
 
 class ClassRosterTests(unittest.TestCase):
     def test_kits_follow_calebs_roster_and_home_stones(self):
-        # Caleb's roster: third blue class not added yet; Saint is the white-stone test class.
-        self.assertEqual(STONE_PATHS[BLUE_STONE], ("Seer", "Tidecaller"))
+        self.assertEqual(STONE_PATHS[BLUE_STONE], ("Seer", "Tidecaller", "Corsair"))
         self.assertEqual(STONE_PATHS[NOKTAKORO], ("Weaver", "Sollers", RIQIZAURKEIS))
-        self.assertEqual(STONE_PATHS[SENBRANKA], ("Saint",))
+        self.assertEqual(STONE_PATHS[SENBRANKA], ("Saint", "Ensifer", "Warden"))
         self.assertEqual(set(JOBS), set(SPEC_KITS))
         self.assertEqual(set(KITS), set(JOBS))
         self.assertEqual(set(UNLOCKS), set(JOBS))

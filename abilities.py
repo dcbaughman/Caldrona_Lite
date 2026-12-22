@@ -214,6 +214,18 @@ PLACEHOLDER_ART = {
     "reliquary_hollow_tithe": "seer_moon_pulse", "reliquary_grave_weight": "seer_destiny_mark",
     "reliquary_ashen_hush": "sollers_smokescreen", "reliquary_twin_reliquary": "seer_farseal",
     "saint_purify": "saint_litany", "saint_benediction": "saint_restoration",
+    "corsair_cutlass_cut": "saint_vigil_strike", "corsair_bearing": "seer_glimpse",
+    "corsair_salt_spark": "seer_gale", "corsair_boarding_lunge": "unbound_hard_edge",
+    "corsair_sea_brace": "unbound_cover", "corsair_rake": "saint_vigil_strike",
+    "corsair_admirals_cut": "seer_final_omen",
+    "ensifer_drawing_cut": "saint_vigil_strike", "ensifer_sheath_step": "unbound_steady_breath",
+    "ensifer_edge_mirror": "unbound_cover", "ensifer_sword_wheel": "unbound_low_sweep",
+    "ensifer_bearers_oath": "unbound_hold_line", "ensifer_arsenal_fall": "seer_final_omen",
+    "ensifer_thousand_edges": "seer_final_omen",
+    "warden_challenge": "seer_destiny_mark", "warden_intercept": "unbound_cover",
+    "warden_vigil": "unbound_hold_line", "warden_reprisal": "saint_vigil_strike",
+    "warden_sentrys_call": "seer_farseal", "warden_vadimon": "saint_restoration",
+    "warden_last_watch": "unbound_hold_line",
 }
 
 

@@ -22,8 +22,7 @@ class AttackFXTests(unittest.TestCase):
                 attune(actor)
                 gray = strike_variant(actor)
                 self.assertEqual(gray.key, "unattuned")
-                # A lock to a job that is not playable yet (Warden) cannot be bound.
-                # Bind a real job instead; the strike art only reads the stone.
+                # Limotex is still not a class. Bind a real job instead; the strike art only reads the stone.
                 bind_job(actor, item.jobs[0] if item.jobs and item.jobs[0] in JOBS else "Saint")
                 blue = strike_variant(actor)
                 self.assertEqual(blue.key, "first_stone")

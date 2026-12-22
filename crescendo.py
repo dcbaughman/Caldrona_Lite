@@ -102,6 +102,36 @@ LOADOUTS = {
         Crescendo("last_light", "Last Light", "revive", 30,
                   "Revive every fallen ally with 30% of their maximum HP."),
     ),
+    "Corsair": (
+        Crescendo("boarding_rush", "Boarding Rush", "strike", 18,
+                  "A heavy cutlass strike against one enemy."),
+        Crescendo("powder_line", "Powder Line", "sweep", 7,
+                  "Sweep every enemy with the cutlass."),
+        Crescendo("sea_chest", "Sea Chest", "heal", 12,
+                  "Restore 12 HP plus Magic to every standing ally."),
+        Crescendo("admirals_gale", "Admiral's Gale", "magic_sweep", 9,
+                  "Salt water across every enemy.", element="water"),
+    ),
+    "Ensifer": (
+        Crescendo("oath_cut", "Oath Cut", "strike", 18,
+                  "A heavy cut. Critical if it opens the fight.", rider="first_crit"),
+        Crescendo("edge_rain", "Edge Rain", "sweep", 8,
+                  "A sweeping cut across every enemy."),
+        Crescendo("bearers_vow", "Bearer's Vow", "ward", 50,
+                  "Ward the party and swear: +40% physical damage.", rider="vow"),
+        Crescendo("arsenal_sky", "Arsenal Sky", "sweep", 9,
+                  "Sweep every foe, then a rain of edges.", rider="blade_rain"),
+    ),
+    "Warden": (
+        Crescendo("hold_the_gate", "Hold the Gate", "field", 45,
+                  "Every foe must face you. Ward yourself.", rider="gate"),
+        Crescendo("sentry_beacon", "Sentry Beacon", "party", 0,
+                  "Allies step up in the turn order.", rider="beacon"),
+        Crescendo("unbroken_watch", "Unbroken Watch", "ward", 55,
+                  "Ward the party. You cover allies and take half damage.", rider="unbroken"),
+        Crescendo("last_reckoning", "Last Reckoning", "strike", 16,
+                  "A heavy strike plus a share of the blows you took.", rider="reckoning"),
+    ),
 }
 
 
@@ -114,6 +144,9 @@ UNLOCKS = {
     "Sollers": ("gold stolen with Pilfer", (50, 150, 300), "sollers_sleight_of_hand"),
     RIQIZAURKEIS: ("damage released by Retribution", (400, 1200, 2400), "reliquary_twin_reliquary"),
     "Saint": ("allies revived or saved", (5, 15, 30), "saint_benediction"),
+    "Corsair": ("cutlass hits landed", (10, 30, 60), "corsair_admirals_cut"),
+    "Ensifer": ("foes cut down", (5, 15, 30), "ensifer_thousand_edges"),
+    "Warden": ("hits taken for an ally", (5, 15, 30), "warden_last_watch"),
 }
 PROGRESS_KEY = "crescendo_progress"
 

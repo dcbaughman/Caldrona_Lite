@@ -61,15 +61,22 @@ class SyncMenuTests(unittest.TestCase):
         self.assertFalse(bind_job(self.party[1], "Seer"))
 
     def test_each_stone_offers_only_its_classes(self):
-        self.assertEqual(STONE_PATHS[BLUE_STONE], ("Seer", "Tidecaller"))
+        self.assertEqual(STONE_PATHS[BLUE_STONE], ("Seer", "Tidecaller", "Corsair"))
         self.assertEqual(STONE_PATHS[NOKTAKORO], ("Weaver", "Sollers", RIQIZAURKEIS))
-        self.assertEqual(STONE_PATHS[SENBRANKA], ("Saint",))
+        self.assertEqual(STONE_PATHS[SENBRANKA], ("Saint", "Ensifer", "Warden"))
         self.assertFalse(bind_job(self.party[0], "Saint", BLUE_STONE))
+        self.assertFalse(bind_job(self.party[0], "Corsair", SENBRANKA))
         self.scene.start(self.party, 0, reveal=False, stone=SENBRANKA)
         self.scene.confirm()
         self.scene.navigate("left", 1)
         self.scene.confirm()
         self.assertEqual((current_job(self.party[0]), self.party[0]["attuned_stone"]), ("Saint", SENBRANKA))
+        self.scene.change_member(1)
+        self.scene.selection = self.scene.paths.index("Ensifer")
+        self.scene.confirm()
+        self.scene.navigate("left", 2)
+        self.scene.confirm()
+        self.assertEqual((current_job(self.party[1]), self.party[1]["attuned_stone"]), ("Ensifer", SENBRANKA))
 
     def test_existing_menu_routes_unlocked_sync_to_shared_scene(self):
         menu = GameMenu(self.canvas, self.font, lambda: None)
@@ -123,7 +130,7 @@ class SyncMenuTests(unittest.TestCase):
     def test_only_selected_constellation_appears_and_text_fits(self):
         self.scene.start(self.party, 0, reveal=False)
         permanent_count = len(self.scene.sky_tiles) + 1 + len(self.scene.paths)
-        for job in ("Seer", "Tidecaller"):
+        for job in ("Seer", "Tidecaller", "Corsair"):
             self.scene.selection = self.scene.paths.index(job)
             self.scene.draw()
             images = [self.canvas.itemcget(i, "image") for i in self.canvas.find_withtag(self.scene.TAG)
@@ -144,6 +151,26 @@ class SyncMenuTests(unittest.TestCase):
         images = [i for i in self.canvas.find_withtag(self.scene.TAG)
                   if self.canvas.type(i) == "image"]
         self.assertEqual(len(images), permanent_count)
+        self.scene.start(self.party, 0, reveal=False, stone=SENBRANKA)
+        for job in ("Saint", "Ensifer", "Warden"):
+            self.scene.selection = self.scene.paths.index(job)
+            self.scene.draw()
+            images = [self.canvas.itemcget(i, "image") for i in self.canvas.find_withtag(self.scene.TAG)
+                      if self.canvas.type(i) == "image"]
+            self.assertIn(str(self.scene.silhouettes[job]), images)
+            self.assertIn(str(self.scene.icons[job]), images)
+            preview = next(i for i in self.canvas.find_withtag(self.scene.TAG)
+                           if self.canvas.type(i) == "image"
+                           and self.canvas.itemcget(i, "image") == str(self.scene.silhouettes[job]))
+            self.assertLessEqual(self.canvas.bbox(preview)[3], 237, job)
+        for item in self.canvas.find_withtag(self.scene.TAG):
+            if self.canvas.type(item) != "text":
+                continue
+            text = self.canvas.itemcget(item, "text")
+            x1, y1, x2, y2 = self.canvas.bbox(item)
+            self.assertTrue(20 <= x1 < x2 <= 940 and 15 <= y1 < y2 <= 525, text)
+            if text in DESCRIPTIONS.values():
+                self.assertLess(y2 - y1, 50, text)
 
     def test_stars_twinkle_without_rebuilding_the_screen(self):
         self.scene.start(self.party, 0, reveal=False)

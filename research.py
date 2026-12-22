@@ -186,6 +186,36 @@ LESSONS = {
         ("sea_mist", "Sea Mist", "Support", 9, 4, 4, "kit", 20, "", "Magic"),
         ("spring_tide", "Spring Tide", "Healing", 12, 5, 8, "kit", 8, "", "Magic"),
     )),
+    # Corsair has no handler in kit_effects. These use the existing physical,
+    # mark, arcane and ward effects so the class can fight on Ondastela.
+    "Corsair": _lessons("corsair", (
+        ("cutlass_cut", "Cutlass Cut", "Combat", 1, 1, 0, "physical", 4, "", "Abilities", "weapon"),
+        ("bearing", "Bearing", "Support", 3, 2, 1, "mark", 6, "", "Abilities"),
+        ("salt_spark", "Salt Spark", "Arcane", 4, 2, 2, "arcane", 6, "", "Magic"),
+        ("boarding_lunge", "Boarding Lunge", "Combat", 6, 3, 2, "physical", 10, "", "Abilities", "weapon"),
+        ("sea_brace", "Sea Brace", "Support", 8, 3, 3, "ward", 40, "", "Abilities"),
+        ("rake", "Rake", "Combat", 10, 4, 3, "physical", 14, "", "Abilities", "weapon"),
+        ("admirals_cut", "Admiral's Cut", "Combat", 12, 5, 5, "physical", 18, "", "Abilities", "weapon"),
+    )),
+    # Ids match the handlers already in kit_effects.py.
+    "Ensifer": _lessons("ensifer", (
+        ("drawing_cut", "Drawing Cut", "Combat", 1, 1, 0, "kit", 0, "", "Abilities", "weapon"),
+        ("sheath_step", "Sheath Step", "Support", 2, 1, 0, "kit", 0, "", "Abilities"),
+        ("edge_mirror", "Edge Mirror", "Support", 4, 2, 2, "kit", 0, "", "Abilities"),
+        ("sword_wheel", "Sword Wheel", "Combat", 6, 3, 3, "kit", 0, "", "Abilities", "weapon"),
+        ("bearers_oath", "Bearer's Oath", "Support", 8, 3, 3, "kit", 20, "", "Abilities"),
+        ("arsenal_fall", "Arsenal Fall", "Combat", 11, 4, 5, "kit", 0, "", "Abilities", "weapon"),
+        ("thousand_edges", "Thousand Edges", "Combat", 14, 5, 7, "kit", 0, "", "Abilities", "weapon"),
+    )),
+    "Warden": _lessons("warden", (
+        ("challenge", "Challenge", "Support", 1, 1, 0, "kit", 0, "", "Abilities"),
+        ("intercept", "Intercept", "Support", 2, 1, 1, "kit", 0, "", "Abilities"),
+        ("vigil", "Vigil", "Support", 4, 2, 2, "kit", 0, "", "Abilities"),
+        ("reprisal", "Reprisal", "Combat", 6, 3, 2, "kit", 0, "", "Abilities", "weapon"),
+        ("sentrys_call", "Sentry's Call", "Support", 8, 3, 3, "kit", 0, "", "Abilities"),
+        ("vadimon", "Vadimon", "Support", 10, 4, 4, "kit", 25, "", "Abilities"),
+        ("last_watch", "Last Watch", "Support", 12, 5, 5, "kit", 0, "", "Abilities"),
+    )),
 }
 
 # The 7 learnable moves per class, in learn order (movesets.md, fixed character levels).
@@ -197,6 +227,10 @@ KITS = {
     "Sollers": ("knife_flick", "pilfer", "smoke_spark", "backstab", "smokescreen", "venom_edge", "sleight_of_hand"),
     RIQIZAURKEIS: ("mourners_veil", "lid_shut", "retribution", "hollow_tithe", "grave_weight", "ashen_hush", "twin_reliquary"),
     "Saint": ("mend", "vigil_strike", "smite", "sanctuary", "purify", "restoration", "benediction"),
+    "Corsair": ("cutlass_cut", "bearing", "salt_spark", "boarding_lunge", "sea_brace", "rake", "admirals_cut"),
+    "Ensifer": ("drawing_cut", "sheath_step", "edge_mirror", "sword_wheel", "bearers_oath",
+                "arsenal_fall", "thousand_edges"),
+    "Warden": ("challenge", "intercept", "vigil", "reprisal", "sentrys_call", "vadimon", "last_watch"),
 }
 MASTERY = {job: kit[-1] for job, kit in KITS.items()}
 KEEP_LEGACY_LEARNED = True
@@ -220,6 +254,13 @@ KIT_TARGETS = {
     "tidecaller_rolling_tide": "party", "tidecaller_undertow": "single enemy",
     "tidecaller_rinse": "single ally", "tidecaller_swell": "party", "tidecaller_ebb": "single ally",
     "tidecaller_sea_mist": "party", "tidecaller_spring_tide": "party",
+    "ensifer_drawing_cut": "single enemy", "ensifer_sheath_step": "single ally",
+    "ensifer_edge_mirror": "single ally", "ensifer_sword_wheel": "single enemy",
+    "ensifer_bearers_oath": "single ally", "ensifer_arsenal_fall": "single enemy",
+    "ensifer_thousand_edges": "all enemies",
+    "warden_challenge": "single enemy", "warden_intercept": "single ally",
+    "warden_vigil": "single ally", "warden_reprisal": "single enemy",
+    "warden_sentrys_call": "party", "warden_vadimon": "party", "warden_last_watch": "single ally",
 }
 
 # Menu text for kit moves and reused moves whose behaviour changed (from movesets.md).
@@ -261,6 +302,27 @@ KIT_TEXT = {
     "reliquary_twin_reliquary": "Once a battle: next Retribution stores 75% and skips the cooldown.",
     "saint_purify": "Party: cure Silence, Darkness and Frozen.",
     "saint_benediction": "Heal party 14 + Magic, regen 4 for 3 turns.",
+    "corsair_cutlass_cut": "A cutlass hit. Strength raises it; armor reduces it.",
+    "corsair_bearing": "Mark a foe: the next hit deals +6.",
+    "corsair_salt_spark": "A spark of salt water. Twice Magic + 6.",
+    "corsair_boarding_lunge": "A lunging cutlass hit with +10 power.",
+    "corsair_sea_brace": "One ally takes 40% less damage next round.",
+    "corsair_rake": "A raking cut with +14 power.",
+    "corsair_admirals_cut": "The admiral's cut. A heavy cutlass hit.",
+    "ensifer_drawing_cut": "A cut. Crits if sheathed, else often on the first swing.",
+    "ensifer_sheath_step": "Sheathe and step in. Your next Drawing Cut crits.",
+    "ensifer_edge_mirror": "The next physical blow is turned aside.",
+    "ensifer_sword_wheel": "Four cuts at 0.6x attack.",
+    "ensifer_bearers_oath": "3 turns: +20% physical damage, +15% crit, no miss.",
+    "ensifer_arsenal_fall": "One heavy blow and three light ones, ignoring armor.",
+    "ensifer_thousand_edges": "Ten light cuts, then a heavy finisher.",
+    "warden_challenge": "Taunt one foe for 3 turns.",
+    "warden_intercept": "Take the next hit for an ally. On yourself, brace.",
+    "warden_vigil": "Until your next turn, you take hits for allies.",
+    "warden_reprisal": "1.4x attack, then delay that foe.",
+    "warden_sentrys_call": "Standing allies act sooner.",
+    "warden_vadimon": "Spend 15% HP. Party takes 25% less for 2 turns.",
+    "warden_last_watch": "Until your next turn, blows meant for allies hit you.",
 }
 
 # Old learned ids that map to a kit move when a save is loaded.

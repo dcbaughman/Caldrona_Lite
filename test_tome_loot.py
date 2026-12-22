@@ -23,7 +23,7 @@ class ResearchRulesTests(TestCase):
     def test_research_gates_and_lesson_execution(self):
         self.assertEqual({path: len(lessons_for({"job": path})) for path in LESSONS},
                          {"Unbound": 16, "Seer": 7, "Sollers": 7, "Saint": 7, "Weaver": 7,
-                          RIQIZAURKEIS: 7, "Tidecaller": 7})
+                          RIQIZAURKEIS: 7, "Tidecaller": 7, "Corsair": 7, "Ensifer": 7, "Warden": 7})
         retri = member("Retri", RETRI)
         initialize_research(retri)
         quick_cut, hard_edge = lessons_for(retri)[:2]

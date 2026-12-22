@@ -592,6 +592,18 @@ _PLACEHOLDER_CUES = {
     "mourning_bell": ("black_silk_storm", ("#17121c","#5a4864","#aa9bb8","#efe8f7")),
     "ashen_vespers": ("shadow_canopy", ("#1a1820","#4f4859","#a99fb5","#ece6f2")),
     "nox_sepulta": ("shadow_canopy", ("#100d16","#3d3350","#9b88b8","#e6dcf5")),
+    "boarding_rush": ("gilded_strike", ("#12343a","#2f8f86","#d4b15a","#f4f0d8")),
+    "powder_line": ("quarry_break", ("#16343c","#3d8f78","#c9a15a","#f6edd4")),
+    "sea_chest": ("second_wind", ("#123e48","#3f90a4","#b7e4c8","#f3fff4")),
+    "admirals_gale": ("constellation_sweep", ("#102e44","#2f7eae","#8fd0ea","#e7f7ff")),
+    "oath_cut": ("gilded_strike", ("#2a3140","#8a93a8","#e6c56a","#fff6d4")),
+    "edge_rain": ("knife_rain", ("#242a38","#6e7c96","#d7c07a","#fff4d0")),
+    "bearers_vow": ("steady_line", ("#2c3140","#8d8670","#e4d09a","#fff8e4")),
+    "arsenal_sky": ("quarry_break", ("#30343c","#a09060","#f0d48a","#fff6d8")),
+    "hold_the_gate": ("sanctuary_bell", ("#2c2418","#8a5a28","#e8a04a","#fff1c8")),
+    "sentry_beacon": ("clear_sky", ("#2a261c","#a07830","#f0c060","#fff6d8")),
+    "unbroken_watch": ("sanctuary_bell", ("#32281c","#8a6840","#e8c080","#fff4dc")),
+    "last_reckoning": ("gilded_strike", ("#3a2818","#c08030","#f0b050","#fff0c8")),
 }
 for _name, (_source, _palette) in _PLACEHOLDER_CUES.items():
     CUES[_name] = _replace_cue(CUES[_source], palette=_palette)

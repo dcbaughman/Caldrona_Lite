@@ -16,7 +16,8 @@ GEAR = DATA["weapons"]
 STORED = DATA["stored_only"]
 EQUIP_NAME_LIMIT = 24  # game_menu._short(name, 24)
 WIRED_JOBS = {"Riqizaurkeis", "Saint", "Sollers", "Tidecaller", "Weaver"}
-STORED_JOBS = {"Limotex", "Ensifer", "Warden"}
+STORED_JOBS = {"Limotex"}
+PROMOTED_JOBS = {"Ensifer", "Warden"}
 # Hashes Decorum shipped (manifest 2026-12-15). Byte for byte.
 ICON_SHA256 = {
     "sextons_lantern_staff": "b18d827150edc73d7317e3d61ab79af4f856d69818e9c3a9f3be09cc2b11ff12",
@@ -84,6 +85,7 @@ class WeaponsHats20261215Tests(unittest.TestCase):
     def test_wired_jobs_exist_and_stored_jobs_do_not(self):
         self.assertEqual(RIQIZAURKEIS, "Riqizaurkeis")
         self.assertTrue(WIRED_JOBS <= set(JOBS))
+        self.assertTrue(PROMOTED_JOBS <= set(JOBS))
         self.assertFalse(STORED_JOBS & set(JOBS))
         self.assertNotIn("head", SLOTS)
 
@@ -124,7 +126,7 @@ class WeaponsHats20261215Tests(unittest.TestCase):
         self.assertTrue(ICON_SHA256["sepulchre_staff"].startswith("8159515c"))
         self.assertTrue(ICON_SHA256["sepulchre_staff"].endswith("89bc"))
 
-    def test_stored_only_art_is_on_disk_and_not_wired(self):
+    def test_stored_only_art_is_on_disk_and_limotex_and_hoods_stay_unwired(self):
         for row in STORED:
             path = ROOT / row["path"]
             self.assertTrue(path.is_file(), row["path"])
@@ -133,8 +135,17 @@ class WeaponsHats20261215Tests(unittest.TestCase):
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertEqual(digest, ICON_SHA256[row["id"]], row["id"])
             self.assertEqual(digest, row["dest_sha256"], row["id"])
-            self.assertNotIn(row["id"], CATALOG)
             self.assertNotIn(row["id"], WEAPONS_BATCH_20261215)
+            promoted = row["class"] in PROMOTED_JOBS and row["slot"] == "weapon"
+            if promoted:
+                item = CATALOG[row["id"]]
+                self.assertEqual(item.jobs, (row["class"],), row["id"])
+                wearer = {"name": "Tester", "job": row["class"], "hp": 10}
+                self.assertTrue(can_wear(wearer, item), row["id"])
+                ok, message = equip(wearer, "weapon", row["id"], {row["id"]: 1}, [wearer])
+                self.assertTrue(ok, (row["id"], message))
+            else:
+                self.assertNotIn(row["id"], CATALOG, row["id"])
 
     def test_attack_effects(self):
         for item in WEAPONS_BATCH_20261215.values():
