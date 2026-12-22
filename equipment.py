@@ -296,10 +296,10 @@ def _icon_file(relative: str) -> Path:
     return Path(__file__).resolve().parent / "assets" / "items" / relative
 
 # Weapons 2026-12-21: Tidecaller whips and Weaver shears, by id in file order.
-# Each item is locked to its job. The Warden spears, Limotex daggers and
-# Ensifer falchions are art only ("stored_only" in the JSON) because those jobs
-# are not in Lite yet; this loader skips them. Does not depend on the Warden
-# (#9), Riqizaurkeis (#10), 2026-12-05 (#11) or weapons/hats (#12) loaders.
+# Each item is locked to its job. Limotex daggers stay art only. Warden spears
+# and Ensifer falchions are promoted from stored_only once those jobs exist.
+# Does not depend on the Warden (#9), Riqizaurkeis (#10), 2026-12-05 (#11) or
+# weapons/hats (#12) loaders.
 WEAPONS_BATCH_20261221: dict[str, Equipment] = {}
 
 
@@ -353,10 +353,10 @@ def _load_weapons_batch_20261221():
 
 # Weapons and hats 2026-12-15: Riqizaurkeis staves and spades, Saint flails and
 # swords, Sollers latchbows, Tidecaller harpoons and Weaver battens, by id in
-# file order. Each item is locked to its job. The Limotex, Ensifer and Warden
-# sets and the four v3 hoods are art only ("stored_only" in the JSON) because
-# those jobs and a head slot are not in Lite yet; this loader skips them. Does
-# not depend on the Warden (#9), Riqizaurkeis (#10) or 2026-12-05 (#11) loaders.
+# file order. Each item is locked to its job. Limotex and the four v3 hoods
+# stay art only (no Limotex job, no head slot). Ensifer and Warden weapons in
+# stored_only are promoted by _load_promoted_stored_weapons. Does not depend
+# on the Warden (#9), Riqizaurkeis (#10) or 2026-12-05 (#11) loaders.
 WEAPONS_BATCH_20261215: dict[str, Equipment] = {}
 
 
@@ -432,10 +432,9 @@ def _basic_attack_effect(row):
 
 
 # Weapons batch 2026-12-05: Tidecaller, Weaver, Saint, Limotex, Ensifer and
-# Warden sets by id, in file order. Each item is locked to its job. Limotex,
-# Ensifer and Warden are not in classes.JOBS yet, so nobody can equip those
-# until Caleb adds the class. Does not depend on the Warden (#9) or
-# Riqizaurkeis (#10) loaders.
+# Warden sets by id, in file order. Each item is locked to its job. Limotex
+# is not in classes.JOBS, so nobody can equip those staves. Ensifer and Warden
+# can. Does not depend on the Warden (#9) or Riqizaurkeis (#10) loaders.
 WEAPONS_BATCH_20261205: dict[str, Equipment] = {}
 
 
@@ -609,8 +608,7 @@ def _load_signature_lineup():
 
 
 WARDEN_JOB = "Warden"
-# Warden gear by id, in file order. The Warden job is not in classes.JOBS yet, so
-# ``can_wear`` refuses every current class. Caleb adds the class later.
+# Warden gear by id, in file order. Locked to Warden, a Senbranka class.
 WARDEN_GEAR: dict[str, Equipment] = {}
 
 
@@ -705,6 +703,76 @@ def _load_riqizaurkeis_gear():
         RIQIZAURKEIS_GEAR[item.id] = item
 
 
+# Classes whose stored_only weapon rows become equippable. Limotex stays out,
+# and anything in the head slot stays out (Lite has no head slot).
+PROMOTED_STORED_JOBS = frozenset({"Corsair", "Ensifer", "Warden"})
+_BLADE_TYPES = frozenset({"cutlass", "falchion", "rapier", "saber", "messer", "sword", "greatsword"})
+_STORED_PRICE = {1: 55, 2: 110, 3: 175, 4: 250}
+
+
+def _stored_icon(row) -> str:
+    icon = row.get("icon") or ""
+    if icon:
+        return icon
+    path = row.get("path") or ""
+    marker = "assets/items/"
+    return path[len(marker):] if path.startswith(marker) else path
+
+
+def _load_promoted_stored_weapons():
+    """Equip Corsair, Ensifer and Warden weapons that were committed as art only.
+
+    The JSON lists stay stored_only so the asset record is unchanged. Limotex
+    and the v3 hoods are not loaded. No live stat bonuses. Hooks are stored
+    and not applied. Lite has no two-handed rule.
+    """
+    root = Path(__file__).resolve().parent / "data"
+    files = ("weapons_batch_20261215.json", "weapons_batch_20261221.json",
+             "corsair_senbranka_assets_20261221.json")
+    for name in files:
+        path = root / name
+        if not path.is_file():
+            continue
+        for row in json.loads(path.read_text(encoding="utf-8")).get("stored_only") or ():
+            if row.get("class") not in PROMOTED_STORED_JOBS or row.get("slot") != "weapon":
+                continue
+            if row["id"] in CATALOG:
+                raise RuntimeError(f"Stored id {row['id']} is already in the catalog")
+            icon = _stored_icon(row)
+            icon_path = _icon_file(icon)
+            digest = hashlib.sha256(icon_path.read_bytes()).hexdigest()
+            if digest != row["dest_sha256"]:
+                raise RuntimeError(f"{icon} sha256 {digest} != {row['dest_sha256']}")
+            stats = row.get("suggested_stats") or {}
+            element = row.get("element") or ""
+            hook = row.get("hook") or ""
+            kind = row.get("type") or ""
+            basic = "sword_strike" if kind in _BLADE_TYPES else _basic_attack_effect(
+                {"weapon_type": kind, "id": row["id"], "classes": (row["class"],),
+                 "basic_attack_fx": row.get("basic_attack_fx")})
+            rung = int(row.get("rung") or 1)
+            item = Equipment(
+                row["id"], row["name"], "weapon", dict(row.get("bonuses") or {}),
+                row.get("flavor") or row["name"],
+                jobs=(row["class"],),
+                icon=icon,
+                atk=int(stats.get("ATK") or 0),
+                spd=int(stats.get("SPD") or 0),
+                reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+                pen=int(stats.get("PEN") or 0),
+                magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+                basic_attack_fx=basic,
+                suggested_price=int(row["price"]) if row.get("price") else _STORED_PRICE.get(rung, 55),
+                weapon_type=kind,
+                rung=rung,
+                hook=hook,
+                element=element,
+                hook_parts=_parse_hook(hook),
+                lineup_id=row["id"],
+            )
+            CATALOG[item.id] = item
+
+
 _load_pack_equipment()
 _load_signature_lineup()
 _load_weapons_batch_20261221()
@@ -712,3 +780,4 @@ _load_warden_gear()
 _load_riqizaurkeis_gear()
 _load_weapons_batch_20261205()
 _load_weapons_batch_20261215()
+_load_promoted_stored_weapons()

@@ -869,7 +869,7 @@ class BattleModel(KitMixin):
             self._show_element_affinity(element)
         elif effect == "arcane":
             element = {"unbound_ember_arc": "fire", "tidecaller_tide_dart": "water", "seer_mist_ray": "ice",
-                       "weaver_silkbolt": "onyx"}.get(ability.id)
+                       "weaver_silkbolt": "onyx", "corsair_salt_spark": "water"}.get(ability.id)
             self._hit_target(stat_value(member, "magic") * 2 + power, element=element)
             self.message = f"{ability.name} hits for {self.damage}!"
             self._show_element_affinity(element)

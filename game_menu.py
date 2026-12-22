@@ -338,7 +338,7 @@ class GameMenu:
                     self.draw()
             return None
         if self.active and self._sync_page():
-            for index, (cx, cy) in enumerate(((610, 170), (752, 302))):
+            for index, (cx, cy) in enumerate(((610, 170), (752, 302), (468, 302))):
                 if abs(x-cx) <= 42 and abs(y-cy) <= 42:
                     self.sync_index = index
                     self._choose_member()

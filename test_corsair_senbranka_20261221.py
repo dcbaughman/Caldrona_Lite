@@ -1,17 +1,15 @@
-"""Corsair & Senbranka 2026-12-21: 3 class emblems, 4 v4g cutlasses, 4 v4g boarding axes.
-
-All 11 assets are stored only. Corsair is not added to the astral stones.
-"""
+"""Corsair & Senbranka 2026-12-21: emblems, v4g cutlasses, and boarding axes, now playable."""
 import hashlib
 import json
+import random
 import struct
 import unittest
 import zlib
 from pathlib import Path
 
 import classes
-from classes import EMBLEMS, JOBS, STONE_PATHS
-from equipment import CATALOG, class_kit
+from classes import BLUE_STONE, EMBLEMS, HOME_STONES, JOBS, SENBRANKA, STONE_PATHS, bind_job
+from equipment import CATALOG, can_wear, class_kit, equip
 
 ROOT = Path(__file__).resolve().parent
 DATA = json.loads((ROOT / "data" / "corsair_senbranka_assets_20261221.json").read_text(encoding="utf-8"))
@@ -217,43 +215,87 @@ class CorsairSenbranka20261221Tests(unittest.TestCase):
             digest = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
             self.assertNotEqual(digest, old, rel)
 
-    def test_new_classes_are_not_in_jobs(self):
-        self.assertFalse(NEW_CLASSES & set(JOBS))
-        for paths in STONE_PATHS.values():
-            self.assertFalse(NEW_CLASSES & set(paths))
-
-    def test_classes_and_emblem_map_are_untouched(self):
-        self.assertEqual(JOBS, ("Seer", "Tidecaller", "Weaver", "Sollers", classes.RIQIZAURKEIS, "Saint"))
-        self.assertEqual(STONE_PATHS[classes.SENBRANKA], ("Saint",))
-        self.assertEqual(STONE_PATHS[classes.BLUE_STONE], ("Seer", "Tidecaller"))
+    def test_classes_are_on_their_stones_with_emblems(self):
+        self.assertEqual(STONE_PATHS[BLUE_STONE], ("Seer", "Tidecaller", "Corsair"))
+        self.assertEqual(STONE_PATHS[SENBRANKA], ("Saint", "Ensifer", "Warden"))
+        self.assertTrue(NEW_CLASSES <= set(JOBS))
         self.assertEqual(set(EMBLEMS), set(JOBS))
-        self.assertFalse({Path(v).name for v in EMBLEMS.values()}
-                         & {"corsair-emblem.png", "ensifer-emblem.png", "warden-emblem.png"})
+        self.assertEqual(EMBLEMS["Corsair"], "corsair-emblem.png")
+        self.assertEqual(EMBLEMS["Ensifer"], "ensifer-emblem.png")
+        self.assertEqual(EMBLEMS["Warden"], "warden-emblem.png")
+        self.assertEqual(classes.DESCRIPTIONS["Corsair"][:6], "Cursar")
+        self.assertTrue(classes.DESCRIPTIONS["Ensifer"].startswith("Oath-blade"))
+        self.assertEqual(classes.DESCRIPTIONS["Warden"][:7], "Vigilor")
+        self.assertNotIn("Corsair", classes.OUTFIT_JOBS)
+        self.assertNotIn("Ensifer", classes.OUTFIT_JOBS)
+        self.assertNotIn("Warden", classes.OUTFIT_JOBS)
 
-    def test_stored_only_weapons_not_in_catalog_or_kits(self):
-        ids = {r["id"] for r in WEAPONS}
-        self.assertFalse(ids & set(CATALOG))
+    def test_corsair_weapons_are_equippable_by_corsair_only(self):
+        ids = [item_id for group in EXPECTED_IDS.values() for item_id in group]
+        for group in EXPECTED_IDS.values():
+            self.assertEqual([CATALOG[i].rung for i in group], [1, 2, 3, 4])
+            self.assertEqual([CATALOG[i].suggested_price for i in group], [55, 110, 175, 250])
+        self.assertEqual(CATALOG["admirals_cutlass"].basic_attack_fx, "sword_strike")
+        self.assertEqual(CATALOG["admirals_cutlass"].weapon_type, "cutlass")
+        self.assertEqual(CATALOG["admirals_boarding_axe"].basic_attack_fx, "blunt_impact")
+        self.assertEqual(CATALOG["admirals_boarding_axe"].weapon_type, "boarding_axe")
+        for item_id in ids:
+            item = CATALOG[item_id]
+            self.assertEqual(item.jobs, ("Corsair",), item_id)
+            self.assertTrue(item.icon.startswith("corsair/"), item_id)
+            self.assertLessEqual(len(item.name), EQUIP_NAME_LIMIT, item_id)
+            for job in JOBS:
+                member = {"name": "Tester", "job": job, "hp": 10}
+                allowed = job == "Corsair"
+                self.assertEqual(can_wear(member, item), allowed, (job, item_id))
+                ok, message = equip(member, "weapon", item_id, {item_id: 1}, [member])
+                self.assertEqual(ok, allowed, (job, item_id, message))
         for job in JOBS:
-            self.assertFalse({item.id for item in class_kit(job)} & ids)
-        for item in CATALOG.values():
-            icon = str(getattr(item, "icon", "") or "")
-            self.assertFalse(icon.startswith("corsair/"), item.id)
+            self.assertFalse({item.id for item in class_kit(job)} & set(ids))
 
-    def test_nothing_else_references_the_new_assets(self):
-        names = [Path(p).name for p in ASSET_SHA256] + [r["id"] for r in WEAPONS]
-        skip = {"test_corsair_senbranka_20261221.py"}
-        for path in ROOT.glob("*.py"):
-            if path.name in skip:
-                continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            for name in names:
-                self.assertNotIn(name, text, (path.name, name))
-        for path in (ROOT / "data").glob("*.json"):
-            if path.name == "corsair_senbranka_assets_20261221.json":
-                continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            for name in names:
-                self.assertNotIn(name, text, (path.name, name))
+    def test_limotex_and_hoods_stay_stored(self):
+        self.assertNotIn("Limotex", JOBS)
+        for item_id in ("reedbound_flint_knife", "mirestone_dagger", "mirestone_sickle",
+                        "travelers_hood", "cutpurse_hood", "seers_hood", "stargazers_cowl"):
+            self.assertNotIn(item_id, CATALOG, item_id)
+
+    def test_attune_equip_and_fight(self):
+        from dataclasses import replace
+
+        from battle import BattleModel, ENEMIES
+        from player_motion import action_motion
+        from research import kit_for
+        from stats import RETRI, member
+
+        cases = (
+            ("Corsair", BLUE_STONE, "admirals_cutlass", "sword"),
+            ("Corsair", BLUE_STONE, "admirals_boarding_axe", "mace"),
+            ("Ensifer", SENBRANKA, "oathcleaver_falchion", "sword"),
+            ("Warden", SENBRANKA, "topazsteel_vigil_spear", "pike"),
+        )
+        foe = replace(ENEMIES[0], hp=8000)
+        for job, stone, weapon, style in cases:
+            person = member("Retri", RETRI)
+            self.assertTrue(bind_job(person, job, stone), job)
+            self.assertEqual((person["job"], person["attuned_stone"]), (job, stone))
+            self.assertEqual(HOME_STONES[job], stone)
+            ok, message = equip(person, "weapon", weapon, {weapon: 1}, [person])
+            self.assertTrue(ok, message)
+            self.assertEqual(action_motion(person).style, style)
+            person.update(level=30, mp=200, max_mp=200, hp=60,
+                          researched=[lesson.id for lesson in kit_for(job)])
+            model = BattleModel(foe, party=[person], rng=random.Random(1))
+            self.assertTrue(model.command("Attack"), model.message)
+            model.reply()
+            self.assertTrue(model.command("Guard"), model.message)
+            model.reply()
+            for lesson in kit_for(job):
+                model.pending_reply = False
+                model.outcome = None
+                model.health[0] = 8000
+                self.assertTrue(model.command("Ability", ability_id=lesson.id, target=0),
+                                (lesson.id, model.message))
+                model.reply()
 
 
 if __name__ == "__main__":

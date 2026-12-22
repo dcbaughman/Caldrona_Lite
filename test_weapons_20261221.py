@@ -16,7 +16,8 @@ GEAR = DATA["weapons"]
 STORED = DATA["stored_only"]
 EQUIP_NAME_LIMIT = 24  # game_menu._short(name, 24)
 WIRED_JOBS = {"Tidecaller", "Weaver"}
-STORED_JOBS = {"Limotex", "Ensifer", "Warden"}
+STORED_JOBS = {"Limotex"}
+PROMOTED_JOBS = {"Ensifer", "Warden"}
 # Hashes Decorum shipped (ship folder 2026-12-21). Byte for byte.
 ICON_SHA256 = {
     "hemp_rigging_whip": "2e52b2e3b6128e990b7a57b40849bfd49abb8af2d7616362b15ed2a5cca523b1",
@@ -59,11 +60,12 @@ class Weapons20261221Tests(unittest.TestCase):
 
     def test_wired_jobs_exist_and_stored_jobs_do_not(self):
         self.assertTrue(WIRED_JOBS <= set(JOBS))
+        self.assertTrue(PROMOTED_JOBS <= set(JOBS))
         self.assertFalse(STORED_JOBS & set(JOBS))
         for row in GEAR:
             self.assertIn(row["class"], WIRED_JOBS)
         for row in STORED:
-            self.assertIn(row["class"], STORED_JOBS)
+            self.assertIn(row["class"], STORED_JOBS | PROMOTED_JOBS)
 
     def test_every_item_is_locked_to_its_job(self):
         for row in GEAR:
@@ -99,7 +101,7 @@ class Weapons20261221Tests(unittest.TestCase):
             self.assertEqual(digest, ICON_SHA256[row["id"]], row["id"])
             self.assertEqual(digest, row["dest_sha256"], row["id"])
 
-    def test_stored_only_art_is_on_disk_and_not_wired(self):
+    def test_stored_only_art_is_on_disk_and_limotex_stays_unwired(self):
         for row in STORED:
             path = ROOT / row["path"]
             self.assertTrue(path.is_file(), row["path"])
@@ -108,8 +110,19 @@ class Weapons20261221Tests(unittest.TestCase):
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertEqual(digest, ICON_SHA256[row["id"]], row["id"])
             self.assertEqual(digest, row["dest_sha256"], row["id"])
-            self.assertNotIn(row["id"], CATALOG)
             self.assertNotIn(row["id"], WEAPONS_BATCH_20261221)
+            if row["class"] in PROMOTED_JOBS:
+                item = CATALOG[row["id"]]
+                self.assertEqual(item.jobs, (row["class"],), row["id"])
+                self.assertEqual(item.slot, "weapon", row["id"])
+                wearer = {"name": "Tester", "job": row["class"], "hp": 10}
+                self.assertTrue(can_wear(wearer, item), row["id"])
+                ok, message = equip(wearer, "weapon", row["id"], {row["id"]: 1}, [wearer])
+                self.assertTrue(ok, (row["id"], message))
+                stranger = {"name": "Tester", "job": "Saint", "hp": 10}
+                self.assertFalse(can_wear(stranger, item), row["id"])
+            else:
+                self.assertNotIn(row["id"], CATALOG)
 
     def test_attack_effects(self):
         # Strike stays tied to the weapon and hidden. Shears are blades, so they
