@@ -11,12 +11,13 @@ The field's own tiles stay underneath; the cover holds only what stands on them,
     - the shade the trees throw on the grass beside them, to the lower right like everything else;
     - the old trail east: a faint track worn into the grass, starting a little way off the road so
       it never reads as the road itself, running on under the trees into the dark;
-    - the pine fallen across it, and the waystone at the fork that points the way to Windehus.
+    - the watch's fence across it where it meets the trees, a notice nailed to it, and the
+      waystone at the fork that points the way to Windehus.
 The pines are Windehus's own (prepare_town_tiles.pine), in its three greens. Light comes from the
 top left. Nothing solid is drawn on a tile the party can walk (the track is ground, not solid).
 """
 from collections import deque
-from math import hypot, pi, sin, cos
+from math import hypot, sin
 from pathlib import Path
 import random
 
@@ -35,9 +36,9 @@ OUT = ROOT / "assets" / "woods"
 DEEP, FIR, MOSS = T.PINES["deep"], T.PINES["fir"], T.PINES["moss"]
 GREENS = {"deep": DEEP, "fir": FIR, "moss": MOSS}
 SHADE = (12, 18, 10)
-# Bark gone grey where a fallen pine has lain out in the weather, and the rust of its dead needles.
-DRIFTWOOD = ((44, 40, 38), (68, 62, 56), (96, 88, 78), (126, 116, 100), (156, 146, 126), (184, 176, 156))
-RUST = ((70, 38, 22), (104, 58, 30), (138, 82, 40), (170, 108, 54))
+# The fence across the old trail is Korward's own, from the cordon round the quarry.
+FENCE_ART = Path(__file__).resolve().parent / "assets" / "grassland" / "cordon-rail.png"
+NOTICE = ((74, 56, 40), (70, 60, 56), (214, 204, 178), (168, 48, 40))   # its rim, its writing, the board, its band
 TRACK_GAP = 2                           # grass tiles between the road and the start of the track
 BANK = 8                                # how far boughs lean out over a river bank, in px
 
@@ -52,7 +53,7 @@ def wooded(x, y):
 
 def solid_allowed(x, y):
     """Where something solid may be drawn: anywhere the party cannot walk that belongs to the
-    woods (trees, the trail under them, the fallen pine, the waystone, the cliffs above the trees)."""
+    woods (trees, the trail under them, the fence, the waystone, the cliffs above the trees)."""
     if y < CLIFF_ROWS:
         return wooded(x, y)
     if x < 0 or x >= COLS or y >= ROWS:
@@ -279,7 +280,7 @@ def river_banks(cover):
 def track_mask():
     """The trail's worn ground: {(x, y): how worn, 0..1}, starting TRACK_GAP tiles off the road,
     narrow and broken by grass, so it reads as an old footpath and never as the road."""
-    tiles = sorted(M.TRAIL | M.TRAIL_UNDER_TREES | ({M.FALLEN_PINE} if M.FALLEN_PINE else set()))
+    tiles = sorted(M.TRAIL | M.TRAIL_UNDER_TREES | ({M.TRAIL_FENCE} if M.TRAIL_FENCE else set()))
     if not tiles:
         return {}
     start = (min(tiles)[0] + TRACK_GAP) * TILE
@@ -313,7 +314,7 @@ def track(cover, road, worn):
 
 
 def trail_into_dark(cover, road, worn):
-    """Past the fallen pine the trail runs on under the trees, into the dark, boughs hanging over
+    """Past the fence the trail runs on under the trees, into the dark, boughs hanging over
     both its edges."""
     if not M.TRAIL_UNDER_TREES:
         return
@@ -339,76 +340,37 @@ def trail_into_dark(cover, road, worn):
                     cover.set_at((x, y), (6, 10, 8, dark))
 
 
-def fallen_pine(cover):
-    """An old pine down across the trail: its root plate torn up and stood on end at the edge of
-    the trees to the north, a thick trunk of weathered grey bark lying over the path on a slant,
-    its dead crown thrown down into the trees to the south (drawn before them, so they stand over
-    it). All of it on blocked tiles: the fallen pine's own and the woods either side."""
-    if not M.FALLEN_PINE:
+def trail_fence(cover):
+    """The watch's fence across the old trail where it meets the trees: a panel of Korward's own
+    cordon (the same posts and rails as the fence round the quarry), a post at either end, shut
+    across the gap between the pines, with a notice nailed to its rails facing the road."""
+    if not M.TRAIL_FENCE:
         return
-    tx, ty = M.FALLEN_PINE
-    s = T.surface(TILE * 4, TILE * 4)
-    ox, oy = (tx - 1) * TILE, (ty - 2) * TILE                   # the picture's top-left, in the field
-    root, end = (17.0, 21.0), (40.0, 58.0)                       # the trunk, from its foot to its top
-    length = hypot(end[0] - root[0], end[1] - root[1])
-    ux, uy = (end[0] - root[0]) / length, (end[1] - root[1]) / length
-    nx, ny = uy, -ux                                             # across the trunk, toward the light
-    # The dead crown first, under the trunk: rusty boughs splayed round its top.
-    for k in range(48):
-        a = k / 48 * 2 * pi
-        spread = 8 + T.noise(k, 0, 71) * 6
-        for step in range(int(spread)):
-            x, y = end[0] - 4 + cos(a) * step * 1.3, end[1] - 2 + sin(a) * step * .8
-            T.put(s, x, y, T.ramp(RUST, 2.8 - step / spread * 1.8 - (k % 3) * .35))
-            if step % 2 and step > 2:                             # needles off each bough
-                T.put(s, x + sin(a), y - cos(a) * .6, T.ramp(RUST, 1.6 - (k % 2) * .5))
-    # The trunk: round and grey, lit on the side toward the light, split by furrows.
-    for i in range(int(length) + 1):
-        half = 5.6 - 1.8 * i / length
-        for w10 in range(-60, 61, 4):
-            w = w10 / 10
-            if abs(w) > half:
-                continue
-            x, y = root[0] + ux * i + nx * w, root[1] + uy * i + ny * w
-            lit = w / half                                        # 1 on the lit edge, -1 on the shaded
-            tone = 2.6 + lit * 1.6 + (T.noise(int(i // 3), int(w), 31) - .5) * .8
-            if (i + round(abs(w) * 1.5)) % 7 == 0:
-                tone -= 1.2                                       # a furrow in the bark
-            T.put(s, round(x), round(y), T.ramp(DRIFTWOOD, tone))
-    for i, out, side in ((12, 5, 1), (19, 4, -1), (26, 4, 1)):     # snapped-off branches
-        x0, y0 = root[0] + ux * i + nx * side * 5, root[1] + uy * i + ny * side * 5
-        for step in range(out):
-            T.put(s, round(x0 + nx * side * step + ux * step * .5), round(y0 + ny * side * step), T.ramp(DRIFTWOOD, 1.5 + side * .6))
-    # The root plate, torn up and stood on end: a disc of dark earth webbed with roots.
-    pcx, pcy = 14.0, 13.0
-    for y in range(0, 28):
-        for x in range(0, 30):
-            d = hypot((x - pcx) / 10.5, (y - pcy) / 9.5)
-            if d > 1 - T.noise(x, y, 35) * .1:
-                continue
-            tone = 3.2 - d * 1.8 - (y - pcy) * .08 - (x - pcx) * .06 + (T.noise(x, y, 33) - .5) * 1.1
-            colour = T.ramp(T.CLAY, tone - .6) if T.noise(x // 2, y // 2, 34) > .3 else T.ramp(T.BARK, tone - 1)
-            if d > .3 and (abs((x - pcx) * .7 - (y - pcy) * .6) < .6 or abs((x - pcx) * .35 + (y - pcy) * .9) < .6):
-                colour = T.ramp(DRIFTWOOD, 1.8 + d)               # roots running out through the earth
-            T.put(s, x, y, colour)
-    for k in range(10):                                           # root ends reaching past the rim
-        a = -pi * 1.05 + k * pi * 1.1 / 9
-        for step in range(10, 12):
-            T.put(s, pcx + cos(a) * step * 1.1, pcy + sin(a) * step * .95, T.ramp(DRIFTWOOD, 1.4 + (step % 2) * .5))
+    tx, ty = M.TRAIL_FENCE
+    rail = pygame.image.load(str(FENCE_ART))
+    s = T.surface(TILE, TILE)
+    s.blit(rail, (-6, 0))                              # its post at the near end, against the trail
+    s.blit(rail, (6, 0))                               # and one at the far end, under the trees
+    # The notice: a small pale board nailed to the top rail between the posts, a red band (the
+    # watch's colour) over a line of writing, so the rails still show beneath it.
+    board = ("rrrrrr",
+             "rBBBBr",
+             "rppppr",
+             "rwwpwr",
+             "rppppr",
+             "rrrrrr")
+    ink = {"r": NOTICE[0], "B": NOTICE[3], "w": NOTICE[1], "p": NOTICE[2]}
+    for v, row in enumerate(board):
+        for u, mark in enumerate(row):
+            s.set_at((5 + u, 2 + v), ink[mark])
     T.soft_outline(s)
-    # Keep it to its own tiles and the woods either side.
-    for y in range(s.get_height()):
-        for x in range(s.get_width()):
-            if s.get_at((x, y))[3] and not solid_allowed(tx - 1 + x // TILE, ty - 2 + y // TILE):
-                s.set_at((x, y), (0, 0, 0, 0))
-    # Its shade on the ground first, thrown to the lower right, then the pine itself.
-    for y in range(s.get_height()):
-        for x in range(s.get_width()):
+    ox, oy = tx * TILE, ty * TILE
+    for y in range(TILE):                              # its shade on the trail, to the lower right
+        for x in range(TILE):
             if s.get_at((x, y))[3]:
-                px, py = ox + x + 3, oy + y + 3
-                if 0 <= px < W and 0 <= py < H and solid_allowed(px // TILE, py // TILE):
-                    r, g, b, a = cover.get_at((px, py))
-                    cover.set_at((px, py), T.mix((r, g, b), SHADE, .55) + (255,) if a == 255 else SHADE + (150,))
+                px, py = ox + x + 2, oy + y + 2
+                if solid_allowed(px // TILE, py // TILE) and not cover.get_at((px, py))[3]:
+                    cover.set_at((px, py), SHADE + (120,))
     cover.blit(s, (ox, oy))
 
 
@@ -467,10 +429,10 @@ def draw():
     river_banks(cover)
     pool = pine_pool()
     placed = place_pines(pool)
-    fallen_row = (M.FALLEN_PINE[1] + 1) * TILE if M.FALLEN_PINE else 0
-    draw_pines(cover, far, [p for p in placed if p[0] <= fallen_row], pool)
-    fallen_pine(cover)                                            # in front of the trees behind it,
-    draw_pines(cover, far, [p for p in placed if p[0] > fallen_row], pool)   # behind those before it
+    fence_row = (M.TRAIL_FENCE[1] + 1) * TILE if M.TRAIL_FENCE else 0
+    draw_pines(cover, far, [p for p in placed if p[0] <= fence_row], pool)
+    trail_fence(cover)                                            # in front of the trees behind it,
+    draw_pines(cover, far, [p for p in placed if p[0] > fence_row], pool)   # behind those before it
     waystone(cover)
     cast_shade(cover)
     return cover

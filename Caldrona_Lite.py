@@ -18,7 +18,7 @@ from pathlib import Path
 from animation_lab import AnimationLab, CrescendoLab, EnemyMoveLab, PlayerMoveLab
 from river import BLOCKED as DEEP_WATER, FieldRiver
 from ruins import BLOCKED as RUINS, FieldRuins
-from woods import BLOCKED as WOODS_BLOCKED, FALLEN_PINE, WAYSTONE
+from woods import BLOCKED as WOODS_BLOCKED, TRAIL_FENCE, WAYSTONE
 from field_look import FieldLook
 from old_city import OLD_CITY_CHESTS
 from sentry import Sentry
@@ -2045,16 +2045,16 @@ class CaldronaLite:
             self.canvas.tag_lower("field_chest", "world_party")
 
     def _interact_woods(self):
-        """The fallen pine across the old trail east, and the waystone at the fork."""
+        """The watch's fence across the old trail east, and the waystone at the fork."""
         if not self.outdoors or self.in_town:
             return False
         target = self._facing_tile()
-        if FALLEN_PINE and target == FALLEN_PINE:
-            lines = [DialogueLine("Retri", "An old pine's come down across the trail. No shifting that by hand. "
-                                           "Windehus is back west along the road.")]
+        if TRAIL_FENCE and target == TRAIL_FENCE:
+            lines = [DialogueLine("", "A notice is nailed to the fence: EAST TRAIL CLOSED BY ORDER OF THE WINDEHUS WATCH."),
+                     DialogueLine("Retri", "Not our road, then. Windehus is back west along the road.")]
         elif WAYSTONE and target == WAYSTONE:
             lines = [DialogueLine("", "The waystone reads: WINDEHUS, west along the road, then north."),
-                     DialogueLine("", "Scratched in underneath: EAST TRAIL SHUT. TREE DOWN.")]
+                     DialogueLine("", "Scratched in underneath: EAST TRAIL SHUT.")]
         else:
             return False
         self.keys.clear()

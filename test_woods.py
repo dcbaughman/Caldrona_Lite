@@ -1,5 +1,5 @@
 """The woods round the Sunrest fields: every edge the party can reach is something it can see, the
-woods stand only where it cannot walk, and the old trail east waits behind its fallen pine."""
+woods stand only where it cannot walk, and the old trail east waits behind the watch's fence."""
 import unittest
 from unittest.mock import Mock, patch
 
@@ -17,7 +17,7 @@ from spillway import CLIFF_DOORSTEP
 from stats import TEMUR, member
 import test_battle_ui
 from test_river import reach
-from woods import BLOCKED, FALLEN_PINE, TRAIL, TRAIL_UNDER_TREES, WAYSTONE, WOODS, WOODS_MAP
+from woods import BLOCKED, TRAIL_FENCE, TRAIL, TRAIL_UNDER_TREES, WAYSTONE, WOODS, WOODS_MAP
 
 W, H = 64, 40
 TILE = 16
@@ -44,7 +44,7 @@ class WoodsMapTests(unittest.TestCase):
         self.assertEqual(len(WOODS_MAP), H)
         for row in WOODS_MAP:
             self.assertEqual(len(row), W)
-            self.assertLessEqual(set(row), set("T=L-S."))
+            self.assertLessEqual(set(row), set("T=F-S."))
 
     def test_the_party_never_meets_a_wall_it_cannot_see(self):
         floor = GrasslandInstance().floor
@@ -84,32 +84,32 @@ class WoodsMapTests(unittest.TestCase):
             if tile not in DEEP_WATER:
                 self.assertIn(tile, floor)
 
-    def test_the_old_trail_east_ends_at_the_fallen_pine_and_a_waystone_marks_the_fork(self):
+    def test_the_old_trail_east_ends_at_the_fence_and_a_waystone_marks_the_fork(self):
         floor = GrasslandInstance().floor
-        x, y = FALLEN_PINE
+        x, y = TRAIL_FENCE
         fork = (min(TRAIL)[0] - 1, y)
         self.assertTrue(TRAIL <= floor)
         self.assertIn(fork, ROAD)                                    # it leaves the road
-        self.assertIn((x - 1, y), TRAIL)                             # and runs right up to the pine
-        self.assertNotIn(FALLEN_PINE, floor)
+        self.assertIn((x - 1, y), TRAIL)                             # and runs right up to the fence
+        self.assertNotIn(TRAIL_FENCE, floor)
         self.assertFalse(TRAIL_UNDER_TREES & floor)
         self.assertEqual({t[0] for t in TRAIL_UNDER_TREES}, set(range(x + 1, W)))
-        self.assertIn((x, y - 1), WOODS)                             # woods either side of the pine,
+        self.assertIn((x, y - 1), WOODS)                             # woods either side of the fence,
         self.assertIn((x, y + 1), WOODS)                             # so there is no way round it
         self.assertNotIn(WAYSTONE, floor)
         self.assertLessEqual(max(abs(WAYSTONE[0] - fork[0]), abs(WAYSTONE[1] - fork[1])), 1)
 
     def test_any_mark_can_be_taken_off_the_map_to_open_the_way(self):
-        opened = [row.replace("L", "=").replace("-", "=").replace("S", ".") for row in WOODS_MAP]
+        opened = [row.replace("F", "=").replace("-", "=").replace("S", ".") for row in WOODS_MAP]
         marks = woods.read(opened)
-        self.assertIsNone(woods.one(marks.get("L", ())))
+        self.assertIsNone(woods.one(marks.get("F", ())))
         self.assertIsNone(woods.one(marks.get("S", ())))
         self.assertEqual(woods.read(WOODS_MAP)["T"], WOODS)
         cover = pygame.Surface((W * TILE, H * TILE), pygame.SRCALPHA)
-        with patch.multiple(prepare_woods.M, FALLEN_PINE=None, WAYSTONE=None, TRAIL=frozenset(),
+        with patch.multiple(prepare_woods.M, TRAIL_FENCE=None, WAYSTONE=None, TRAIL=frozenset(),
                             TRAIL_UNDER_TREES=frozenset()):
             self.assertEqual(prepare_woods.track_mask(), {})
-            prepare_woods.fallen_pine(cover)
+            prepare_woods.trail_fence(cover)
             prepare_woods.waystone(cover)
             prepare_woods.trail_into_dark(cover, [], {})
         self.assertEqual(cover.get_bounding_rect().size, (0, 0))
@@ -149,7 +149,7 @@ class WoodsLookTests(unittest.TestCase):
         first, last = min(TRAIL_UNDER_TREES), max(TRAIL_UNDER_TREES)
         middle = lambda tile: self.cover.get_at((tile[0] * TILE + 8, tile[1] * TILE + 8))
         self.assertLess(sum(middle(last)[:3]), sum(middle(first)[:3]))        # darker the deeper it goes
-        self.assertGreater(sum(a == 255 for a in tile_alpha(self.cover, FALLEN_PINE)), TILE * 4)
+        self.assertGreater(sum(a == 255 for a in tile_alpha(self.cover, TRAIL_FENCE)), TILE * 4)
 
     def test_the_waystone_stands_on_its_tile(self):
         self.assertGreater(sum(a == 255 for a in tile_alpha(self.cover, WAYSTONE)), 50)
@@ -211,23 +211,23 @@ class WoodsWorldTests(unittest.TestCase):
         self.assertFalse(look.touches(9, 0, 13, 3))                 # the falls, up by the cliffs
         self.assertTrue(look.touches(25, 36, 29, 39))               # where it runs out through the trees
 
-    def test_the_party_stops_at_the_trees_and_at_the_fallen_pine(self):
+    def test_the_party_stops_at_the_trees_and_at_the_fence(self):
         a = self.a
         a.party.append(member("Temur", TEMUR))
         edge = next(x for x in range(40, W) if (x + 1, 10) in WOODS)
         self.place(edge, 10, "right")
         self.step("right")
         self.assertEqual(a._world_tile(), (edge, 10))
-        x, y = FALLEN_PINE
+        x, y = TRAIL_FENCE
         self.place(x - 2, y, "right")
         self.step("right")
         self.assertEqual(a._world_tile(), (x - 1, y))
         self.step("right")
         self.assertEqual(a._world_tile(), (x - 1, y))
         line = self.said("right").lower()
-        self.assertIn("pine", line)
+        self.assertIn("fence", line)
         self.assertIn("windehus", line)                              # and which way to go instead
-        self.assertEqual(self.said("up"), "")                        # only when facing the pine
+        self.assertEqual(self.said("up"), "")                        # only when facing the fence
 
     def test_the_waystone_points_the_way(self):
         x, y = WAYSTONE
@@ -237,14 +237,14 @@ class WoodsWorldTests(unittest.TestCase):
         self.assertIn("WINDEHUS", self.said("down"))
 
     def test_nothing_is_said_where_a_mark_has_been_taken_off_the_map(self):
-        x, y = FALLEN_PINE
+        x, y = TRAIL_FENCE
         self.place(x - 1, y, "right")
-        with patch.object(Caldrona_Lite, "FALLEN_PINE", None), patch.object(Caldrona_Lite, "WAYSTONE", None):
+        with patch.object(Caldrona_Lite, "TRAIL_FENCE", None), patch.object(Caldrona_Lite, "WAYSTONE", None):
             self.assertFalse(self.a._interact_woods())
 
     def test_a_save_made_where_the_woods_now_stand_wakes_in_the_open(self):
         a = self.a
-        for tile in ((0, 20), (W - 1, 30), (40, H - 1), FALLEN_PINE, WAYSTONE, max(TRAIL_UNDER_TREES)):
+        for tile in ((0, 20), (W - 1, 30), (40, H - 1), TRAIL_FENCE, WAYSTONE, max(TRAIL_UNDER_TREES)):
             self.place(*tile)
             a._load_journey(capture(a))
             self.assertTrue(a.outdoors)

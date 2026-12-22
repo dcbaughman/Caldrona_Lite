@@ -5,8 +5,8 @@ The field's edges are drawn below as text, one character a tile, the whole field
 its top-left:
     T  woods: pines too thick to pass
     =  the old trail east, a faint track off the road the party can walk
-    L  the pine that has come down across it, where the trail meets the trees
-    -  the trail on under the trees, past the fallen pine, not walkable while the pine is down
+    F  the watch's fence across it, where the trail meets the trees
+    -  the trail on under the trees, past the fence, not walkable while the fence stands
     S  the waystone at the fork, pointing the way to Windehus
     .  anything else (the field, its roads, the river, the cliffs: their own modules draw those)
 prepare_woods.py draws all of it. The pines are the same trees as Windehus's
@@ -35,7 +35,7 @@ WOODS_MAP = (
     "TT....................................................TTTTTTTTTT",
     "TT....................................................TTTTTTTTTT",
     "TT....................................................TTTTTTTTTT",
-    "TT...............................======================L--------",
+    "TT...............................======================F--------",
     "TT...............................S.....................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
@@ -79,6 +79,6 @@ _MARKS = read(WOODS_MAP)
 WOODS = _MARKS.get("T", frozenset())
 TRAIL = _MARKS.get("=", frozenset())
 TRAIL_UNDER_TREES = _MARKS.get("-", frozenset())
-FALLEN_PINE = one(_MARKS.get("L", ()))
+TRAIL_FENCE = one(_MARKS.get("F", ()))
 WAYSTONE = one(_MARKS.get("S", ()))
-BLOCKED = WOODS | TRAIL_UNDER_TREES | {tile for tile in (FALLEN_PINE, WAYSTONE) if tile}
+BLOCKED = WOODS | TRAIL_UNDER_TREES | {tile for tile in (TRAIL_FENCE, WAYSTONE) if tile}
