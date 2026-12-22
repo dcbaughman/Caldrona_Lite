@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from classes import OUTFIT_JOBS
-from field_actors import BEATS_PER_TILE, HEIGHT, PHASES, STEP_SECONDS, stack, stand, walk_frame
-from prepare_field_cast import build
+from field_actors import STEP_BEATS, HEIGHT, PHASES, STEP_SECONDS, stack, stand, walk_frame
+from prepare_field_cast import EYES, build
 from dialogue import DialogueBox, portrait_icon
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -95,8 +95,19 @@ class FieldArtTests(unittest.TestCase):
                                 self.assertLessEqual(max(foot) - min(foot) + 1, 12)
                             frames.add(atlas.tk.call(atlas, "data", "-from", x, y, x+16, y+HEIGHT, "-format", "png"))
                         self.assertEqual(len(frames), 9 if y in (HEIGHT, 2 * HEIGHT) else 3)
+                    who = name.split("-")[0]
+                    iris = tuple(bytes.fromhex(EYES[who]))
                     for x in (6, 9):
-                        self.assertEqual(atlas.get(x, 9), (24, 32, 96))
+                        self.assertEqual(atlas.get(x, 8 if who == "theo" else 9), iris)
+                        if who == "theo":
+                            self.assertEqual(atlas.get(x, 9), (248, 192, 136))
+                    for col in range(9):
+                        for row, count in enumerate((2, 1, 1)):
+                            pixels = [atlas.get(col*16+i, row*HEIGHT+j) for i in range(16) for j in range(7, 12)]
+                            self.assertGreaterEqual(pixels.count(iris), count)
+                            if who == "theo":
+                                self.assertEqual(pixels.count(iris), count)
+                                self.assertEqual(pixels.count((255, 248, 220)), count)
 
 
                     # The swing foot lifts and crosses the planted foot. Measuring the
@@ -107,7 +118,9 @@ class FieldArtTests(unittest.TestCase):
                             x, y = 16 * (phase + 1), HEIGHT * row
                             hands = [i for i in range(16) for j in range(14, 20)
                                      if atlas.get(x+i, y+j) in ((248, 192, 136), (200, 104, 56))]
-                            self.assertGreaterEqual(max(hands) - min(hands), 4)
+                            # The far hand peeks out only at full extension.
+                            if phase in (0, 4):
+                                self.assertGreaterEqual(max(hands) - min(hands), 4)
                             soles.add(atlas.tk.call(atlas, "data", "-from", x, y+20, x+16, y+24, "-format", "png"))
                             foot = [i for i in range(16) if not atlas.transparency_get(x+i, y+23)]
                             if row == 2:
@@ -149,19 +162,19 @@ class FieldMovementTests(unittest.TestCase):
                 self.assertEqual(pos[:2], start)
                 if step:
                     self.assertEqual(pos[2], "right")
-                for beat in range(BEATS_PER_TILE):
-                    now.return_value = t + (beat + .25) * STEP_SECONDS / BEATS_PER_TILE
+                for beat in range(STEP_BEATS):
+                    now.return_value = t + (beat + .25) * STEP_SECONDS / STEP_BEATS
                     self.game.tick()
                     self.assertEqual((a.x, a.y), goal)
                     self.assertEqual(a.walk_frame, walk_frame(beat))
                     for item, who, face in ((a.player_item, "Retri", direction), (follower, "Temur", pos[2])):
                         picture = a.world_frames[who][face][walk_frame(beat)]
                         self.assertEqual(a.canvas.itemcget(item, "image"), str(a.canvas._image(picture)))
-                    point = [u+(v-u)*beat/BEATS_PER_TILE for u, v in zip(start, goal)]
+                    point = goal
                     screen = [a.canvas._value((v-c)*SCALE) for v, c in zip(point, a.world_camera)]
                     self.assertEqual(a.canvas.coords(a.player_item), screen)
                     if step:
-                        fx = start[0] - 16 + beat * 16 / BEATS_PER_TILE
+                        fx = start[0]
                         self.assertEqual(a.canvas.coords(follower)[0], a.canvas._value((fx-a.world_camera[0])*SCALE))
                 now.return_value = t + STEP_SECONDS + .01
                 self.game.tick()
@@ -178,13 +191,14 @@ class FieldMovementTests(unittest.TestCase):
         a.keys = {"right"}
         with patch("Caldrona_Lite.time.monotonic") as now:
             for tile in range(2):
+                self.assertEqual(STEP_SECONDS, .135)
                 t = 100 + tile * (STEP_SECONDS + .001)
-                for beat in range(BEATS_PER_TILE):
-                    now.return_value = t + beat * STEP_SECONDS / BEATS_PER_TILE
+                for beat in range(STEP_BEATS):
+                    now.return_value = t + beat * STEP_SECONDS / STEP_BEATS
                     self.game.tick()
-                    n = tile * BEATS_PER_TILE + beat
+                    n = tile * STEP_BEATS + beat
                     self.assertEqual(a.walk_frame, walk_frame(n))
-                    self.assertAlmostEqual((a.field_walkers[0][0] - origin[0]) * 3, 4 * n)
+                    self.assertEqual(a.field_walkers[0][:2], (origin[0]+16*(tile+1), origin[1]))
                     self.assertEqual(a._world_tile(), (int(origin[0] // 16)+tile+1, int(origin[1] // 16)))
                     if tile == 1 and beat == 3:
                         a.keys.clear()
@@ -208,8 +222,11 @@ class FieldMovementTests(unittest.TestCase):
         self.assertIsNone(trail.stride)
         trail.update("right", 101)
         self.assertIsNotNone(trail.stride)
+        goal = trail.point((start[0]+1, start[1]))
+        self.assertEqual(a.canvas.coords(trail.hero_item), [a.canvas._value(v) for v in goal])
         trail.update(None, 101 + STEP_SECONDS / 2)
-        self.assertEqual(trail.stride.beat, BEATS_PER_TILE // 2)
+        self.assertEqual(a.canvas.coords(trail.hero_item), [a.canvas._value(v) for v in goal])
+        self.assertEqual(trail.stride.beat, STEP_BEATS // 2)
         trail.update(None, 102)
         self.assertIsNone(trail.stride)
         self.assertEqual(a.canvas.itemcget(trail.hero_item, "image"), str(a.canvas._image(trail.hero_frames["right"][0])))

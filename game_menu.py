@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from dialogue import portrait_icon
+from statuses import describe
 from pathlib import Path
 from typing import Callable
 
@@ -901,7 +902,11 @@ class GameMenu:
                 start = max(0, self.member_index-3)
                 for row, target in enumerate(members[start:start+4]):
                     selected = start+row == self.member_index
-                    c.create_text(600, 150+row*38, text=("▶ " if selected else "   ") + f"{target['name']} {target['hp']}/{stat_value(target, 'max_hp')}", anchor="w", fill="#ffe37e" if selected else "#ffffff", font=self.font(20), tags=tag)
+                    c.create_text(600, 142+row*38, text=("▶ " if selected else "   ") + f"{target['name']} {target['hp']}/{stat_value(target, 'max_hp')}", anchor="w", fill="#ffe37e" if selected else "#ffffff", font=self.font(17), tags=tag)
+                    state = describe(target)
+                    c.create_text(614, 159+row*38, text=state, anchor="w",
+                                  fill="#80eaf5" if state == "Healthy" else "#ffb481",
+                                  font=self.font(14), tags=tag)
             hint = "Select an item." if not self.item_targeting else "UP/DOWN target · CONFIRM use · BACK items"
         elif self.status_tab == "abilities":
             self.glint.stop()

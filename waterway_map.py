@@ -25,6 +25,7 @@ WHEELS = {"west": (7, 25), "east": (80, 22), "main": (44, 91)}
 GATES = ((39, 40), (47, 40))            # the left of three tiles across each bank
 BARRICADE = ((47, 19), (48, 19), (49, 19))
 VETCH, DREGS = (71, 26), ((70, 24), (70, 28))
+BUNK_DOOR = ((69, 14), (70, 14))
 GANG_LINE, GANG_RETREAT = 66, (62, 27)  # the gang stops anybody who walks this far in
 SUMPMAW = (43, 83)                      # the left of its three tiles
 SUMP_LINE, SUMP_RETREAT = 76, (41, 73)
@@ -54,6 +55,7 @@ CLUTTER = {
     (65, 7): "bed-0", (67, 7): "bed-1", (69, 7): "bed-2", (71, 11): "table", (70, 11): "stool", (64, 13): "crate", (64, 9): "barrel",
     (26, 33): "crate", (6, 34): "barrel",
 }
+BEDS = frozenset(tile for tile, name in CLUTTER.items() if name.startswith("bed-"))
 WIDE = ("crates", "table")              # these fill the next tile east as well
 PILLARS = (
     (35, 7), (53, 7), (15, 17), (17, 17), (7, 21), (7, 29), (25, 21), (25, 29), (16, 34),
@@ -154,6 +156,7 @@ GRID = _layout()
 ZONES = (
     ((34, 3, 54, 12), "Grate Landing", 0),
     ((6, 15, 26, 35), "Settling Tanks", 1),
+    ((64, 7, 74, 14), "Crew Bunks", 0),
     ((60, 7, 82, 35), "The Cooperage", 1),
     ((28, 43, 60, 62), "The Drowned Gallery", 2),
     ((8, 45, 22, 57), "Moss Vault", 2),

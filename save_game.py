@@ -9,6 +9,7 @@ import tempfile
 from crescendo import MAX_CHARGE, choices_for
 from classes import JOBS
 from depths import DEN_CHESTS
+from old_city import CHEST_IDS as FIELD_CHEST_IDS
 from lower_workings import PAGES, RUBBINGS, STAGES
 import waterway_map
 
@@ -116,6 +117,9 @@ def validate(state):
         chests = story.get('depths_chests', [])
         if not isinstance(chests, list) or any(not isinstance(chest, str) or chest not in DEPTHS_CHEST_IDS for chest in chests):
             raise SaveError('Invalid Depths treasure progress.')
+        chests = story.get('field_chests', [])
+        if not isinstance(chests, list) or any(not isinstance(chest, str) or chest not in FIELD_CHEST_IDS for chest in chests):
+            raise SaveError('Invalid old city treasure progress.')
         if 'waterway' in story and not waterway_map.valid_progress(story['waterway']):
             raise SaveError('Invalid Old Waterway progress.')
         workings = story.get('workings')

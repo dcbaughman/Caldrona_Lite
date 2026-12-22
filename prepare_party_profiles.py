@@ -19,6 +19,9 @@ CLOTH = {
     "Saint": "573843 906853 d1a780 fff1ca f0a239 fff2a2",
     "Weaver": "2b1a42 513370 8751a6 bd8cdb e5c1fe fff0fa",
     "Riqizaurkeis": "241e2a 403a4b 6e6377 998b97 d28a5b ffd195",
+    "Corsair": "101b35 193557 236582 58bdc0 df8c43 ffdf82",
+    "Ensifer": "211c40 413775 6466a8 b6ccf4 e8aa48 fff2b4",
+    "Warden": "172433 324857 697e88 bfd0ca df802d ffe088",
     "Tidecaller": "102c42 174e65 1e8087 59c1ba 99f0ce e5fff3",
 }
 # Each job has a shoulder outline, fastening and chest stitch.
@@ -29,6 +32,9 @@ MANTLE = {
     "Saint": (".kkkk./kyGGyk/klyylk/kByyBk/.kyyk.", ".y./yGy/.y."),
     "Weaver": ("..kkk./.kyllk/klyyBk/kBblyk/.kbbk.", "..y/.y./y.."),
     "Riqizaurkeis": (".kkkk./kbyybk/kyddyk/kByyBk/.kbbk.", ".y./yby/.y."),
+    "Corsair": (".kkk../kGyyyk/kllBbk/kBbbdk/ykkyk.", "kyG/Blb/ybB"),
+    "Ensifer": ("...kk./..klGk/.klByk/klBBbk/.kyyk.", ".G./yGy/.y."),
+    "Warden": (".kkkk./klGllk/kByBBk/kbbbbk/kyyyyk/.kkkk.", "yyy/yGy/.y."),
     "Tidecaller": ("...kk./.kklyk/kBlyyk/kyybbk/.kBBk.", "y../.yy/bbB"),
 }
 # Brow and beard enclose the same two-pixel eye as Retri. The tie moves off the neck.
@@ -85,10 +91,16 @@ def tailor(job, temur, x, y, *, idle=False, low=False, guard=False, phase=0):
     if idle:
         # A clasp, loop of thread or wave on the folded front of the tunic.
         patch(x-5, y+13, stitch)
-        if job in ("Seer", "Weaver", "Tidecaller"):
+        if job in ("Seer", "Weaver", "Tidecaller", "Corsair"):
             end = int(phase in (4,5,6,7))
             patch(x+4, y+16, "bk/Bbk/lbk/byk/.bk")
             patch(x+5+end, y+21, "yk/k.")
+        if job == "Warden":
+            patch(x-4,y+17,"lBBBlb/kyGyyk/lbkBlb/bdkbbd")
+        if job == "Ensifer":
+            patch(x-4,y+17,"lbByB/kyyyk/bBlbb/.kbk.")
+        if job == "Corsair":
+            patch(x-4,y+17,"Bllky/kyyGb/Blbky")
         if job == "Saint":
             patch(x-4,y+19,"yGyyyb/klybBk")
         if job == "Sollers":

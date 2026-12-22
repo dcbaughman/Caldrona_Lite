@@ -2,7 +2,7 @@
 
 In profile the character faces left. The planted sole moves two pixels right
 per beat to cancel the body's travel. The other foot rolls up and passes it.
-The far arm is underneath the coat and the near arm swings across the belt.
+The far arm only peeks out on steps and the near arm swings across the belt.
 """
 
 from prepare_party_profiles import CLOTH
@@ -23,15 +23,16 @@ LEGS = (
     (2, "..klBBbk/.klBbkk/..kick/.kgatk/.kaattk/.kkkkkk"),
 )
 
+# Just a cuff and fingertips beyond the coat at the ends of the stride.
 FAR = (
-    (1, "..kk/.kbk/kbbk/kygk/kfsk/.kk"),
-    (2, ".kk/kbk/kbk/kyk/kfk/.kk"),
-    (2, ".kk/kdk/kbk/kgk/kfk/ksk/.kk"),
-    (11, "kk/kbk/kdk/kygk/ksfk/.kk"),
-    (11, ".kk/.kbk/.kbk/.kygk/.kfsk/..kk"),
-    (11, "kk/kbbk/kygk/ksfk/.kk"),
-    (2, ".kk/kdk/kbk/kgk/kfk/ksk/.kk"),
-    (2, ".kk/kbk/kbk/kyk/kfk/.kk"),
+    (2, ".kk/kbk/kyk/kfk/.kk"),
+    (3, "kk/kbk/kyk/kfk/kk"),
+    (3, "kk/kbk/kyk/kk"),
+    (10, ".kk/kbk/kyk/kfk/kk"),
+    (12, "kk/kbk/kfk/kk"),
+    (10, ".kk/kbk/kyk/kfk/kk"),
+    (3, "kk/kbk/kyk/kk"),
+    (3, "kk/kbk/kyk/kfk/kk"),
 )
 
 NEAR = (
@@ -55,8 +56,8 @@ HEAD = {
 .kygyyysyggygyk
 ..kggsffgsHggk
 ..kHfkkffkkfHk
-...kkwdffdwkk
-...ksfdffdfsk
+...kkwEffEwkk
+...ksfEffEfsk
 ....hsffffsh
 .....ksffsk
 ......kkkk
@@ -70,8 +71,8 @@ HEAD = {
 .kygygsyyyggk
 ..kkwffsgyggyk
 ...kffksgHgHk
-...kfdwsfgkgyk
-...kfdfsfkkkgk
+...kfEwsfgkgyk
+...kfEfsfkkkgk
 ...kffssk..kk
 ....ksk
 """,
@@ -98,8 +99,8 @@ HEAD = {
 ..kmuusffsumk
 ..kumsfffssumk
 ..kmhkkffkkhmk
-..kmkwdffdwkmk
-...ksfdffdfsk
+..kmkwEffEwkmk
+...ksfEffEfsk
 ...kmrsffsrmk
 ....kuhrrhuk
 .....krmurk
@@ -115,8 +116,8 @@ HEAD = {
 ...kmummmmkmmk
 ...kwffsmmkumk
 ...kffkhmukmuk
-...kfdwsfmkkmk
-...kfdfummkkmk
+...kfEwsfmkkmk
+...kfEfummkkmk
 ...krhuummk.k
 ...kurummk
 ....kumuk
@@ -254,7 +255,6 @@ def profile(name, phase, npc=None):
     if resting:
         paint(px, 4, 17, "kbbkbBbk/kBbklBbk/kcikibbk/katkkick/kkkkaaak/..kaattk/..kkkkkk",
               colors=NPC_LEG if npc else None)
-        far_x, far = FAR[2]
         near_x, near = NEAR[2]
     else:
         x, leg = LEGS[(phase+4) % 8]
@@ -262,11 +262,9 @@ def profile(name, phase, npc=None):
         far_x, far = FAR[phase]
         near_x, near = NEAR[phase]
 
-    if npc and far_x == 2:
-        far_x -= 1  # The broader coats would otherwise cover the returning hand.
-    if npc and phase == 5 and npc["kind"] == "cloak":
-        far_x += 1
-    paint(px, far_x, 13 if resting else 13+drop, far)
+        if npc and phase == 0:
+            far_x -= 1
+        paint(px, far_x, 13+drop, far)
     coat = SIDE["town" if npc else name]
     paint(px, 4, 9+drop, coat + ("/..b...d" if resting else ""))
     if npc:
@@ -282,11 +280,16 @@ def profile(name, phase, npc=None):
                "coat": "kBbbkbbbdk", "cloak": ".....kBbdk/......kkk"}.get(npc["kind"])
         if hem:
             paint(px, 3, 17+drop, hem)
+    if npc and phase == 4:
+        # Let the fingertip clear wide cloaks at the back of the stride.
+        paint(px, far_x, 13+drop, far)
     paint(px, near_x, 11 if resting else 11+drop, near)
     shoulder = 8 if phase in (0, 1, 7) else 7
     top = 0 if resting else drop
     if npc:
-        if name == "korward":
+        if "shoulder" in npc:
+            paint(px, shoulder, 11+top, npc["shoulder"])
+        if name in ("korward", "sentry"):
             paint(px, shoulder, 11+top, ".kkkk/kwnenk/knneek/.kkkk")
         px.update({(x, y+top): ink for (x, y), ink in npc["head", "left"].items()})
     else:

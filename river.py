@@ -92,6 +92,9 @@ class FieldRiver:
                 if mask:
                     u, v = mask * TILE, (y % 4 * 4 + x % 4) * TILE
                     photo.tk.call(photo, "copy", water, "-from", u, v, u + TILE, v + TILE, "-zoom", s, "-to", *at)
+        look = getattr(self.app, "field_look", None)
+        if look:                            # the field's dressing: cliffs, paving and woods by the water
+            look.lay(photo, left * TILE, top * TILE, right * TILE, bottom * TILE)
         for name, px, py in PIECES:
             art = self._picture(f"{name}{frame}" if name.endswith("-") else name)
             x0, y0 = max(px, left * TILE), max(py, top * TILE)

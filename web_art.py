@@ -1,6 +1,5 @@
 """Small, transparent pixel webs for the den gate and battle status."""
 import tkinter as tk
-from collections import defaultdict
 
 
 SHADOW = "#655b80"
@@ -70,47 +69,6 @@ def corner_web(master, zoom, mirrored=False):
         for a, b in zip(points, points[1:]):
             _strand(pixels, a, b, SILK)
     return _photo(master, pixels, 15, 15, zoom, mirrored)
-
-
-def floor_web_tiles(master, placements, zoom, tile_size=16):
-    """Draw connected silk panels once, then split them into chunk-safe tiles."""
-    panel_tiles = []
-    for index, (columns, rows) in enumerate(((3, 3), (4, 2), (2, 4))):
-        width, height = columns * tile_size, rows * tile_size
-        hub = (width * (4 + index) // 10, height * (6 - index) // 10)
-        anchors = ((0, height // 5), (width // 4, 0), (width * 5 // 8, 1),
-                   (width - 1, height // 10), (width - 2, height // 2),
-                   (width - 1, height * 4 // 5), (width * 2 // 3, height - 1),
-                   (width // 3, height - 1), (1, height * 4 // 5), (0, height // 2))
-        pixels = {}
-        for ring, fraction in enumerate((.23, .40, .57, .75, .93)):
-            rim = [(round(hub[0] + fraction * (x - hub[0])),
-                    round(hub[1] + fraction * (y - hub[1]))) for x, y in anchors]
-            for spoke, (a, b) in enumerate(zip(rim, rim[1:] + rim[:1])):
-                if (ring * 3 + spoke + index) % 11 == 0:
-                    continue
-                sag = (round((a[0] + b[0]) * .46 + hub[0] * .08),
-                       round((a[1] + b[1]) * .46 + hub[1] * .08))
-                ink = "#655c7b" if (ring + spoke) % 3 == 0 else "#776d8b"
-                _strand(pixels, a, sag, ink)
-                _strand(pixels, sag, b, ink)
-        for spoke, anchor in enumerate(anchors):
-            _strand(pixels, hub, anchor, "#9284a4" if spoke % 3 == index else "#736581")
-        pixels[hub] = "#b8aac1"
-        panel = _photo(master, pixels, width, height, 1)
-        tiles = {}
-        for row in range(rows):
-            for col in range(columns):
-                tile = tk.PhotoImage(master=master, width=tile_size, height=tile_size)
-                x, y = col * tile_size, row * tile_size
-                tile.tk.call(tile, "copy", panel, "-from", x, y, x + tile_size, y + tile_size)
-                tiles[col, row] = tile.zoom(zoom)
-        panel_tiles.append(tiles)
-    mapped = defaultdict(list)
-    for (x, y), pattern in placements:
-        for (col, row), art in panel_tiles[pattern].items():
-            mapped[x + col, y + row].append(art)
-    return mapped
 
 
 def bound_web(master, zoom):

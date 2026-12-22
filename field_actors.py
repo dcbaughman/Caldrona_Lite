@@ -8,7 +8,9 @@ SPRITE_SCALE = TILE_PIXELS // HEIGHT
 # A planted boot shifts two source pixels per drawing. Change feet three times
 # per tile at 2x, continuing the eight drawings across consecutive tiles.
 BEATS_PER_TILE = TILE_PIXELS // (2 * SPRITE_SCALE)
-STEP_SECONDS = .32
+# Direct input snaps one tile per footfall. Scripted walks still travel smoothly.
+STEP_BEATS = PHASES // 2
+STEP_SECONDS = .135
 
 
 def walk_frame(beat):
@@ -17,11 +19,10 @@ def walk_frame(beat):
 
 
 class Stride:
-    """Draw one tile of travel without changing the committed tile or follower trail."""
+    """Animate a footfall on a fixed tile, alternating legs on held input."""
 
-    def __init__(self, now, origins, first_beat=0):
+    def __init__(self, now, first_beat=0):
         self.started = now
-        self.origins = origins
         self.first_beat = first_beat
         self.beat = 0
 
@@ -31,18 +32,11 @@ class Stride:
 
     @property
     def next_beat(self):
-        return (self.first_beat + BEATS_PER_TILE) % PHASES
+        return (self.first_beat + STEP_BEATS) % PHASES
 
     def advance(self, now):
         elapsed = max(0, now - self.started)
-        self.beat = min(BEATS_PER_TILE, int(elapsed * BEATS_PER_TILE / STEP_SECONDS + 1e-8))
-
-    def position(self, target, slot=0):
-        if slot >= len(self.origins):
-            return target
-        x, y = self.origins[slot][:2]
-        t = self.beat / BEATS_PER_TILE
-        return x + (target[0] - x) * t, y + (target[1] - y) * t
+        self.beat = min(STEP_BEATS, int(elapsed * STEP_BEATS / STEP_SECONDS + 1e-8))
 
 
 def stand(root, sprite):

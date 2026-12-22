@@ -12,7 +12,8 @@ from battle import (BattleModel, DEN_MOTHER, DEPTHS_ENEMIES, DenMotherBattle, EM
                     SILK_SARCOPHAGUS, SPIDERLING, depths_encounter)
 from consumables import SUPPLIES
 from classes import NOKTAKORO
-from depths import DEN_CHESTS, DEN_HEART_GATE, DEN_NEST_FOOTPRINT, DEN_SHRINE, EGG_SACS, SANCTUM
+from depths import (BROOD_DOOR, DEN_CHESTS, DEN_HEART_GATE, DEN_NEST_FOOTPRINT, DEN_SHRINE, DUG_BOX, EGG_SACS,
+                    SANCTUM, SILK_GALLERY, den_danger)
 from loot import BAZAAR
 from save_game import capture, validate
 from stats import RETRI, TEMUR, member
@@ -219,12 +220,16 @@ class DenLairTests(unittest.TestCase):
         self.assertNotIn(DEN_HEART_GATE, distance)
         self.assertTrue(SANCTUM.isdisjoint(distance))
         self.assertTrue(DEN_NEST_FOOTPRINT.isdisjoint(distance))
+        # From the shrine on, nothing roams: the walk down to Den Mother is quiet.
+        x, y = DEN_SHRINE
+        self.assertEqual(den_danger((x, y + 1)), 0)
+        self.assertTrue(all(den_danger((BROOD_DOOR[0][0], row)) == 0 for row in range(y + 5, BROOD_DOOR[1][1])))
 
-        self.move_to((61, 52), "down")
+        self.move_to(BROOD_DOOR[0], "down")
         self.assertEqual(a.canvas.itemcget(a.den_spider_item, "image"), str(a.canvas._image(a.den_gaze_frames[0])))
         a.keys = {"down"}
         self.case.tick()
-        self.assertEqual(a._world_tile(), (61, 53))
+        self.assertEqual(a._world_tile(), BROOD_DOOR[1])
         self.assertEqual(a.screen, "den_intro")
         self.assertFalse(a.dialogue.active)
         self.assertFalse(a.keys)
@@ -253,7 +258,7 @@ class DenLairTests(unittest.TestCase):
         a._update_battle_transition(time.monotonic() + 2)
         self.assertTrue(a.cave_story["den_cleared"])
         self.assertIsNone(a.den_intro_camera)
-        self.assertFalse(a._start_den_intro((62, 53), time.monotonic()))
+        self.assertFalse(a._start_den_intro(BROOD_DOOR[1], time.monotonic()))
         self.assertFalse(a.boss_cleared)
         self.assertEqual(a.canvas.itemcget(a.den_spider_item, "state"), "hidden")
         self.assertEqual(a.gear_inventory["broodguard_seal"], 1)
@@ -284,10 +289,27 @@ class DenLairTests(unittest.TestCase):
         self.assertFalse(a._in_den())
         self.assertEqual(a._area_music(), game.CAVERN_MUSIC)
 
+    def test_saves_from_the_old_lair_wake_by_the_shrine(self):
+        a = self.app
+        a.cave_story.update(den_unsealed=True)
+        saved = validate(capture(a))
+        # Where the Brood Chamber was, before the lair was dug again: rock now.
+        old = (60, 45)
+        self.assertTrue(DUG_BOX[0] <= old[0] < DUG_BOX[2] and DUG_BOX[1] <= old[1] < DUG_BOX[3])
+        self.assertNotIn(old, game.DEN_FLOOR)
+        self.assertNotIn(old, a.cavern_map.public_floor)
+        saved["x"], saved["y"] = ((v + .5) * game.TILE for v in old)
+        saved["outdoors"] = False
+        saved.setdefault("cave_story", {}).update(den_unsealed=True)
+        a._load_journey(saved)
+        self.assertTrue(a._in_den())
+        self.assertEqual(a._world_tile(), (DEN_SHRINE[0], DEN_SHRINE[1] + 1))
+
     def test_noktakoro_chest_loot_persists_and_only_drops_once(self):
         a = self.app
         a.cave_story.update(den_unsealed=True, den_cleared=True)
-        tile = (81, 59)
+        tile = next(t for t, (key, _) in DEN_CHESTS.items() if key == "noktakoro_lockbox")
+        self.assertIn(tile, SANCTUM)
         x, y = tile
         self.move_to((x - 1, y), "right")
         a._activate()
@@ -301,10 +323,12 @@ class DenLairTests(unittest.TestCase):
     def test_roaming_battle_is_repeatable_and_deep_shrine_is_accessible(self):
         a = self.app
         a.cave_story["den_unsealed"] = True
-        self.move_to((71, 24), "right")
+        start = (70, 27)
+        self.assertTrue({start, (start[0] + 1, start[1])} <= SILK_GALLERY)
+        self.move_to(start, "right")
         self.assertTrue(a._in_den())
         for backdrop in a.battle.depths_backgrounds:
-            self.move_to((71, 24), "right")
+            self.move_to(start, "right")
             a.keys = {"right"}
             a.next_step_at = 0
             with patch.object(a.encounters, "step", return_value=True) as roll:

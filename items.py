@@ -22,6 +22,7 @@ SUPPLY_ICONS = {
 # Kill and steal drops sold to Merren. Echo Wing uses the polished feather;
 # silk drops reuse the existing linen thread spool; shale uses crystal shard.
 MATERIAL_ICONS = {
+    "Toadstone": "goods/emerald.png",
     "Spider Silk": "goods/linen_thread.png",
     "Echo Wing": "goods/feather.png",
     "Shale Chip": "goods/crystal_shard.png",

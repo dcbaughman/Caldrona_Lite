@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from math import pi, sin
 import tkinter as tk
+import frog_motion
 
 
 TICKS_PER_SECOND = 12
@@ -19,7 +20,21 @@ class EnemyMotion:
     poses: tuple[int, ...] = ()
     pose_fps: int | None = None
     ticks_per_second: int = TICKS_PER_SECOND
+    action_poses: tuple[int, ...] = ()
+    extra_poses: tuple[int, ...] = ()
+    action_fps: int = 18
 
+
+# Windup, lift, strike at 3/18 s, follow-through, recovery. The same atlas
+# supplies quiet breathing poses 1 and 2 to the sprite lab and to battle.
+DREG_STRIKE = (3, 4, 4, 5, 5, 6, 6, 7, 7, 1, 0)
+STRIKE_FPS = 18
+DREG_CONTACT = DREG_STRIKE.index(5) / STRIKE_FPS
+
+
+def lunge_offset(elapsed):
+    """Forward travel in battle pixels, also used for scrubbing the lab."""
+    return int(18 * max(0, 1 - abs(elapsed - .18) / .18))
 
 MOTIONS = {
     "spider.png": EnemyMotion(
@@ -46,17 +61,20 @@ MOTIONS = {
         "Scuttle and horn dip", 24, ((0, 0), (-1, 0), (2, -1), (2, 0), (1, 0)),
         "crawler-stride.png", (0, 1, 2, 3, 0),
     ),
-    "cinder-hornet.png": EnemyMotion(
+    "cinder-hornet-wild.png": EnemyMotion(
         "Wing buzz", 9, ((0, 0), (2, -2), (-2, -3), (2, -4), (-1, -2), (1, -1)),
-        "cinder-hornet-wings.png", (0, 1, 0, 2, 3, 2), pose_fps=24,
+        "cinder-hornet-wild-wings.png", (0, 1, 0, 2, 3, 2), pose_fps=24,
+        action_poses=(1, 0, 2, 2, 3, 2, 0, 1, 0, 2, 3, 2, 0), action_fps=24,
     ),
-    "ashmane-wolf.png": EnemyMotion(
+    "ashmane-wolf-wild.png": EnemyMotion(
         "Prowling feint", 19, ((0, 0), (-2, 1), (-2, 2), (3, -1), (2, 0), (1, 0)),
-        "ashmane-wolf-prowl.png", (0, 1, 2, 3, 2, 0),
+        "ashmane-wolf-wild-prowl.png", (0, 1, 2, 3, 2, 0),
+        action_poses=(0, 1, 1, 2, 3, 3, 3, 0, 1, 0),
     ),
-    "torshield-ram.png": EnemyMotion(
+    "torshield-ram-wild.png": EnemyMotion(
         "Hoof stamp", 22, ((0, 0), (-1, -1), (-1, -3), (2, 1), (1, 0)),
-        "torshield-ram-stride.png", (0, 1, 2, 3, 0), ticks_per_second=8,
+        "torshield-ram-wild-stride.png", (0, 1, 2, 3, 0), ticks_per_second=8,
+        action_poses=(1, 1, 3, 3, 2, 2, 1, 0),
     ),
     "emberwraith.png": EnemyMotion(
         "Ground-level ooze", 6, ((0, 0), (-1, 0), (2, 0), (4, 0), (3, 0), (1, 0), (0, 0)),
@@ -73,29 +91,37 @@ MOTIONS = {
         "Slow breath and blink", 18, ((0, 0), (0, -1), (0, -1), (0, -1), (1, 0), (0, 0)),
         "sumpmaw-breath.png", (0, 1, 2, 2, 1, 3), ticks_per_second=8,
     ),
+    frog_motion.SPRITE: EnemyMotion(
+        "Breathe and lash", 0, tuple((int(1 <= i <= 4), 0) for i in range(len(frog_motion.BREATH))),
+        "waterway-frog-stride.png", frog_motion.BREATH, ticks_per_second=12, action_poses=frog_motion.STRIKE,
+        extra_poses=(frog_motion.DRIVEN, *frog_motion.VENOM.values()), action_fps=frog_motion.FPS,
+    ),
     "drain-toad.png": EnemyMotion(
         "Throat pulse and hop", 18, ((0, 0), (0, 0), (1, -4), (2, -2), (1, 0)),
         "drain-toad-stride.png", (0, 1, 3, 2, 0), ticks_per_second=10,
     ),
-    "bilge-rat.png": EnemyMotion(
+    "bilge-rat-wild.png": EnemyMotion(
         "Sniff and scuttle", 16, ((0, 0), (1, 0), (2, -1), (1, 0), (-1, 0)),
-        "bilge-rat-stride.png", (0, 1, 2, 3, 0),
+        "bilge-rat-wild-stride.png", (0, 1, 2, 3, 0),
+        action_poses=(3, 0, 1, 2, 2, 1, 0, 3, 0),
     ),
-    "murkling.png": EnemyMotion(
-        "Slop from side to side", 8, ((0, 0), (1, 0), (2, 0), (1, 0), (-1, 0), (0, 0)),
-        "murkling-stride.png", (0, 1, 2, 1, 3, 0), ticks_per_second=7,
+    "murkling-wild.png": EnemyMotion(
+        "Rolling swell", 4, ((0, 0), (1, 0), (2, 0), (1, 0), (0, 0), (0, 0), (0, 0),
+                             (-1, 0), (-2, 0), (-2, 0), (-1, 0), (-1, 0), (0, 0)),
+        "murkling-wild-stride.png", (0, 1, 2, 1, 0, 5, 0, 6, 3, 4, 3, 6, 0), ticks_per_second=10,
+        action_poses=(1, 2, 6, 3, 4, 4, 3, 6, 0, 1, 0),
     ),
     "dreg-vetch.png": EnemyMotion(
-        "Leaning on the boat hook", 20, ((0, 0), (1, 0), (1, 0), (0, 0), (0, 0)),
-        "dreg-vetch-stride.png", (0, 1, 2, 1, 0), ticks_per_second=8,
+        "Dock hook", 6, ((0, 0), (1, 0), (1, 0), (1, 0), (0, 0), (0, 0), (-1, 0), (0, 0)),
+        "dreg-vetch-stride.png", (0, 1, 1, 1, 0, 0, 2, 0), ticks_per_second=8, action_poses=DREG_STRIKE,
     ),
     "dreg-bruiser.png": EnemyMotion(
-        "Shifting feet", 24, ((0, 0), (-1, 0), (1, 0), (1, 0), (0, 0)),
-        "dreg-bruiser-stride.png", (0, 1, 2, 1, 0), ticks_per_second=8,
+        "Buckler brace", 9, ((0, 0), (-1, 0), (0, 0), (1, 0), (1, 0), (1, 0), (1, 0), (0, 0)),
+        "dreg-bruiser-stride.png", (0, 2, 0, 1, 1, 1, 1, 0), ticks_per_second=8, action_poses=DREG_STRIKE,
     ),
     "dreg-thief.png": EnemyMotion(
-        "Knife feint", 15, ((0, 0), (-1, 0), (2, 0), (2, -1), (0, 0)),
-        "dreg-thief-stride.png", (0, 1, 2, 1, 0),
+        "Drive Toad", 5, ((0, 0), (1, 0), (1, 0), (0, 0), (-1, 0), (-1, 0), (0, 0)),
+        "dreg-thief-stride.png", (0, 1, 1, 0, 2, 2, 0), ticks_per_second=9, action_poses=DREG_STRIKE,
     ),
 }
 
@@ -126,7 +152,7 @@ def load_enemy_frames(master, folder, foe):
     if motion.atlas is None:
         return (base,)
     atlas = tk.PhotoImage(master=master, file=str(folder / motion.atlas))
-    count = max(motion.poses)
+    count = max(motion.poses + motion.action_poses + motion.extra_poses)
     return (base, *_read_atlas_row(master, atlas, foe, count, 0, atlas.height()))
 
 
@@ -140,6 +166,11 @@ def _read_atlas_row(master, atlas, foe, count, top, height):
     return tuple(frames)
 
 
+def load_garnet_frames(master, folder, foe):
+    atlas = tk.PhotoImage(master=master, file=str(folder / "waterway-frog-garnet.png"))
+    return _read_atlas_row(master, atlas, foe, 22, 0, atlas.height())
+
+
 def load_brood_shades(master, folder, foe):
     atlas = tk.PhotoImage(master=master, file=str(folder / "den-mother-brood.png"))
     height = atlas.height() // BROOD_SHADE_STEPS
@@ -150,6 +181,9 @@ def load_brood_shades(master, folder, foe):
 
 def enemy_pose_frame(foe, elapsed, *, action_elapsed=None):
     motion = MOTIONS[foe.sprite]
+    if action_elapsed is not None and motion.action_poses:
+        tick = int(max(0, action_elapsed) * motion.action_fps)
+        return motion.action_poses[min(tick, len(motion.action_poses)-1)]
     if not motion.poses:
         return 0
     if motion.pose_fps is not None:

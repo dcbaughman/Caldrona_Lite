@@ -1,8 +1,10 @@
 """Sunrest's guarded shelter and the western route around the mountain."""
 
 from dialogue import DialogueLine
+from old_city import OLD_CITY_CHESTS
 from river import BLOCKED as DEEP_WATER, RIVER
 from ruins import BLOCKED as RUINS
+from woods import BLOCKED as WOODS_BLOCKED, WOODS
 
 
 ENTRANCE = (32, 2)
@@ -25,8 +27,8 @@ class GrasslandInstance:
 
     def __init__(self):
         self.floor = {(x, y) for y in range(3, self.height - 1)
-                      for x in range(1, self.width - 1)} - FENCE - RIDGE - RUINS - DEEP_WATER
-        self.floor -= {KORWARD}
+                      for x in range(1, self.width - 1)} - FENCE - RIDGE - RUINS - DEEP_WATER - WOODS_BLOCKED
+        self.floor -= {KORWARD} | set(OLD_CITY_CHESTS)
 
     def walkable(self, px, py):
         return (int(px // 16), int(py // 16)) in self.floor
@@ -112,6 +114,10 @@ class Cordon:
             if y <= 19:                     # the rest runs off below the road, under the directions
                 x, y = 364 + x*7, 158 + y*11
                 c.create_rectangle(x, y, x+8, y+12, fill="#7f9c98", outline="", tags=tag)
+        for x, y in sorted(WOODS):
+            if y <= 19 and x <= 44:         # the wood along the west edge, as far as the paper shows
+                x, y = 364 + x*7, 158 + y*11
+                c.create_rectangle(x, y, x+8, y+12, fill="#6f7a4c", outline="", tags=tag)
         route = [(32, 3), (32, 18), (7, 18), (7, 2)]
         c.create_line(*(v for x, y in route for v in (364+x*7, 158+y*11)),
                       fill="#824936", width=4, arrow="last", tags=tag)

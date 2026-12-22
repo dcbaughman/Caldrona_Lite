@@ -12,9 +12,9 @@ STONE_NAMES = {BLUE_STONE: "Ondastela", NOKTAKORO: "Noktakoro", SENBRANKA: "Senb
 JOBS = tuple(job for paths in STONE_PATHS.values() for job in paths)
 # Home stone per class (movesets.md roster). Follows STONE_PATHS as Caleb edits it.
 HOME_STONES = {job: stone for stone, paths in STONE_PATHS.items() for job in paths}
-# Costume sheets that exist on disk. Corsair, Ensifer and Warden are playable
-# and fall back to the unbound sprites until their outfits are drawn.
-OUTFIT_JOBS = ("Seer", "Sollers", "Saint", "Weaver", RIQIZAURKEIS, "Tidecaller")
+# The compact pose atlas stores jobs in this order. Append new columns.
+OUTFIT_JOBS = ("Seer", "Sollers", "Saint", "Weaver", RIQIZAURKEIS, "Tidecaller",
+               "Corsair", "Ensifer", "Warden")
 DESCRIPTIONS = {
     "Seer": "Pierces armor. Magic / MP.",
     "Sollers": "Extra gold. Agility / accuracy.",

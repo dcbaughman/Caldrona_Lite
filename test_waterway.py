@@ -258,10 +258,16 @@ class WaterwayStoryTests(unittest.TestCase):
         self.assertFalse(deep.progress["gang"] or a.dialogue.active)
         self.place((M.GANG_LINE - 1, 28), "right")
         self.step("right")
-        self.read()
+        confrontation = self.read()
+        self.assertIn("slag", confrontation)
+        self.assertIn("lashes a toad", confrontation)
         self.finish_wipe()
         self.win()
-        self.assertIn("Sluice Crank", self.read())
+        surrender = self.read()
+        self.assertIn("Sluice Crank", surrender)
+        self.assertIn("Miles upriver", surrender)
+        self.assertIn("red stone", surrender)
+        self.assertIn("split a silver", surrender)
         self.assertTrue(deep.progress["gang"])
         for spot in (M.VETCH, *M.DREGS, *M.BARRICADE):
             self.assertTrue(a._can_walk_world((spot[0] + .5) * TILE, (spot[1] + .5) * TILE))
@@ -436,6 +442,38 @@ class WaterwayStoryTests(unittest.TestCase):
         a.windehus.deep.leave()
         a.windehus.leave((32, 3))
         self.assertNotIn("below", capture(a))
+
+    def test_the_screen_can_shake_at_every_wheel(self):
+        """A wheel by the edge of the map shakes the camera past it. The game has to carry on."""
+        a, deep = self.a, self.deep
+        self.go_down()
+        deep.record("gang")
+        deep.sync()
+        for name in ("west", "east", "main"):
+            with self.subTest(wheel=name):
+                if name == "main":
+                    deep.record("boss")
+                    deep.sync()
+                self.face(M.WHEELS[name])
+                a._activate()
+                clock, shaken, cameras = a.shalehorn_shake_started, set(), set()
+                for frame in range(45):                     # the whole shake and the wheel turning, frame by frame
+                    clock += 1 / 60
+                    self.tick_at(clock)
+                    shaken.add(a.shalehorn_shake)
+                    cameras.add(a.world_camera)
+                self.assertGreater(len(shaken), 2)
+                self.assertEqual(a.shalehorn_shake, (0, 0))
+                if name == "west":
+                    self.assertLess(min(x for x, _ in cameras), 0)     # it really did look past the edge
+                self.assertTrue(a.chunk_items)
+                self.assertTrue(all(a.canvas.itemcget(item, "image") for item in a.chunk_items.values()))
+                self.read()
+                self.assertIn(name, deep.progress["wheels"])
+        # Past the edge, a piece of floor is dark rather than missing.
+        corner = deep.chunk((-1, -1), 8)
+        self.assertEqual((corner.width(), corner.height()), (8 * TILE * deep.scale,) * 2)
+        self.assertTrue(corner.transparency_get(0, 0))
 
     def test_only_water_near_the_screen_is_kept(self):
         a, deep = self.a, self.deep

@@ -74,7 +74,7 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertIs(scene.party_sprites[1], scene.temur)
         scene.close()
 
-    def test_new_classes_fall_back_to_unbound_art(self):
+    def test_new_classes_have_distinct_combat_and_field_art(self):
         from stats import RETRI, member
         scene = self.app.battle
         retri = member("Retri", RETRI)
@@ -85,11 +85,11 @@ class BattleIntegrationTests(unittest.TestCase):
         for job in ("Corsair", "Ensifer", "Warden"):
             retri["job"] = job
             scene.start(BattleModel(ENEMIES[0], party=[retri]), 0)
-            self.assertIs(scene.party_sprites[0], scene.hero)
-            self.assertIs(self.app._field_costume(retri), self.app.world_frames["Retri"])
+            self.assertNotEqual(pixels(scene.party_sprites[0]), pixels(scene.hero))
+            self.assertIsNot(self.app._field_costume(retri), self.app.world_frames["Retri"])
             posed = scene.player_art.frame(retri, "sword")
             plain = scene.player_art.frame({**retri, "job": None}, "sword")
-            self.assertEqual(pixels(posed), pixels(plain))
+            self.assertNotEqual(pixels(posed), pixels(plain))
             scene.close()
 
     def test_all_class_poses_keep_native_heads_and_load_in_viewer(self):

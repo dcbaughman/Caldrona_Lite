@@ -13,6 +13,7 @@ import tkinter as tk
 from math import hypot
 
 from cave_story import ENTRY
+from departures import Departure
 from dialogue import DialogueLine
 from research import SELVAR_ANALECT
 from side_drift import STAIRWELL_TILES
@@ -232,7 +233,7 @@ class LowerWorkings:
         art = assets / "mine-polish" / "workings"
         self.images = {name: tk.PhotoImage(master=app.root, file=str(art / f"{name}.png")).zoom(scale)
                        for name in ("stair-up", "ledger-post", "ledger-post-bare",
-                                    "selvar-door", "floor-crack", "knocker-burrow", "charcoal", "shortcut",
+                                    "selvar-door", "floor-crack", "wyvern-rubble", "charcoal", "shortcut",
                                     *(f"stele-{key}{tail}" for key in RUBBINGS for tail in ("", "-rubbed")))}
         c = app.canvas
         self.stair_item = c.create_image(0, 0, image=self.images["stair-up"], anchor="nw", tags=("workings",))
@@ -443,6 +444,7 @@ class LowerWorkings:
             s["stage"] = "started"
             a.dialogue.show([
                 DialogueLine("Larvel", "That lamp down there is ours. My crew ran when the floor started knocking."),
+                DialogueLine("Larvel", "Something down there breathes fire. Only take that stair if you're ready for a real challenge. Level twenty, I'd say."),
                 DialogueLine("Larvel", "The stair collapsed past the first landing. There's a crawlway left, but I can't fit with this rig on."),
                 DialogueLine("Retri", "I can. Getting into places like that is what a skirter's for."),
                 DialogueLine("Larvel", "Hesk keeps our ledger. Hesk will have pinned pages at the turns. Follow them."),
@@ -450,7 +452,7 @@ class LowerWorkings:
             ])
             a._update_world()
         elif s["stage"] == "started":
-            a.dialogue.show([DialogueLine("Larvel", "Follow Hesk's pages. I've got the rope.")])
+            a.dialogue.show([DialogueLine("Larvel", "Only go down if you're ready for a challenge. Level twenty. Follow Hesk's pages. I've got the rope.")])
         elif s["stage"] == "rescued":
             lines = [
                 DialogueLine("Hesk", "Told you the pages would work."),
@@ -477,6 +479,8 @@ class LowerWorkings:
         a._receive_loot(PIT_LANTERN, 1)
         a.cave_story["entrance_collapsed"] = False
         a._update_world(force=True)
+        Departure(a, (("Larvel", LARVEL_DRIFT), ("Hesk", HESK_DRIFT)),
+                  lambda tile: a._can_walk_world((tile[0]+.5)*TILE, (tile[1]+.5)*TILE))
 
     def _read_page(self, key, text):
         a, s = self.app, self.state
@@ -548,6 +552,8 @@ class LowerWorkings:
     def _release_crew(self):
         self.rescue_scene = False
         self.app._update_world()
+        walkers = [("Hesk", HESK_REFUGE), *((f"Crew{i}", tile) for i, tile in enumerate(REFUGE_CREW))]
+        Departure(self.app, walkers, self.walkable)
 
     def _move_to(self, tile, direction):
         a = self.app
@@ -704,7 +710,7 @@ class LowerWorkings:
         place(self.charcoal_item, (CHARCOAL[0] + .5) * TILE, (CHARCOAL[1] + .5) * TILE, here and not s["charcoal"])
         place(self.shortcut_item, (SHORTCUT[0] + .5) * TILE, (SHORTCUT[1] + 1) * TILE, here and self.stage == "complete")
         place(self.door_item, DOOR[0] * TILE, DOOR[1] * TILE, here and not self.door_open())
-        c.itemconfigure(self.crack_item, image=self.images["knocker-burrow" if s["knocker"] else "floor-crack"])
+        c.itemconfigure(self.crack_item, image=self.images["wyvern-rubble" if s["knocker"] else "floor-crack"])
         place(self.crack_item, CRACK[0] * TILE, CRACK[1] * TILE, here)
         c.itemconfigure(self.cache_item, image=a.chest_images[int(s["cache"])])
         place(self.cache_item, (CACHE[0] + .5) * TILE, (CACHE[1] + .5) * TILE, here)

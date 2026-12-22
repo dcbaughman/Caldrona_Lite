@@ -5,7 +5,7 @@ import tkinter as tk
 
 from consumables import item_gain_text
 from dialogue import DialogueLine
-from field_actors import BEATS_PER_TILE, TILE_PIXELS, STEP_SECONDS, Stride, stack, walk_frame
+from field_actors import BEATS_PER_TILE, TILE_PIXELS, STEP_BEATS, STEP_SECONDS, Stride, stack, walk_frame
 from grassland import ENTRANCE, ROAD, GrasslandInstance
 from party_walk import DIRECTIONS, facing
 from trail_lantern import frame_paths, load_manifest, timeline_for
@@ -127,7 +127,6 @@ class OpeningTrail:
         point = self.point(self.position)
         frame = 0
         if self.stride:
-            point = self.stride.position(point)
             frame = self.stride.frame
         self.canvas.coords(self.hero_item, *point)
         self.canvas.itemconfigure(self.hero_item, image=self.hero_frames[self.direction][frame])
@@ -196,7 +195,7 @@ class OpeningTrail:
         first_beat = 0
         if self.stride:
             self.stride.advance(now)
-            if now >= self.next_step or self.stride.beat == BEATS_PER_TILE:
+            if now >= self.next_step or self.stride.beat == STEP_BEATS:
                 first_beat = self.stride.next_beat
                 self.stride = None
             self.draw_hero()
@@ -209,7 +208,7 @@ class OpeningTrail:
         can_walk = (23 <= x <= 41 and 3 <= y <= 12 and (x,y) in self.map.floor
                     and (x,y) not in (*self.LAMPS,self.BRANTO,self.temur))
         if can_walk and (y >= 6 or self.temur is None):
-            self.stride = Stride(now, [self.point(self.position)], first_beat)
+            self.stride = Stride(now, first_beat)
             self.position = (x,y)
         self.draw_hero()
         if self.LAMPS[0] in self.lit and not self.met and self.position[1] <= 7:

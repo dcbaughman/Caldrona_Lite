@@ -7,6 +7,7 @@ left, right and up with one resting pose and a full stride per direction.
 from pathlib import Path
 
 import field_stride
+import prepare_dregs as dregs
 from field_actors import HEIGHT, PHASES
 from prepare_party_profiles import CLOTH, png
 
@@ -322,6 +323,52 @@ HEADS["korward"] = """
 ...kkhhhhhhkk...
 .....kkkkkk.....
 """
+HEADS["sentry"] = """
+................
+......kkkk......
+....kkLWWLkk....
+...kLWWLLLLHk...
+...kLWLLLLLHk...
+..kHLLLLLLLHhk..
+.kkhHHHHHHHHhkk.
+khhhhhhhhhhhhhhk
+.kkkssssssssskk.
+...kfwuffuwfk...
+...kfsuffusfk...
+...kffffffffk...
+....kfsttsfk....
+.....kkkkkk.....
+=
+................
+.......kkkk.....
+.....kkLWWLkk...
+....kLWWLLLLHk..
+....kLWLLLLLHk..
+....kHLLLLLLHhk.
+..kkhHHHHHHHHhk.
+.khhhhhhhhhhhhhk
+..kksssshhaaak..
+...kfwusfaaak...
+...kfusffaak....
+...kfffffsk.....
+....kftfsk......
+.....kkkk.......
+=
+................
+......kkkk......
+....kkLWWLkk....
+...kLWWLLLLHk...
+...kLWLLLLLHk...
+..kHLLLLLLLHhk..
+.kkhHHHHHHHHhkk.
+khhhhhhhhhhhhhhk
+.kkkaaaaaaaaakk.
+...kavaavaaak...
+...kaaaaaaaak...
+...kaaaaaaaak...
+....kaaaaaak....
+.....kkkkkk.....
+"""
 HEADS["miller"] = """
 .....kkkkkk.....
 ...kkWWLLLLkk...
@@ -381,7 +428,7 @@ HEADS["theo"] = """
 .kBbdassffsadbk.
 .kBbWWkffkWLbdk.
 .kBbfwuffuwfbdk.
-.kbbsfuffufsbdk.
+.kbbsffffffsbdk.
 .kbdWWWffWWLddk.
 ..kLWWLttLWWLk..
 ..kkLkssssskLk..
@@ -396,7 +443,7 @@ HEADS["theo"] = """
 ....kasfsdbBbbdk
 ....kWWksWdbbbdk
 ....kfuwsWdbbbdk
-....kfufsWdbbddk
+....kfffsWdbbddk
 ...kWWWWfsdbbddk
 ...kLWWLLsdbddk.
 ...kkLkssddbdkk.
@@ -500,7 +547,8 @@ HEADS["crew"] = """
 ...kkhhhhhhkk...
 .....kkkkkk.....
 """
-TOPS = dict(theo=0, merren=0, crew=1, miller=1)
+HEADS.update(dregs.HEADS)
+TOPS = dict(theo=0, merren=0, crew=1, miller=1, **dict.fromkeys(dregs.HEADS, 0))
 
 # Clothes stamped over the shared torso, arms and legs: (front, side, back), each from row 12.
 WEAR = {}
@@ -650,9 +698,7 @@ def triple(text, top): return dict(zip(("down","left","up"), (part(top, t) for t
 
 BODY = dict(larvel="cloak", rando="cloak", hesk="scarf", branto="cloak", korward="scarf",
             miller="apron", theo="robe", merren="coat", crew0="coat", crew1="coat", crew2="coat",
-            vetch="coat", dreg0="apron", dreg1="cloak")
-# The Dregs under Windehus borrow other people's heads until they have their own.
-BORROWED = {"vetch": "hesk", "dreg0": "korward", "dreg1": "rando"}
+            vetch="coat", dreg0="scarf", dreg1="cloak", sentry="scarf")
 OLIVE = "32232a 5a4323 898037 b8a34c c87b25 ffd268"
 HAIR = {
     "miller": "504248 998075 d8bea2 fff3d8", "korward": "38303d 61535c 92878a d6bb9c",
@@ -660,26 +706,27 @@ HAIR = {
     "hesk": "2a1a20 502e24 7c4a30 ac7046", "branto": "5c1c1c a03c1c dc6a24 ffa044",
     "theo": "554048 a28578 d8bfa0 fff5ce", "merren": "4d1e26 88341b bc5923 f5983b",
     "crew0": "221c28 3e3440 645660 90808a", "crew1": "49202a 7c3c24 b0602c d88c48",
-    "crew2": "5a4030 94703c c8a050 ecd080",
-    "vetch": "181420 2a2430 44394a 6a5a6c", "dreg0": "3a1c18 6c3420 9c5430 c87c48", "dreg1": "1a241e 2e4034 4a6450 748c6c"}
+    "crew2": "5a4030 94703c c8a050 ecd080", "sentry": "3a3f4c 6a7284 9aa4b4 dce4ee",
+    **dregs.HAIR}
 WEAR_INK = {
     "branto": "4a1420 7a1e22 ac3024 d8523a e3911f ffe074", "miller": "142d38 23515a 358484 95cbb4 b45127 f89c43",
     "korward": "24243f 414968 7984a1 bccde0 f0a030 ffd868", "theo": "221933 342743 544365 867998 a7572f f4a540",
     "merren": "491729 8b201c c33719 f96d21 dc7a21 ffc760", "larvel": OLIVE, "rando": OLIVE,
     "hesk": "25312d 455035 758040 b5b35b ed9729 ffdb69", "crew0": "251f35 493555 745779 a987a0 e08834 ffdb68",
-    "vetch": "240e18 541c2a 863038 bc5648 d09a34 ffd26a", "dreg0": "241c18 4c4030 7c6444 a88c5c 6c7280 a8adb8",
-    "dreg1": "161c1c 2e3a34 4c5e4c 7a8c68 7a5a34 c8a050",
-    "crew1": "3b2230 754334 a16235 cc9153 d47920 ffda64", "crew2": "1f253b 304454 446971 73a0a0 d07933 ffce72"}
+    **dregs.CLOTH,
+    "crew1": "3b2230 754334 a16235 cc9153 d47920 ffda64", "crew2": "1f253b 304454 446971 73a0a0 d07933 ffce72",
+    "sentry": "24243f 414968 7984a1 bccde0 f0a030 ffd868"}
 # Trousers: light, mid, shade. The same shades carry through to the side view.
 LEGS = {"branto": "d8a060 b07840 7a4a30", "miller": "8a6a58 6a4a44 483038", "korward": "6c7488 505870 343850",
         "larvel": "a8794c 7c5438 543428", "rando": "a8794c 7c5438 543428", "hesk": "c8b080 98805c 685444",
         "theo": "544365 342743 221933", "merren": "6a4238 4c2c30 341e28",
         "vetch": "5c4c54 40343e 2a222c", "dreg0": "5c6a74 38424e 1c2028", "dreg1": "6a5a4c 4c4038 302a28",
-        "crew0": "9a8478 74605c 4c3e44", "crew1": "7c8088 5c6070 3e4254", "crew2": "9a7a58 745844 4c3a38"}
+        "crew0": "9a8478 74605c 4c3e44", "crew1": "7c8088 5c6070 3e4254", "crew2": "9a7a58 745844 4c3a38",
+        "sentry": "6c7488 505870 343850"}
 PLAIN = {"W": "l", "y": "B"}
 CAST = {}
 for who, kind in BODY.items():
-    head = "crew" if who.startswith("crew") else BORROWED.get(who, who)
+    head = "crew" if who.startswith("crew") else who
     p = {}
     for d, art in triple(HEADS[head], TOPS.get(head, 1)).items(): p["head", d] = art
     for d in ("down", "up"):
@@ -688,6 +735,8 @@ for who, kind in BODY.items():
         p["arms", d] = {n: recolor(v, PLAIN) for n, v in BASE["arms", d].items()}
     p["wear"] = triple(WEAR[kind], 12)
     p["kind"] = kind
+    if who in dregs.HEADS:
+        p["shoulder"] = dregs.SHOULDER[who]
     CAST[who] = p
 
 
@@ -711,8 +760,14 @@ def npc_vertical(name, src, step):
     put(arms_, drop)
     if kind in ("cloak", "scarf"):
         put(p["wear"][src], drop)
-    if name == "korward":
+    if name in ("korward", "sentry"):
         put(PAULDRON if src == "down" else mirror(PAULDRON), drop)
+    if name in dregs.HEADS:
+        field_stride.paint(px, 1, 12+drop, p["shoulder"], flip=src == "up")
+        if src == "down":
+            field_stride.paint(px, 6, 16+drop, "PjzP/Okpk")
+        else:
+            field_stride.paint(px, 5, 13+drop, "GyOyyO/.kOOyOk/....kyOk")
     put(p["head", src], drop)
     return px
 
@@ -731,10 +786,22 @@ def pose(name, direction, phase):
     return px
 
 
+# Eye ink is independent of hair, clothing and the ivory whites.
+EYES = {
+    "retri": "743614", "temur": "35202a", "theo": "10348c",
+    "branto": "673019", "hesk": "50401e", "korward": "334052",
+    "larvel": "563217", "rando": "563217", "merren": "793713", "miller": "33475a",
+    "crew0": "37232a", "crew1": "563217", "crew2": "434326", "sentry": "3a2a1e",
+    **dregs.EYES,
+}
+
+
 def palette(name, job=None):
     if job:
-        return field_stride.costume(job)
-    ink = {**FIX, "q": "c23a20", "a": "7a3c34", "e": "6a7490", "v": "936157"}
+        return {**field_stride.costume(job), "E": EYES[name]}
+    ink = {**FIX, "u": EYES[name], "q": "c23a20", "a": "7a3c34", "e": "6a7490", "v": "936157"}
+    if name in dregs.HEADS:
+        ink.update(dregs.DETAIL)
     ink.update(zip("hHLW", HAIR[name].split()))
     ink.update(zip("dbBlyG", WEAR_INK[name].split()))
     ink.update(zip("123", LEGS[name].split()))

@@ -49,8 +49,7 @@ class WardenGearTests(unittest.TestCase):
 
     def test_only_a_warden_can_wear_or_equip_them(self):
         self.assertIn(WARDEN_JOB, JOBS)
-        # No costume sheet yet: battle and field art fall back to unbound.
-        self.assertNotIn(WARDEN_JOB, OUTFIT_JOBS)
+        self.assertIn(WARDEN_JOB, OUTFIT_JOBS)
         for job in (*JOBS, None, "Unbound", "Cutpurse", "Saint Warrior", "Black Reliquary"):
             member = {"name": "Tester", "job": job, "hp": 10}
             for item_id, item in WARDEN_GEAR.items():

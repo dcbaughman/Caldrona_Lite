@@ -182,7 +182,7 @@ def paint(rows, points, left, top, colors):
         rows[top+y][pos:pos+4] = bytes.fromhex(rgb+"ff")
 
 
-def build(folder=OUT):
+def build(folder=OUT, *, outfits_only=False):
     folder.mkdir(exist_ok=True, parents=True)
     tracks = {}
     width = 400
@@ -192,7 +192,7 @@ def build(folder=OUT):
             body = [bytearray(width*4) for _ in range(80*len(LAYER_STYLES))]
             for index, style in enumerate(LAYER_STYLES):
                 keys = WEAPON_CHOICES.get(style, ())
-                shared = style not in tracks
+                shared = not outfits_only and style not in tracks
                 if shared:
                     gear = [bytearray(width*4) for _ in range(40*(1+len(keys)))]
                 for col in range(5):
@@ -211,7 +211,8 @@ def build(folder=OUT):
                     tracks[style] = {"body": index*2, "items": dict(zip(keys, range(1,len(keys)+1)))}
                     png(folder/(style+".png"), gear, width)
             png(folder/(pose_sheet(name, job.lower())+".png"), body, width)
-    (folder/"tracks.json").write_text(json.dumps(tracks, indent=2)+"\n")
+    if not outfits_only:
+        (folder/"tracks.json").write_text(json.dumps(tracks, indent=2)+"\n")
 
 
 if __name__ == "__main__":

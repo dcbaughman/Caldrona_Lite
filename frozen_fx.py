@@ -23,6 +23,8 @@ class FrozenOverlay:
         elif scene.phase=='hero_action' and scene.model.effect=='Attack' and key==('enemy',scene.model.target):
             return max(now,scene.phase_at+scene.attack_contact_ms/1000)
         elif scene.phase=='enemy_action' and key==('party',scene.model.defender):
+            if getattr(scene, '_frog_impact_at', None) is not None:
+                return max(now, scene._frog_impact_at)
             variant=getattr(scene,'_enemy_variant',None)
             return max(now,scene.phase_at+(variant.contact_ms/1000 if variant else 0))
         return now

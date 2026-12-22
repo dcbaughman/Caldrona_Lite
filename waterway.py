@@ -3,7 +3,8 @@
 The story, in the order the map (waterway_map.py) lets it happen:
     the Spillway's gallery runs foul, though the water round the white stone is clear
     down the stair it is far worse. The camera goes on ahead to look, and the music turns with it
-    barrels on the landing: somebody is selling Windehus its own spring
+    the Dregs run freight under Windehus and sell the town its own spring
+    the red stone at the head of their route binds the toads and sharpens the gang's greed
     two sluice wheels shut the gates. The west one turns; the east one has lost its crank
     the Dregs have it. Beaten, Vetch hands it over and says why nobody goes past the gates
     with both wheels turned the gates go up, and the channel leads down to the sump
@@ -18,6 +19,8 @@ import tkinter as tk
 
 from consumables import item_gain_text
 from dialogue import DialogueLine
+from departures import Departure
+from bunk_rest import BunkRest
 from loot import loot_name
 from party_walk import facing
 from spillway import TILE, Underground
@@ -39,6 +42,8 @@ class Waterway(Underground):
         """furniture(name) gives one of the town's own barrels, crates or beds at screen scale."""
         super().__init__(app, assets / "waterway", scale, lanterns, size=(M.WIDTH, M.HEIGHT), floor=M.floor(),
                          strips=M.strips(), lamps=M.LANTERNS)
+        self.lullaby = assets / "audio" / "crew-bunks.mp3"
+        self.bunks_open = False
         self.furniture = furniture
         self.scrape = assets / "audio" / "shalehorn-scrape.wav"
         self.rumble = assets / "audio" / "selvar-rumble.wav"
@@ -127,6 +132,7 @@ class Waterway(Underground):
             self.items[name] = self._image(image, px, foot + tall, "s")
             return foot, self.items[name]
 
+        yield keep("bunk-door", 69.5, 14, self.scaled("bunk-door"))
         for x, y in M.PILLARS:
             yield (y + 1) * TILE, self._image(self.pillar(), x * TILE - 3, (y + 1) * TILE, "sw")
         for (x, y), name in M.CLUTTER.items():
@@ -175,6 +181,10 @@ class Waterway(Underground):
         a, c, p = self.app, self.app.canvas, self.progress
         show = lambda name, visible, **options: c.itemconfigure(
             self.items[name], state="normal" if visible else "hidden", **options)
+        # A save made beyond the threshold must always have a way back out.
+        if M.zone(a._world_tile())[0] == "Crew Bunks":
+            self.bunks_open = True
+        show("bunk-door", True, image=self.scaled("bunk-door-open" if self.bunks_open else "bunk-door"))
         for key, _ in M.CHESTS.values():
             show(("chest", key), True, image=a.chest_images[int(key in p["chests"])])
         for name in M.WHEELS:
@@ -201,6 +211,7 @@ class Waterway(Underground):
     def leave(self):
         super().leave()
         self.items.clear()
+        self.bunks_open = False
         self.turning = self.pending = self.aftermath = self.camera = self.pan = None
         self.app.dialogue_actors.pop("vetch", None)
 
@@ -227,7 +238,8 @@ class Waterway(Underground):
     def blocked(self, tile):
         """People, gates and barrels that are only in the way for now."""
         p = self.progress
-        return (not p["gang"] and tile in (*M.BARRICADE, M.VETCH, *M.DREGS)
+        return (tile in M.BUNK_DOOR and not self.bunks_open
+                or not p["gang"] and tile in (*M.BARRICADE, M.VETCH, *M.DREGS)
                 or not self.open() and tile in M.gate_tiles())
 
     # --- fights ------------------------------------------------------------------------------------------
@@ -249,8 +261,11 @@ class Waterway(Underground):
             model.gang = True
             return model
         danger = M.zone(self.app._world_tile())[1]
-        return BattleModel(waterway_encounter(self.app.encounters.rng, danger, party_size, self.foul(), self.progress["gang"]),
-                           **battle_args)
+        model = BattleModel(waterway_encounter(self.app.encounters.rng, danger, party_size,
+                                               self.foul(), self.progress["gang"]), **battle_args)
+        if any(model.lash_target(i) is not None for i in range(len(model.enemies))):
+            model.message = "The Lookout drives the toad. Silence the handler to break the command!"
+        return model
 
     def finish_battle(self, model, outcome):
         from battle import SumpmawBattle
@@ -318,6 +333,8 @@ class Waterway(Underground):
             self.say(("", "Below the grate the water is black and slow, with a skin on it."),
                      ("Temur", "Hear that? A channel this size should roar."),
                      ("Retri", "It's hardly moving. Something has it shut."),
+                     ("", "A whip cracks. Three toads haul a raft of ore under the arch, all in step."),
+                     ("Temur", "That tunnel runs right under the mill. They used to bring grain through there."),
                      then=lambda: self._pan_to(here, BACK_SECONDS, self._end_pan))
         self._pan_to(here, HOLD_SECONDS, look)
 
@@ -375,28 +392,40 @@ class Waterway(Underground):
 
     def _meet_gang(self):
         self._look_at(M.VETCH)
-        self.say(("Vetch", "Shop's shut. Buy your water up top, same as everybody."),
-                 ("Retri", "You closed the sluices."),
-                 ("Vetch", "Both of them. Water sits, water turns, and a thirsty town pays four gold a barrel."),
+        self.say(("", "An orange sash hangs over a bunk. A man in moss green tips a pail of slag into the channel."),
+                 ("Vetch", "Shop's shut. Buy your water up top, same as everybody."),
+                 ("Retri", "You live down here. Why foul your own water?"),
+                 ("Vetch", "We keep a clean cistern. Windehus pays four gold a barrel."),
                  ("Temur", "My father drinks from that well."),
-                 ("Vetch", "Then he's one of my best customers."),
+                 ("", "The Lookout lashes a toad. A red spark jumps from his clasp to its eyes."),
+                 ("Retri", "Let it go. You've got the whole river hauling for you."),
+                 ("Vetch", "Four gold... Make it eight. And take their packs."),
                  then=lambda: self._fight("gang"))
 
     def _gang_beaten(self):
         self._look_at(M.VETCH)
         self.say(("Vetch", "Enough! Take the crank. Take it!"),
                  ("", item_gain_text("Sluice Crank")),
-                 ("Retri", "You're coming with us. You can open those gates yourself."),
-                 ("Vetch", "Not for any money. There was a toad in the sump when we came. No bigger than my fist."),
-                 ("Vetch", "We tipped our slops down there. It ate them. Then it ate the barrel."),
-                 ("Vetch", "It's grown so big it's stopping the drain. That muck isn't ours any more. It's his."),
-                 ("", "The Dregs run for the channel, kicking their own barrels out of the way."),
+                 ("Retri", "Where did you get those red chips?"),
+                 ("Vetch", "Miles upriver, where our freight run starts. We took the red stone there."),
+                 ("Vetch", "A chip for each whip. One crack and every toad in the tunnels pulls for us."),
+                 ("Temur", "And who pulls your strings, Vetch?"),
+                 ("Vetch", "Before the stone, I'd split a silver six ways. Now I count the coins in my boys' pockets while they sleep."),
+                 ("", "His hand closes around the glowing clasp."),
+                 ("Vetch", "Take the whole run. Just let me keep my chip. And stay out of the sump."),
+                 ("Retri", "What's down there?"),
+                 ("Vetch", "A toad. Fist-sized when we moved in. We fed it scraps. One day it ate the barrel."),
+                 ("Vetch", "Now it fills the drain. Last man who tried the whip on it never came back."),
+                 ("", "The Dregs kick the barrels aside and bolt. The tow ropes fall slack."),
                  then=self._gang_gone)
 
     def _gang_gone(self):
         self.record("gang")
         self.sync()
         self.app._update_world()
+        floor = M.floor()
+        Departure(self.app, (("Vetch", M.VETCH), ("Dreg0", M.DREGS[0]), ("Dreg1", M.DREGS[1])),
+                  lambda tile: tile in floor and not self.blocked(tile), seconds=.09)
 
     def _meet_sumpmaw(self):
         c = self.app.canvas
@@ -422,6 +451,10 @@ class Waterway(Underground):
     # --- what the party can press ------------------------------------------------------------------------------
     def hint(self, tile):
         p = self.progress
+        if tile in M.BUNK_DOOR and not self.bunks_open:
+            return "OPEN" if p["gang"] else "INSPECT"
+        if tile in M.BEDS:
+            return "REST"
         if tile in M.SHRINES:
             return "SAVE"
         for name, spot in M.WHEELS.items():
@@ -438,7 +471,16 @@ class Waterway(Underground):
     def interact(self):
         """Use whatever the party is facing. True if there was something."""
         a, tile, p = self.app, self.app._facing_tile(), self.progress
-        if tile in M.SHRINES:
+        if tile in M.BUNK_DOOR and not self.bunks_open:
+            if p["gang"]:
+                self.bunks_open = True
+                self.sync()
+                a._update_world()
+            else:
+                self.say(("Retri", "The Dregs have this place locked up tight."))
+        elif tile in M.BEDS:
+            a.bunk_rest = BunkRest(self, sorted(M.BEDS).index(tile))
+        elif tile in M.SHRINES:
             a._open_save_slots("save")
         elif tile in M.CHESTS:
             self._open_chest(tile)
@@ -476,13 +518,16 @@ class Waterway(Underground):
         first = name not in self.progress["notes"]
         self.record(notes=name)
         if name == "barrels":
-            self.say(("", "A price is chalked on every lid: WINDEHUS SPRING WATER, FOUR GOLD."),
+            self.say(("", "A price is chalked on every lid. WINDEHUS SPRING WATER, FOUR GOLD."),
+                     ("", "A freight stamp under the chalk reads ORE IN / MILL TIMBER OUT. An orange knot seals each barrel."),
                      *((("Retri", "Clean water. They're selling the town its own spring."),) if first else ()))
         elif name == "tally":
-            self.say(("", "\"Keep both sluices shut. No flow, foul well. Foul well, good week.\" It's signed V."),
+            self.say(("", "The Dregs' ledger lists the same run every week. Ore and dye into Windehus. Timber and tools back out."),
+                     ("", "The crew's share dwindles down the page. Beside the first cut, a red thumbprint and the words STONE TAKEN."),
+                     ("", "\"Keep both sluices shut. No flow, foul well. Foul well, good week.\" It's signed V."),
                      *((("Temur", "There's a second wheel, then. East of the channel."),) if first else ()))
         else:
-            self.say(("", "Fish heads, by the bucket. A note is nailed up over them."),
+            self.say(("", "Split tow ropes and broken whips lie in the water. A note hangs over a bucket of fish heads."),
                      ("", "\"Feed it Tuesdays.\" Someone has crossed out Tuesdays and written \"daily\"."),
                      *((("Retri", "Feed what?"),) if first else ()))
 

@@ -34,7 +34,7 @@ SIGNS={
 def fresh_story():
  return {'entrance_collapsed':False,'miner_warned':False,'inspected':[],
          'den_unsealed':False,'den_cleared':False,'black_stone_attuned':False,
-         'white_stone_seen':False,'depths_chests':[],'trail_search':False}
+         'white_stone_seen':False,'depths_chests':[],'field_chests':[],'trail_search':False}
 
 def old_story():
  return dict(fresh_story(), entrance_collapsed=True)

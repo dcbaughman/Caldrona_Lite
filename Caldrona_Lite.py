@@ -18,6 +18,10 @@ from pathlib import Path
 from animation_lab import AnimationLab, CrescendoLab, EnemyMoveLab, PlayerMoveLab
 from river import BLOCKED as DEEP_WATER, FieldRiver
 from ruins import BLOCKED as RUINS, FieldRuins
+from woods import BLOCKED as WOODS_BLOCKED, FALLEN_PINE, WAYSTONE
+from field_look import FieldLook
+from old_city import OLD_CITY_CHESTS
+from sentry import Sentry
 from side_drift import DRIFT_HALL, DRIFT_ROOM, SideDrift
 from lower_workings import GREY_MASKS as WORKINGS_GREY, LowerWorkings, WORKINGS_FLOOR, WORKINGS_HEIGHT
 from cave_story import (CaveStory, fresh_story, old_story, load_world_strip,
@@ -25,10 +29,12 @@ from cave_story import (CaveStory, fresh_story, old_story, load_world_strip,
 from player_motion import PlayerMotionArt
 import field_actors
 from classes import BLUE_STONE, NOKTAKORO, OUTFIT_JOBS, RIQIZAURKEIS, SENBRANKA, current_job
-from den_art import cave_exit_threshold, den_gate, egg_sacs
-from depths import (BROOD_CHAMBER, DEN_CHESTS, DEN_DOOR, DEN_APPROACH, DEN_ENTRY, DEN_FLOOR, DEN_HEIGHT, DEN_HEART_GATE,
+from den_art import den_gate
+from depths import (BROOD_CHAMBER, DEN_CHESTS, DEN_DOOR, DEN_APPROACH, DEN_DRAWN, DEN_ENTRY, DEN_FLOOR, DEN_HEIGHT,
+                    DEN_HEART_GATE,
+                    DEN_SILK_WALLS, DUG_BOX, SANCTUM,
                     DEN_NEST, DEN_NEST_FOOTPRINT, DEN_SHRINE, DEN_STONE, DEN_STONE_TILES, EGG_SACS,
-                    WEB_PANELS, boss_footprint, den_danger, den_location)
+                    boss_footprint, den_danger, den_location)
 from grassland import (Cordon, GrasslandInstance, ENTRANCE as GRASS_ENTRY, FENCE, GATE, KORWARD, RIDGE,
                        ROAD, TOWN_ROAD)
 from spillway import CLIFF_ARCH, CULVERT, STONE as SENBRANKA_STAND
@@ -40,7 +46,8 @@ from abilities import attune, remember
 from research import ANALECTS, initialize_research, rename_researched
 from loot import BAZAAR, BAZAAR_MATERIALS, loot_name
 from tome import TomeScene
-from web_art import floor_web_tiles, gate_web
+from depths_look import DepthsLook
+from web_art import gate_web
 from dialogue import DialogueBox, DialogueLine
 from astral_scene import AstralScene
 from display_settings import (DisplayConfig, ScaledCanvas, available_sizes,
@@ -114,6 +121,7 @@ CREAM = "#fff1cf"
 MENU_INK = "#f6edcf"
 MENU_GOLD = "#d9b873"
 MENU_MUTED = "#96a1bd"
+CAVE_DARK = "#05040b"           # the cave past its walls
 MENU_W, MENU_H = 960, 540
 # Same panel metrics as the main home menu, shortened for Lite's three rows.
 MENU_PANEL_TOP = 216
@@ -943,7 +951,12 @@ class CaldronaLite:
         self._menu_footer("ESC BACK")
 
     def _activate(self) -> None:
+        if self.screen == "bunk_rest":
+            self.bunk_rest.finish()
+            return
         if self.screen == "game":
+            if self._departure and self._departure.skip():
+                return
             self._finish_field_step()
         if self.screen == "opening_trail":
             self.opening_trail.interact(time.monotonic())
@@ -1030,7 +1043,8 @@ class CaldronaLite:
                         self._interact_white_stone()
                     return
                 if not (self.lower_workings.interact() or self.mine_story.interact() or self.side_drift.interact() or self._interact_save_sphere() or self._interact_merren()
-                        or self._interact_korward()
+                        or self._interact_korward() or self._interact_sentry() or self._interact_woods()
+                        or self._interact_field_chest()
                         or self._interact_quarry()
                         or self._interact_den() or self._interact_temur()):
                     self._interact_chest()
@@ -1104,7 +1118,12 @@ class CaldronaLite:
         self.settings_repeating = True
 
     def _back(self) -> None:
+        if self.screen == "bunk_rest":
+            self.bunk_rest.finish()
+            return
         if self.screen == "game":
+            if self._departure and self._departure.skip():
+                return
             self._finish_field_step()
         if self.screen == "opening_trail":
             if self.dialogue.active:
@@ -1333,6 +1352,9 @@ class CaldronaLite:
             self.pygame.mixer.music.fadeout(350)
 
     def _click(self, event: tk.Event) -> None:
+        if self.screen == "bunk_rest":
+            self.bunk_rest.finish()
+            return
         x, y = self.canvas.logical_x(event.x), self.canvas.logical_y(event.y)
         if self.screen == "opening_trail":
             self._activate()
@@ -1417,6 +1439,7 @@ class CaldronaLite:
         self.cave = CavernInstance()
         self.cavern_map = self.cave
         self.grassland_map = GrasslandInstance()
+        self.field_look = FieldLook(self.root, SCALE)
         self.outdoors = False
         # Windehus counts as outdoors, so the cave's props stay hidden; in_town tells it from the fields.
         self.in_town = False
@@ -1443,7 +1466,9 @@ class CaldronaLite:
         source_walls = [tk.PhotoImage(master=self.root, file=str(cavern_art / f"wall_{i}.png")) for i in range(4)]
         self.wall_tiles = [tile.zoom(SCALE) for tile in source_walls]
         source_rock = [tk.PhotoImage(master=self.root, file=str(cavern_art / f"side_wall_{i}.png")) for i in range(3)]
-        self.solid_rock_tiles = [tile.zoom(SCALE) for tile in source_rock]
+        # Past the walls the cave is dark, in the mine, the Lower Workings and the lair alike.
+        self.cave_dark_tile = tk.PhotoImage(master=self.root, width=TILE * SCALE, height=TILE * SCALE)
+        self.cave_dark_tile.put(CAVE_DARK, to=(0, 0, TILE * SCALE, TILE * SCALE))
         self.tall_wall_tiles = [
             _tall_cave_wall(self.root, wall, source_rock[index % len(source_rock)], source_walls[0])
             for index, wall in enumerate(source_walls)
@@ -1462,7 +1487,7 @@ class CaldronaLite:
         self.side_wall_tiles = [[side_wall(tile, clockwise) for tile in source_walls[:2]]
                                 for clockwise in (False, True)]
         self.side_wall_caps = [
-            [_cave_side_cap(tile, self.tall_wall_tiles[0][0], self.solid_rock_tiles[index],
+            [_cave_side_cap(tile, self.tall_wall_tiles[0][0], self.cave_dark_tile,
                             floor_on_left=bool(direction))
              for index, tile in enumerate(variants)]
             for direction, variants in enumerate(self.side_wall_tiles)
@@ -1510,7 +1535,8 @@ class CaldronaLite:
         self.stone_reveal = False
         self.outer_door, self.inner_door, self.stone_tile = (47, 4), (70, 21), (70, 14)
         self.shalehorn_footprint = boss_footprint(self.stone_tile)
-        self.cave_exit_image = cave_exit_threshold(self.root, SCALE, self.floor_tiles[0])
+        self.depths_look = DepthsLook(self.root, SCALE)
+        self.cave_exit_image = self.depths_look.nothing      # the way out is painted into the Depths
         forecourt_gate = tk.PhotoImage(
             master=self.root, file=str(ASSETS / "mine-polish" / "forecourt-gate.png")
         ).zoom(SCALE)
@@ -1543,8 +1569,9 @@ class CaldronaLite:
         self.den_door_frames = den_gate(self.root, SCALE)
         self.den_door_item = self.canvas.create_image(0, 0, image=self.den_door_frames[0], anchor="s")
         self.den_gate_web = gate_web(self.root, SCALE)
-        self.den_floor_webs = floor_web_tiles(self.root, WEB_PANELS, SCALE, TILE)
-        self.den_egg_art = egg_sacs(self.root, SCALE)
+        self.den_egg_art = [frames[0] for frames in self.depths_look.eggs]
+        self.den_light_item = self.canvas.create_image(0, 0, image=self.depths_look.lights[0], state="hidden")
+        self.den_light_shown, self.den_egg_shown = None, {}
         self.den_egg_items = {
             tile: self.canvas.create_image(0, 0, image=self.den_egg_art[pattern], anchor="s", state="hidden")
             for tile, pattern in EGG_SACS.items()
@@ -1573,6 +1600,8 @@ class CaldronaLite:
         self.chest_images = [tk.PhotoImage(master=self.root, file=str(ASSETS / "entrance-detail" / name)).zoom(SCALE)
                              for name in ("lockbox-closed.png", "lockbox-open.png")]
         self.den_chest_items = {tile: self.canvas.create_image(0, 0, state="hidden") for tile in DEN_CHESTS}
+        self.field_chest_items = {tile: self.canvas.create_image(0, 0, state="hidden", tags=("field_chest",))
+                                  for tile in OLD_CITY_CHESTS}
         if not hasattr(self, "battle"):
             self.battle = BattleScene(self.canvas, self._font, ASSETS,
                                       lambda: self.dialogue.portrait(RETRI_PORTRAIT, RETRI_PORTRAIT_REGION))
@@ -1582,6 +1611,7 @@ class CaldronaLite:
             self.feather_image = tk.PhotoImage(master=self.root, file=str(ASSETS / "battle" / "feather-v2.png")).zoom(3)
         self.chunk_cache: dict[tuple[int, int], tk.PhotoImage] = {}
         self.chunk_items: dict[tuple[int, int], int] = {}
+        self._departure = None
         self.world_camera = (0.0, 0.0)
         self.player_item = self.canvas.create_image(0, 0, anchor="center", tags=("player", "world_party"))
         self.follower_items = []
@@ -1622,6 +1652,7 @@ class CaldronaLite:
         self.ruins = FieldRuins(self, ASSETS, SCALE, lambda path: tk.PhotoImage(
             master=self.root, file=str(path)).zoom(SCALE))
         self.dialogue_actors["korward"] = (self.cordon.guard, KORWARD, self.korward_faces)
+        self.sentry = Sentry(self, self._load_player("Sentry"), SCALE)
         self.grass_temur_actor = (self.grass_temur_item, (33, 4), temur_faces)
         self._update_world(force=True)
         self._begin_gameplay_music()
@@ -1657,12 +1688,23 @@ class CaldronaLite:
         saved_tile = (int(state["x"] // TILE), int(state["y"] // TILE))
         if not state["outdoors"] and saved_tile in DEN_FLOOR and (state["in_chamber"] or not story.get("den_unsealed")):
             raise SaveError("This save has an invalid den location.")
+        den_rock = (set(EGG_SACS) | set(DEN_CHESTS) | {DEN_SHRINE} | DEN_STONE_TILES | DEN_NEST_FOOTPRINT
+                    | set(DEN_SILK_WALLS) | (set() if story.get("den_cleared") else SANCTUM))
+        dug = (not state["outdoors"]
+               and DUG_BOX[0] <= saved_tile[0] < DUG_BOX[2] and DUG_BOX[1] <= saved_tile[1] < DUG_BOX[3]
+               and saved_tile not in area.public_floor and saved_tile not in (DEN_DOOR, DEN_APPROACH))
+        if (not state["outdoors"] and not state["in_chamber"] and story.get("den_unsealed") and dug
+                and (saved_tile not in DEN_FLOOR or saved_tile in den_rock)):
+            # Saved where the Depths were dug differently: wake by the lair's shrine.
+            state = dict(state, x=(DEN_SHRINE[0] + .5) * TILE, y=(DEN_SHRINE[1] + 1.5) * TILE)
         if not state["outdoors"] and story["entrance_collapsed"]:area.blocked.add(ENTRY)
         below = state.get("below") == "waterway"
         if below:
             # Load as if from the fields; the town takes the party down once everything is in place.
             state = dict(state, x=32.5*TILE, y=3.5*TILE)
-        if state["outdoors"] and (saved_tile in FENCE | RIDGE | RUINS | DEEP_WATER or saved_tile == KORWARD
+        if state["outdoors"] and not below and (saved_tile in FENCE | RIDGE | RUINS | DEEP_WATER | WOODS_BLOCKED
+                                                | set(OLD_CITY_CHESTS)
+                                                or saved_tile == KORWARD
                                   or saved_tile == GATE and not state.get("cordon_open", False)):
             target = min(area.floor - {GATE}, key=lambda p: (abs(p[0]-saved_tile[0])+abs(p[1]-saved_tile[1]), p))
             state = dict(state, x=(target[0]+.5)*TILE, y=(target[1]+.5)*TILE)
@@ -1681,6 +1723,7 @@ class CaldronaLite:
         )
         self.cave_story.pop("black_stone_claimed", None)
         self.cave_story["depths_chests"] = list(self.cave_story["depths_chests"])
+        self.cave_story["field_chests"] = list(self.cave_story["field_chests"])
         self.cave_story["inspected"] = list(story["inspected"])
         if "workings" in story:
             self.cave_story["workings"] = deepcopy(story["workings"])
@@ -1887,7 +1930,7 @@ class CaldronaLite:
             self._start_area_music()
         elif not self._in_den():
             return False
-        elif target == DEN_HEART_GATE and not self.cave_story["den_cleared"]:
+        elif target in DEN_SILK_WALLS and not self.cave_story["den_cleared"]:
             self.dialogue.show([DialogueLine("Retri", "The silk pulls tight each time she moves.")])
         elif target in DEN_STONE_TILES and self.cave_story["den_cleared"]:
             first_contact = not self.cave_story["black_stone_attuned"]
@@ -1961,6 +2004,62 @@ class CaldronaLite:
         else:
             text = "Good to see you again. Need anything for the road?"
         self.dialogue.show([DialogueLine("Merren", text)])
+        return True
+
+    def _interact_sentry(self):
+        if not self.outdoors or self.in_town or not self.sentry.blocks(self._facing_tile()):
+            return False
+        self.keys.clear()
+        self.held_direction = None
+        self.sentry.talk()
+        return True
+
+    def _interact_field_chest(self):
+        """The old city's chests, in the ruins south of the road."""
+        target = self._facing_tile()
+        if not self.outdoors or self.in_town or target not in OLD_CITY_CHESTS:
+            return False
+        key, rewards = OLD_CITY_CHESTS[target]
+        opened = self.cave_story["field_chests"]
+        if key in opened:
+            message = "The chest is empty."
+        else:
+            for item, count in rewards:
+                self._receive_loot(item, count)
+            opened.append(key)
+            self.canvas.itemconfigure(self.field_chest_items[target], image=self.chest_images[1])
+            message = "  ·  ".join(item_gain_text(loot_name(item), count) for item, count in rewards)
+        self.dialogue.show([DialogueLine("", message)])
+        return True
+
+    def _draw_field_chests(self, camera):
+        visible = self.outdoors and not self.in_town
+        opened = self.cave_story["field_chests"]
+        cx, cy = camera
+        for tile, item in self.field_chest_items.items():
+            if visible:
+                self.canvas.coords(item, ((tile[0] + .5) * TILE - cx) * SCALE, ((tile[1] + .5) * TILE - cy) * SCALE)
+                self.canvas.itemconfigure(item, image=self.chest_images[int(OLD_CITY_CHESTS[tile][0] in opened)])
+            self.canvas.itemconfigure(item, state="normal" if visible else "hidden")
+        if visible:
+            self.canvas.tag_lower("field_chest", "world_party")
+
+    def _interact_woods(self):
+        """The fallen pine across the old trail east, and the waystone at the fork."""
+        if not self.outdoors or self.in_town:
+            return False
+        target = self._facing_tile()
+        if FALLEN_PINE and target == FALLEN_PINE:
+            lines = [DialogueLine("Retri", "An old pine's come down across the trail. No shifting that by hand. "
+                                           "Windehus is back west along the road.")]
+        elif WAYSTONE and target == WAYSTONE:
+            lines = [DialogueLine("", "The waystone reads: WINDEHUS, west along the road, then north."),
+                     DialogueLine("", "Scratched in underneath: EAST TRAIL SHUT. TREE DOWN.")]
+        else:
+            return False
+        self.keys.clear()
+        self.held_direction = None
+        self.dialogue.show(lines)
         return True
 
     def _interact_korward(self):
@@ -2383,7 +2482,7 @@ class CaldronaLite:
             return self.den_intro_camera
         if self.in_town and self.windehus.deep.camera is not None:
             return self.windehus.deep.camera
-        x, y = self._field_position(self.x, self.y)
+        x, y = (self.x, self.y)
         cx, cy = self._center_camera(x, y)
         if not self.outdoors and not self.in_chamber:
             # Frame the whole north wall in the entry room, then blend back to follow.
@@ -2399,9 +2498,9 @@ class CaldronaLite:
             return self.chunk_cache[key]
         photo = tk.PhotoImage(master=self.root, width=CHUNK_SCREEN, height=CHUNK_SCREEN)
         gx, gy = key
-        in_den = self._in_den()
+        in_den = not self.outdoors and self._in_den()
         in_workings = not self.outdoors and not in_den and self.lower_workings.here()
-        floor = (self.cave.floor if self.outdoors else DEN_FLOOR if in_den
+        floor = (self.cave.floor if self.outdoors else DEN_DRAWN if in_den
                  else self.lower_workings.floor() if in_workings else self.cavern_map.public_floor)
         for oy in range(CHUNK_TILES):
             for ox in range(CHUNK_TILES):
@@ -2423,9 +2522,6 @@ class CaldronaLite:
                     if in_workings and (grey := WORKINGS_GREY.get((tx, ty))):
                         photo.tk.call(photo, "copy", self.lower_workings.grey_tiles[index][grey], "-to", *dest,
                                       "-compositingrule", "overlay")
-                    if in_den:
-                        for web in self.den_floor_webs.get((tx, ty), ()):
-                            photo.tk.call(photo, "copy", web, "-to", *dest, "-compositingrule", "overlay")
                     continue
                 north_wall = (tx, ty+1) in floor
                 upper_wall = not north_wall and (tx, ty+2) in floor
@@ -2447,7 +2543,7 @@ class CaldronaLite:
                     wall = self.wall_tiles[index]
                     face = 1 if north_wall else -1
                 else:
-                    wall = self.solid_rock_tiles[variation % 3]
+                    wall = self.cave_dark_tile
                 if face:
                     ends = tuple(self._cave_wall_end(floor, tx + step, ty, face, step) for step in (-1, 1))
                     if any(ends):
@@ -2456,6 +2552,10 @@ class CaldronaLite:
                 if north_wall and variation % 13 == 0:
                     crystal = self.crystal_tiles[(variation // 13) % 4]
                     photo.tk.call(photo, "copy", crystal, "-to", *dest, "-compositingrule", "overlay")
+        if in_den:
+            self.depths_look.cover(photo, key, CHUNK_TILES)
+        if self.outdoors:
+            self.field_look.cover(photo, key, CHUNK_TILES)
         self.chunk_cache[key] = photo
         return photo
 
@@ -2482,7 +2582,7 @@ class CaldronaLite:
             return self.side_wall_tiles[0 if side > 0 else 1][variation % 2]
         if (x, y + face) in floor and (face != 2 or (x, y + 1) not in floor):
             return None
-        return self._cave_side_wall(floor, x, y, variation) or self.solid_rock_tiles[variation % 3]
+        return self._cave_side_wall(floor, x, y, variation) or self.cave_dark_tile
 
     def _bevel_cave_wall(self, wall, ends, face):
         key = (wall, ends, face)
@@ -2526,14 +2626,19 @@ class CaldronaLite:
             return self.grass_tiles[3 if roll < 100 else 4 if roll < 205 else 5]
         return self.grass_tiles[0 if roll < 110 else 1 if roll < 195 else 2 if roll < 225 else 5]
 
-    def _field_position(self, x, y, slot=0):
-        return self.field_step.position((x, y), slot) if self.field_step else (x, y)
+    def _show_field_pose(self, column):
+        """Only change the images between tile steps. Leave the map and actors in place."""
+        self.walk_frame = column
+        leader = self._field_costume(self._field_party()[0]) or self.player_frames
+        self.drawn_player_frame = leader[self.direction][column]
+        self.canvas.itemconfigure(self.player_item, image=self.drawn_player_frame)
+        for item, member, (_, _, direction) in self.field_followers.values():
+            self.canvas.itemconfigure(item, image=self._field_costume(member)[direction][column])
 
     def _finish_field_step(self):
         if self.field_step:
             self.field_step = None
-            self.walk_frame = 0
-            self._update_world()
+            self._show_field_pose(0)
 
     def _advance_field_step(self, now):
         step = self.field_step
@@ -2541,12 +2646,11 @@ class CaldronaLite:
             return 0
         previous = step.beat
         step.advance(now)
-        if now >= self.next_step_at or step.beat == field_actors.BEATS_PER_TILE:
+        if now >= self.next_step_at or step.beat == field_actors.STEP_BEATS:
             self._finish_field_step()
             return step.next_beat
         if step.beat != previous:
-            self.walk_frame = step.frame
-            self._update_world()
+            self._show_field_pose(step.frame)
         return 0
 
     def _update_world(self, force: bool = False) -> None:
@@ -2614,6 +2718,8 @@ class CaldronaLite:
         self.canvas.itemconfigure(self.cave_objective, text=objective)
         self._draw_den(camera)
         self.cordon.render(camera)
+        self._draw_field_chests(camera)
+        self.sentry.render(camera)
         self._place_player(camera)
         self.mine_story.render()
         self.side_drift.render(camera)
@@ -2644,6 +2750,7 @@ class CaldronaLite:
         inside = self._in_den()
         cleared = self.cave_story["den_cleared"]
         c.itemconfigure(self.den_spider_item, state="normal" if inside and not cleared else "hidden")
+        c.itemconfigure(self.den_light_item, state="normal" if inside else "hidden")
         props = (*self.den_egg_items.items(), (DEN_SHRINE, self.den_shrine_item))
         for _, item in props:
             c.itemconfigure(item, state="normal" if inside else "hidden")
@@ -2666,6 +2773,8 @@ class CaldronaLite:
         if not unsealed:
             c.create_image(x, edge - 10 * SCALE, image=self.den_gate_web, tags="den_decor")
         if inside:
+            c.coords(self.den_light_item, (self.x - cx) * SCALE, (self.y - cy - 3) * SCALE)
+            c.tag_raise(self.den_light_item, "world")
             self._position_overworld_boss(self.den_spider_item, DEN_NEST, camera)
             for tile, item in props:
                 x, y = center(tile)
@@ -2675,9 +2784,24 @@ class CaldronaLite:
                 c.coords(item, *center(tile))
                 c.itemconfigure(item, image=self.chest_images[int(DEN_CHESTS[tile][0] in opened)])
             if not cleared:
-                x, y = center(DEN_HEART_GATE)
-                c.create_image(x, y, image=self.den_gate_web, tags="den_decor")
+                for wall in DEN_SILK_WALLS:
+                    x, y = center(wall)
+                    c.create_image(x, y + TILE * SCALE / 2, image=self.depths_look.heart_web, anchor="s",
+                                   tags="den_decor")
         c.tag_lower("den_decor", "world_party")
+
+    def _animate_den(self, now):
+        """The embers in the egg sacs breathe, and the party's light flickers."""
+        look = self.depths_look
+        for tile, item in self.den_egg_items.items():
+            frame = look.egg_frame(tile, EGG_SACS[tile], now)
+            if self.den_egg_shown.get(tile) is not frame:
+                self.den_egg_shown[tile] = frame
+                self.canvas.itemconfigure(item, image=frame)
+        light = look.light_frame(now)
+        if self.den_light_shown is not light:
+            self.den_light_shown = light
+            self.canvas.itemconfigure(self.den_light_item, image=light)
 
     def _change_area(self, outdoors):
         self.outdoors = outdoors
@@ -2698,7 +2822,7 @@ class CaldronaLite:
     def _place_player(self, camera: tuple[float, float]) -> None:
         cx, cy = camera
         party = self._field_party()
-        leader_x, leader_y = self._field_position(self.x, self.y)
+        leader_x, leader_y = (self.x, self.y)
         screen_x, screen_y = (leader_x-cx)*SCALE, (leader_y-cy)*SCALE
         frames = self._field_costume(party[0]) or self.player_frames
         frame = frames[self.direction][self.walk_frame]
@@ -2717,14 +2841,13 @@ class CaldronaLite:
         self.field_followers.clear()
         # Scenery sorts on the drawn feet. Dialogue and saves use the committed tiles.
         self.field_walkers = [(leader_x, leader_y, self.player_item)]
-        for slot, (item, member, pos) in enumerate(zip(self.follower_items, party[1:], trail), 1):
+        for item, member, pos in zip(self.follower_items, party[1:], trail):
             x, y, direction = pos
             name = member["name"]
             frames = self._field_costume(member)
             if frames is None or (x, y) == (self.x, self.y):
                 self.canvas.itemconfigure(item, state="hidden")
                 continue
-            x, y = self._field_position(x, y, slot)
             self.canvas.coords(item, (x-cx)*SCALE, (y-cy)*SCALE)
             self.canvas.itemconfigure(item, image=frames[direction][self.walk_frame], state="normal")
             if y > leader_y:
@@ -2748,7 +2871,7 @@ class CaldronaLite:
         if self.in_town:
             return not (self.windehus.at_miller(tile) or self.windehus.deep.inside and self.windehus.deep.blocked(tile))
         if self.outdoors:
-            return ((self.cordon_open or tile != GATE)
+            return ((self.cordon_open or tile != GATE) and not self.sentry.blocks(tile)
                     and tile not in (self.merren_tile, (self.merren_tile[0]+1, self.merren_tile[1])))
         if tile in WORKINGS_FLOOR:
             return self.lower_workings.walkable(tile)
@@ -2757,7 +2880,7 @@ class CaldronaLite:
         if tile in DEN_FLOOR:
             if not self._in_den() or tile in DEN_STONE_TILES or tile in EGG_SACS or tile in DEN_CHESTS or tile == DEN_SHRINE:
                 return False
-            return self.cave_story["den_cleared"] or (tile not in DEN_NEST_FOOTPRINT and tile != DEN_HEART_GATE)
+            return self.cave_story["den_cleared"] or (tile not in DEN_NEST_FOOTPRINT and tile not in DEN_SILK_WALLS)
         if self._in_den():
             return False
         if self.in_chamber and not self.boss_cleared and tile in self.shalehorn_footprint:
@@ -2839,7 +2962,9 @@ class CaldronaLite:
         if "menu" in tapped:
             self._toggle_game_menu()
         direction = self._menu_direction()
-        if self.screen == "opening_trail":
+        if self.screen == "bunk_rest":
+            self.bunk_rest.update(now)
+        elif self.screen == "opening_trail":
             self.opening_trail.update(direction,now)
         elif self.screen == "menu" and direction in ("up", "down") and now >= self.menu_nav_after:
             new_selection = (self.selection + (-1 if direction == "up" else 1)) % len(self.menu_items)
@@ -2935,6 +3060,8 @@ class CaldronaLite:
             if shoulder_step:
                 self.game_menu.change_equipment_member(shoulder_step)
             self.game_menu.navigate(direction, now)
+        elif self.screen == "game" and self._departure:
+            self._departure.update(now)
         elif self.screen == "game" and not self.dialogue.active:
             # One input step is one complete tile. Retri never rests across a
             # floor/wall edge, even when a direction is held.
@@ -2967,7 +3094,6 @@ class CaldronaLite:
                             self._change_area(True)
                     elif self._can_walk_world(nx, ny):
                         previous_music = self._area_music() if self.outdoors else None
-                        origins = [(self.x, self.y), *self.party_trail.positions[1:]]
                         self.x, self.y = nx, ny
                         if self.outdoors and self._area_music() != previous_music:
                             self._start_area_music()
@@ -2984,9 +3110,8 @@ class CaldronaLite:
                                 and self._roll_field_encounter(next_tile)):
                             self._begin_battle(now)
                         if self.screen == "game" and not self.dialogue.active:
-                            self.field_step = field_actors.Stride(now, origins, first_beat)
-                            self.walk_frame = self.field_step.frame
-                            self._update_world()
+                            self.field_step = field_actors.Stride(now, first_beat)
+                            self._show_field_pose(self.field_step.frame)
                     else:
                         self.walk_frame = 0
                         if (self.direction, self.walk_frame) != (old_direction, old_frame):
@@ -3002,8 +3127,11 @@ class CaldronaLite:
             self._update_shalehorn_shake(now)
             self.canvas.itemconfigure("save_sphere", image=self.save_sphere_frames[int(now*2)%4])
             self.mine_story.animate_stair(now)
+            if not self.outdoors and self._in_den():
+                self._animate_den(now)
             self.windehus.animate(now)
             self.river.animate(now)
+            self.sentry.update(now)
             for stone in self.stones.values():
                 stone.animate(now)
             if self.in_chamber and not self.outdoors and not self.boss_cleared:

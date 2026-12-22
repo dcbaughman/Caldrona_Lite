@@ -1,15 +1,139 @@
-"""Map and route rules for the rooms beyond Sunrest's webbed door."""
+"""Map and route rules for the rooms beyond Sunrest's webbed door.
+
+The lair is drawn below as text, one character a tile, its top-left corner at MAP_ORIGIN. The way runs
+room to room in one line, east, down, west, down, east: the way in, the Silk Gallery, the Hatchery, the
+Feeding Tunnels with the shrine, a quiet tunnel down to the Brood Chamber, and Noktakoro behind its silk.
+    #  rock                     .  tunnels between the rooms, roaming foes in them
+    e  Den Mother's Lair        ,  the quiet tunnel down to the Brood Chamber, none
+    g  the Silk Gallery         o  egg sacs, q  a small clutch tucked in a corner
+    h  the Hatchery             c  a lockbox (whose is told by the room it is in)
+    f  the Feeding Tunnels      S  the shrine
+    b  the Brood Chamber        N  Den Mother's nest (the bottom-left of her two by two), n  the rest of it
+    s  Noktakoro                K  the Black Stone, k  the rock either side of it
+                                H  the silk across the way to Noktakoro, until Den Mother falls
+Change the drawing and run prepare_depths.py to dress it again; test_den_mother.py and
+test_depths_look.py check that every room can still be reached and nothing can be skipped.
+"""
+
+from collections import deque
+
+MAP_ORIGIN = (44, 17)
+DEN_MAP = (
+    "########################################",
+    "########################################",
+    "########################################",
+    "#######eeeeeeeee########################",
+    "#######eeeeeeeee########################",
+    "#######eeeeeeeee......ggggggggggggggc###",
+    "#######eeeeeeeee......gggggggggggoggg###",
+    "#######eeeeeeeee......ggggggggggggggg###",
+    "#######eeeeeeeee######ggggggggggggggg###",
+    "######################ggggggggggggggg###",
+    "######################ggggggggggggggg###",
+    "######################ggogggggggggogg###",
+    "######################ggggggggggggggg###",
+    "############################...#########",
+    "############################...#########",
+    "############################...#########",
+    "############################...#########",
+    "######################hhhhhhhhhhhhhhhh##",
+    "######################hhhhhhhhhhhhhhhh##",
+    "###offfffffffqf#######hhhhhhhhhhhhhhhh##",
+    "###ffffffffffff#######hhohohhhhhhohohh##",
+    "###ffffffffffff#######hhhhhhhhhhhhhhhh##",
+    "###ffffffffffff.......hhhhhhhhhhhhhhhc##",
+    "###ffff####ffff.......hhhhhhhhhhhhhhhh##",
+    "###ffff####ffff.......hhohohhhhhhohohh##",
+    "###ffff####ffff#######hhhhhhhhhhhhhhhh##",
+    "###fffffSffffff#######hhhhhhhhhhhhhhhh##",
+    "###ffffffffffff#######hhhhhhhhhhhhhhhh##",
+    "###ffffffffffff#########################",
+    "###ffffffffffff#########################",
+    "###qffffffffffo#########################",
+    "########,,,#############################",
+    "########,,,#############################",
+    "########,,,#############################",
+    "########,,,#############################",
+    "########,,,#############################",
+    "########,,,#############################",
+    "########,,,#############################",
+    "########,,,#############################",
+    "#bbbbbbbbbbbbbbbbbb#####################",
+    "#bobbbbbbbbbbbbbbob#####################",
+    "#bbbbbbbbbbbbbbbbbb###sssssssssss#######",
+    "#bbbbbbbbbbbbbbbbbb###sssskKkssss#######",
+    "#bbbbbbbbbbbbbbbbbb###sssssssssss#######",
+    "#bbbbbbbbbbbbbbbbbb###sssssssssss#######",
+    "#bbbbbbbbnnbbbbbbbb###sssssssssss#######",
+    "#bbbbbbbbNnbbbbbbbbHsssssssssssss#######",
+    "#bbbbbbbbbbbbbbbbbb###sssssssssss#######",
+    "#bbbbbbbbbbbbbbbbbb###sssssssssss#######",
+    "#bbbbbbbbbbbbbbbbbb###sssssssssss#######",
+    "#bbbbbbbbbbbbbbbbbb###ssssssssssc#######",
+    "#bobbbbbbbbbbbbbbob###sssssssssss#######",
+    "#bbbbbbbbbbbbbbbbbb#####################",
+    "########################################",
+    "########################################",
+    "########################################",
+)
+ROOM_LETTERS = "eghfbs.,"
+PROPS = "oqcSNnKkH"
+
+
+def _read_map():
+    tiles = {}
+    for row, line in enumerate(DEN_MAP):
+        for col, mark in enumerate(line):
+            if mark != "#":
+                tiles[MAP_ORIGIN[0] + col, MAP_ORIGIN[1] + row] = mark
+    return tiles
+
+
+_TILES = _read_map()
+
+
+def _rooms():
+    """The room each walkable tile belongs to: props take the room around them, and the silk across the
+    way to Noktakoro is Noktakoro's."""
+    room = {tile: "s" if mark == "H" else mark for tile, mark in _TILES.items() if mark in ROOM_LETTERS + "H"}
+    queue = deque(sorted(room))
+    while queue:
+        x, y = queue.popleft()
+        for tile in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if tile not in room and _TILES.get(tile, "#") in PROPS:
+                room[tile] = room[x, y]
+                queue.append(tile)
+    return room
+
+
+_ROOM_OF = _rooms()
+
+
+def _marked(marks):
+    return frozenset(tile for tile, mark in _TILES.items() if mark in marks)
+
+
+def _room(letter):
+    return frozenset(tile for tile, mark in _ROOM_OF.items() if mark == letter)
+
+
+def _one(mark):
+    tile, = _marked(mark)
+    return tile
+
 
 DEN_DOOR, DEN_APPROACH, DEN_ENTRY = (55, 26), (55, 27), (55, 25)
-DEN_NEST, DEN_STONE = (60, 55), (78, 56)
-DEN_STONE_TILES = frozenset((x, 56) for x in (77, 78, 79))
-DEN_SHRINE = (58, 44)
-DEN_HEART_GATE = (69, 58)
-DEN_CHESTS = {
-    (70, 28): ("gallery_lockbox", (("Potion", 2), ("Remedy", 2))),
-    (80, 41): ("hatchery_lockbox", (("Ether", 2), ("Ember Feather", 1))),
-    (81, 59): ("noktakoro_lockbox", (("Ember Talisman", 1), ("Brood Silk", 2))),
+DEN_NEST, DEN_STONE = _one("N"), _one("K")
+DEN_STONE_TILES = _marked("Kk")
+DEN_SHRINE = _one("S")
+DEN_HEART_GATE = _one("H")
+DEN_SILK_WALLS = (DEN_HEART_GATE,)                 # gives way when Den Mother falls
+_LOCKBOXES = {
+    "g": ("gallery_lockbox", (("Potion", 2), ("Remedy", 2))),
+    "h": ("hatchery_lockbox", (("Ether", 2), ("Ember Feather", 1))),
+    "s": ("noktakoro_lockbox", (("Ember Talisman", 1), ("Brood Silk", 2))),
 }
+DEN_CHESTS = {tile: _LOCKBOXES[_ROOM_OF[tile]] for tile in sorted(_marked("c"))}
 
 
 def boss_footprint(base):
@@ -19,41 +143,31 @@ def boss_footprint(base):
 
 
 DEN_NEST_FOOTPRINT = boss_footprint(DEN_NEST)
+assert DEN_NEST_FOOTPRINT == _marked("Nn")
 
+ENTRY_ROOM = _room("e")
+SILK_GALLERY = _room("g")
+HATCHERY = _room("h")
+FEEDING_TUNNELS = _room("f")
+BROOD_CHAMBER = _room("b")
+SANCTUM = _room("s")
+# From the quiet tunnel, one step down into the Brood Chamber, under the middle of its web.
+BROOD_DOOR = next(((x, y - 1), (x, y)) for x, y in sorted(BROOD_CHAMBER, key=lambda t: (t[1], abs(t[0] - DEN_NEST[0])))
+                  if _TILES.get((x, y - 1)) == ",")
 
-def _room(left, top, right, bottom):
-    return frozenset((x, y) for y in range(top, bottom + 1) for x in range(left, right + 1))
-
-
-ENTRY_ROOM = _room(55, 19, 62, 25) - {(55, 19), (62, 19), (62, 25)}
-SILK_GALLERY = _room(67, 22, 77, 30) - {(67, 22), (77, 22), (77, 30)}
-HATCHERY = _room(71, 34, 81, 43) - {(71, 34), (81, 34), (81, 43)}
-FEEDING_TUNNELS = _room(56, 40, 66, 49) - {(56, 40), (66, 49)}
-BROOD_CHAMBER = _room(54, 53, 66, 63) - {(54, 53), (66, 53), (54, 63)}
-SANCTUM = _room(73, 54, 82, 62) - {(73, 54), (82, 54), (82, 62)}
-
-_PASSAGES = (_room(63, 23, 66, 24) | _room(75, 31, 76, 33) |
-             _room(67, 41, 70, 42) | _room(61, 50, 62, 52) | _room(67, 58, 72, 58))
-DEN_FLOOR = ENTRY_ROOM | SILK_GALLERY | HATCHERY | FEEDING_TUNNELS | BROOD_CHAMBER | SANCTUM | _PASSAGES
+DEN_FLOOR = frozenset(_ROOM_OF)
 DEN_HEIGHT = max(y for _, y in DEN_FLOOR) + 3
+# The tiles the game lays as floor in the lair: its rooms and the way out, which the cover darkens.
+DEN_DRAWN = DEN_FLOOR | {DEN_DOOR, DEN_APPROACH}
+# The rock the lair has been dug in, in this version or any before it: a save made there on a tile
+# that is rock now wakes by the shrine.
+DUG_BOX = (44, 17, 84, 80)
 
-EGG_SACS = {
-    (61, 20): 2, (68, 22): 2, (68, 25): 1, (73, 23): 0, (76, 29): 2,
-    (72, 35): 0, (74, 36): 1, (77, 36): 0, (79, 37): 0, (80, 39): 1,
-    (80, 35): 2, (80, 42): 2, (73, 42): 1, (64, 42): 1, (57, 48): 2,
-    (55, 54): 2, (65, 55): 1, (56, 60): 1, (65, 62): 2,
-}
+# Clutches drawn the small way where the map says q, the others alternate.
+EGG_SACS = {tile: 2 if _TILES[tile] == "q" else (tile[0] + tile[1]) % 2 for tile in sorted(_marked("oq"))}
 
-# Each entry tiles a whole connected panel behind props and actors.
-WEB_PANELS = (
-    ((56, 20), 0), ((60, 23), 1), ((64, 22), 1), ((67, 22), 2),
-    ((71, 23), 0), ((74, 27), 1), ((74, 31), 2),
-    ((71, 35), 0), ((76, 35), 2), ((76, 39), 0), ((71, 41), 1),
-    ((67, 40), 1), ((64, 41), 0), ((56, 41), 2), ((57, 46), 0),
-    ((60, 48), 1), ((60, 51), 2), ((54, 54), 0), ((59, 53), 1),
-    ((63, 54), 2), ((57, 57), 0), ((61, 58), 0), ((55, 61), 1),
-    ((68, 57), 1), ((73, 57), 2), ((77, 58), 0), ((79, 54), 1),
-)
+# Every tile the camera can show while the party is in the lair: prepare_depths.py covers them all.
+LOOK_BOX = (34, 12, 84, DEN_HEIGHT)
 
 ROOM_NAMES = (
     (ENTRY_ROOM, "Den Mother's Lair"),
@@ -63,6 +177,7 @@ ROOM_NAMES = (
     (BROOD_CHAMBER, "The Depths · Brood Chamber"),
     (SANCTUM, "The Depths · Noktakoro"),
 )
+_DANGER = {"e": 0, "g": 1, "h": 1, "f": 2, "b": 0, "s": 0, ".": 1, ",": 0}
 
 
 def den_location(tile):
@@ -70,10 +185,8 @@ def den_location(tile):
 
 
 def den_danger(tile):
-    """The vestibule, boss floor, and the Black Stone chamber have no roaming foes."""
+    """No roaming foes by the door, round the shrine, on the way down to Den Mother or past her."""
     x, y = tile
-    near_shrine = abs(x - DEN_SHRINE[0]) + abs(y - DEN_SHRINE[1]) <= 2
-    if (near_shrine or tile in ENTRY_ROOM or tile in BROOD_CHAMBER or tile in SANCTUM
-            or (x > 66 and y == DEN_HEART_GATE[1])):
+    if abs(x - DEN_SHRINE[0]) + abs(y - DEN_SHRINE[1]) <= 2:
         return 0
-    return 2 if tile in FEEDING_TUNNELS or tile[1] >= 39 else 1
+    return _DANGER.get(_ROOM_OF.get(tile), 0)

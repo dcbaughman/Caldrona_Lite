@@ -150,13 +150,16 @@ class Underground:
 
     # --- the picture -----------------------------------------------------------------------
     def _cut(self, x0, y0, x1, y1, frame=None):
-        """Part of the baked map at screen scale, in tiles, with a frame of water laid on it."""
+        """Part of the baked map at screen scale, in tiles, with a frame of water laid on it. Whatever
+        lies past the edge of the map stays dark: a shaking camera can look a few pixels beyond it."""
         s = self.scale
         photo = tk.PhotoImage(master=self.app.root, width=(x1-x0)*TILE*s, height=(y1-y0)*TILE*s)
+        left, top = max(x0, 0) * TILE, max(y0, 0) * TILE
         right, bottom = min(x1, self.width) * TILE, min(y1, self.height) * TILE
-        if right > x0 * TILE and bottom > y0 * TILE:
+        if right > left and bottom > top:
             for name in ("ground", *(() if frame is None else self.water_layers(frame))):
-                photo.tk.call(photo, "copy", self.picture(name), "-from", x0*TILE, y0*TILE, right, bottom,
+                photo.tk.call(photo, "copy", self.picture(name), "-from", left, top, right, bottom,
+                              "-to", (left - x0*TILE) * s, (top - y0*TILE) * s,
                               "-zoom", s, "-compositingrule", "overlay")
         return photo
 

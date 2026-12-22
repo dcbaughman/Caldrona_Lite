@@ -6,15 +6,18 @@ import tkinter as tk
 from types import SimpleNamespace
 
 from arrow_fx import TAG as BOW_SHOT_TAG, draw_shot
-from battle import (BattleModel, BattleScene, DEN_MOTHER, EMBER_WYVERN, EMBERWRAITH, ENEMIES, ENEMY_ROSTER,
+from battle import (BattleModel, BattleScene, DEN_MOTHER, DRAIN_TOAD, DREG_LOOKOUT, EMBER_WYVERN, EMBERWRAITH, ENEMIES, ENEMY_ROSTER,
                     SILK_SARCOPHAGUS, SPIDERLING, _center_y_on_ground)
 from brood_fx import BROOD_DURATION, BroodSilk, brood_shade
+import dreg_lash
+from enemy_motion import load_garnet_frames
+import frog_motion
 from classes import OUTFIT_JOBS
 from equipment import item_for
 from crescendo import LOADOUTS, MAX_CHARGE, UNLOCKS
 from ember_wyvern_fx import PHASE_NAMES as WYVERN_PHASE_NAMES, TRANSITION_SECONDS, EmberWyvernArt
 from enemy_motion import (MOTIONS as ENEMY_MOTIONS, enemy_pose_frame, idle_duration, idle_offset,
-                          load_brood_shades, load_enemy_frames)
+                          load_brood_shades, load_enemy_frames, lunge_offset)
 from quarry_floor import QuarryFloor
 from player_motion import MOTIONS, PlayerMotionArt, STYLES, WEAPON_CHOICES, sword_slot
 from shalehorn_fx import ShalehornEffects
@@ -124,6 +127,10 @@ class EnemyMoveLab(FramePlayer):
             return ceil((self.BROOD_PREVIEW_AT + BROOD_DURATION + .65) * self.FPS) - 1
         if self.foe is EMBER_WYVERN:
             return ceil(self.WYVERN_DURATION * self.FPS) - 1
+        if self.foe is DRAIN_TOAD:
+            return ceil((idle_duration(self.foe) + 2*(frog_motion.DURATION+.4)) * self.FPS) - 1
+        if ENEMY_MOTIONS[self.foe.sprite].action_poses:
+            return ceil((idle_duration(self.foe) + .85) * self.FPS) - 1
         return ceil(idle_duration(self.foe) * self.FPS) - 1
 
     def mount(self, now, font, ink, muted):
@@ -150,6 +157,12 @@ class EnemyMoveLab(FramePlayer):
             sprite = self.wyvern_art.pose(1)
         self.base_y = _center_y_on_ground(sprite, self.GROUND - foe.sprite_lift * self.zoom)
         self.sprite_item = c.create_image(480, self.base_y, image=sprite, tags=self.TAG)
+        if foe is DREG_LOOKOUT:
+            if not hasattr(self, "toad_frames"):
+                self.garnet_frames = tuple(f.zoom(self.zoom) for f in load_garnet_frames(c, self.assets, DRAIN_TOAD))
+                self.toad_frames = tuple(f.zoom(self.zoom) for f in load_enemy_frames(c, self.assets, DRAIN_TOAD))
+            self.toad_y = _center_y_on_ground(self.toad_frames[0], self.GROUND)
+            self.toad_item = c.create_image(550, self.toad_y, image=self.toad_frames[0], tags=self.TAG)
         if foe is DEN_MOTHER:
             if self.brood_shades is None:
                 self.brood_shades = load_brood_shades(c, self.assets, foe)
@@ -171,9 +184,35 @@ class EnemyMoveLab(FramePlayer):
         if self.foe is EMBER_WYVERN:
             self._draw_wyvern(elapsed, dx * self.zoom, dy * self.zoom)
             return
+        age = elapsed - idle_duration(self.foe)
+        strike = age if age >= 0 and ENEMY_MOTIONS[self.foe.sprite].action_poses else None
+        if self.foe is DRAIN_TOAD:
+            spit = age >= frog_motion.DURATION+.4
+            if spit:
+                strike -= frog_motion.DURATION+.4
+            if strike is not None:
+                dx, dy = frog_motion.travel(strike)
+        elif strike is not None:
+            dx, dy = lunge_offset(strike), 0
         x, y = 480 + dx * self.zoom, self.base_y + dy * self.zoom
+        if self.foe is DRAIN_TOAD:
+            x -= 110
+            frog_motion.draw(self.canvas, self.TAG, strike if strike is not None else -1,
+                             (x, y), (644, self.base_y-22), spit=spit, zoom=self.zoom)
+            name = "Foul Spit" if spit else "Tongue Lash" if age >= 0 else "Breathing"
+            self.canvas.itemconfigure(self.move_label, text=f"{name}  ·  {self.index+1}/{len(self.MOVES)}")
+        if self.foe is DREG_LOOKOUT:
+            x -= 118
+            tx, ty = dreg_lash.hop(age)
+            toad = (550 + tx * self.zoom, self.toad_y + ty * self.zoom)
+            self.canvas.coords(self.toad_item, *toad)
+            pose = dreg_lash.toad_pose(age) if age >= 0 else enemy_pose_frame(DRAIN_TOAD, elapsed)
+            self.canvas.itemconfigure(self.toad_item, image=(self.garnet_frames if age >= dreg_lash.CRACK else self.toad_frames)[pose])
+            dreg_lash.draw(self.canvas, self.TAG, age, (x, y), toad, self.zoom)
         self.canvas.coords(self.sprite_item, x, y)
-        index = enemy_pose_frame(self.foe, elapsed)
+        index = enemy_pose_frame(self.foe, elapsed, action_elapsed=strike)
+        if self.foe is DRAIN_TOAD and spit:
+            index = frog_motion.VENOM.get(index, index)
         sprite = self.frames[index]
         if self.foe is DEN_MOTHER:
             age = elapsed - self.BROOD_PREVIEW_AT

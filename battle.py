@@ -18,14 +18,17 @@ from frozen_fx import FrozenOverlay
 from poison_fx import PoisonOverlay
 from darkness_silence_fx import DarknessSilenceFX
 from ctb import CTBQueue, recovery
-from statuses import StatusBook, AILMENTS, PLAYER_AILMENTS
+from statuses import StatusBook, AILMENTS, PLAYER_AILMENTS, describe
 from enemy_skills import EnemySkill, SKILLS
+import dreg_lash
+import golden_dust
+import frog_motion
 from ember_wyvern_fx import (ATTACK_TIMING as WYVERN_ATTACK_TIMING, PHASE_NAMES as WYVERN_PHASE_NAMES,
                              TRANSITION_SECONDS as WYVERN_REVEAL_SECONDS, EmberWyvernArt,
                              attack as draw_wyvern_attack, ground_flare)
 from brood_fx import BROOD_DURATION, BroodSilk, brood_shade
 from enemy_motion import (BROOD_SHADE_STEPS, enemy_pose_frame, idle_offset, load_brood_shades, load_enemy_frames,
-                          load_enemy_sprite)
+                          load_garnet_frames, load_enemy_sprite, lunge_offset, DREG_CONTACT)
 from research import ATTACK_MULTIPLIERS, LESSONS
 from abilities import RESEARCH_FX, frame_index, learned_abilities, lesson_variant, strike_variant
 from arrow_fx import FLIGHT_MS, TAG as BOW_SHOT_TAG, draw_shot
@@ -86,7 +89,18 @@ def _field_enemy_positions(foes, images, mirrored):
         ((-1, -2), (1, 2)),
         ((-1, -4), (1, 0), (-1, 4)),
     )[len(foes) - 1]
+    # Clear the horizon with the full flight arc in the rear slot.
+    if len(foes) == 3 and any(foe in GRASSLAND_ENEMIES for foe in foes):
+        slots = ((-1, -3), (1, 0), (-1, 4))
     side = -1 if mirrored else 1
+    if DREG_LOOKOUT in foes and DRAIN_TOAD in foes:
+        # Preserve CTB and target indices. Only move the two actors on screen.
+        side = 1
+        half_span = 3
+        slots = ((-1, -1), (1, 1)) if len(foes) == 2 else ((-1, -3), (1, -1), (-1, 4))
+        pair = (foes.index(DREG_LOOKOUT), foes.index(DRAIN_TOAD))
+        order = (*pair, *(i for i in range(len(foes)) if i not in pair))
+        slots = [slots[order.index(i)] for i in range(len(foes))]
     return [((center_column + side * column * half_span) * FIELD_GRID,
              _center_y_on_ground(sprite, (center_row + row) * FIELD_GRID - foe.sprite_lift))
             for foe, sprite, (column, row) in zip(foes, sprites, slots, strict=True)]
@@ -177,15 +191,15 @@ ENEMIES = (
 )
 
 GRASSLAND_ENEMIES = (
-    Enemy("Cinder Hornet", "cinder-hornet.png", 30, (7, 10), 0, 15, "stings",
+    Enemy("Cinder Hornet", "cinder-hornet-wild.png", 30, (7, 10), 0, 15, "stings",
           mp=4, strength=8, agility=11, evasion=6, accuracy=7, level=3,
-          sprite_scale=(1, 1), sprite_lift=FIELD_GRID),
-    Enemy("Ashmane Wolf", "ashmane-wolf.png", 38, (8, 12), 1, 19, "lunges",
+          sprite_scale=(2, 1), sprite_lift=FIELD_GRID),
+    Enemy("Ashmane Wolf", "ashmane-wolf-wild.png", 38, (8, 12), 1, 19, "lunges",
           mp=4, strength=10, defense=1, agility=12, luck=8, accuracy=8, pursuit=12, level=4,
-          sprite_scale=(5, 4)),
-    Enemy("Torshield Ram", "torshield-ram.png", 46, (9, 13), 3, 22, "rams",
+          sprite_scale=(2, 1)),
+    Enemy("Torshield Ram", "torshield-ram-wild.png", 46, (9, 13), 3, 22, "rams",
           mp=4, strength=11, defense=3, magic_defense=2, agility=7, level=5,
-          sprite_scale=(7, 6)),
+          sprite_scale=(2, 1)),
 )
 
 EMBERWRAITH = Enemy(
@@ -244,28 +258,29 @@ SHALEHORN = Enemy("Shalehorn", "shalehorn.png", 150, (16, 22), 4, 32, "charges",
 
 # The bound beast beneath the Lower Workings.
 WYVERN_GROUND = 312
-EMBER_WYVERN = Enemy("Ember Wyvern", "ember-wyvern.png", 120, (14, 18), 3, 28, "Fire Bite",
-                    strength=12, defense=3, magic_defense=2, agility=7, luck=8, pursuit=8,
-                    fire_damage_percent=50, status_immunities=("frozen",), level=5)
+EMBER_WYVERN = Enemy("Ember Wyvern", "ember-wyvern.png", 1450, (60, 68), 3, 360, "Fire Bite",
+                    strength=30, defense=9, magic_defense=8, agility=13, luck=8, pursuit=8,
+                    fire_damage_percent=50, status_immunities=("frozen",), level=20)
 
 # The Old Waterway under Windehus (waterway.py). Tuned for a party around level 12: at that level it can
 # take four or five of these fights between shrines. The gang wants about 13, and Sumpmaw about 15.
 # Murklings are the foul water itself.
 WATERWAY_BEASTS = (
-    Enemy("Drain Toad", "drain-toad.png", 158, (32, 38), 1, 32, "tongue lashes", mp=4, strength=19, defense=4,
+    Enemy("Drain Toad", frog_motion.SPRITE, 158, (32, 38), 1, 32, "tongue lashes", mp=4, strength=19, defense=4,
           agility=12, evasion=3, accuracy=6, fire_damage_percent=125, status_immunities=("poison",), level=12),
-    Enemy("Bilge Rat", "bilge-rat.png", 142, (34, 40), 0, 30, "bites", mp=4, strength=19, defense=3, agility=16, luck=9,
+    Enemy("Bilge Rat", "bilge-rat-wild.png", 142, (34, 40), 0, 30, "bites", mp=4, strength=19, defense=3, agility=16, luck=9,
           evasion=6, accuracy=8, level=12),
 )
-MURKLING = Enemy("Murkling", "murkling.png", 180, (31, 37), 3, 40, "slaps", mp=6, strength=18, defense=4, magic=18,
+MURKLING = Enemy("Murkling", "murkling-wild.png", 180, (31, 37), 3, 40, "slaps", mp=6, strength=18, defense=4, magic=18,
                  magic_defense=6, agility=10, status_immunities=("poison",), level=12, physical_damage_percent=75)
-DREG_LOOKOUT = Enemy("Dreg Lookout", "dreg-thief.png", 151, (33, 39), 1, 38, "slashes", mp=4, strength=19, defense=3,
+DREG_LOOKOUT = Enemy("Dreg Lookout", "dreg-thief.png", 151, (33, 39), 1, 38, "lashes", mp=4, strength=19, defense=3,
                      agility=15, luck=9, evasion=5, accuracy=8, level=12)
 VETCH = Enemy("Vetch", "dreg-vetch.png", 396, (34, 40), 2, 95, "swings", mp=8, strength=21, defense=5, magic=19,
               magic_defense=7, agility=14, luck=10, accuracy=8, level=14)
 DREG_BRUISER = Enemy("Dreg Bruiser", "dreg-bruiser.png", 300, (37, 44), 2, 55, "swings", mp=4, strength=23,
                      defense=6, agility=10, accuracy=6, level=13)
 DREG_GANG = (VETCH, DREG_BRUISER, DREG_LOOKOUT)
+DRAIN_TOAD = WATERWAY_BEASTS[0]
 
 SUMPMAW = Enemy("Sumpmaw", "sumpmaw.png", 1150, (53, 63), 3, 230, "tongue lashes", 12, 26, 8, 12, 9, 14, 8, 0, 8,
                 level=15, fire_damage_percent=125, status_immunities=("poison", "frozen", "webbed"))
@@ -278,7 +293,12 @@ def waterway_encounter(rng, danger, party_size, foul=True, gang_gone=False):
     pool = [*WATERWAY_BEASTS, *((MURKLING,) if foul else ()), *(() if gang_gone else (DREG_LOOKOUT,))]
     if party_size <= 1 or rng.random() < .3:
         return [rng.choice(pool)]
-    return rng.sample(pool, 3 if danger >= 2 and len(pool) > 2 and rng.random() < .2 else 2)
+    foes = rng.sample(pool, 3 if danger >= 2 and len(pool) > 2 and rng.random() < .2 else 2)
+    # The Lookout travels with a captive toad. Keep the rolled group size and solo limits.
+    if DREG_LOOKOUT in foes and DRAIN_TOAD not in foes:
+        other = next(i for i, foe in enumerate(foes) if foe != DREG_LOOKOUT)
+        foes[other] = DRAIN_TOAD
+    return foes
 
 
 ENEMY_ROSTER = (*ENEMIES, *GRASSLAND_ENEMIES, *DEPTHS_ENEMIES, SPIDERLING, DEN_MOTHER, SHALEHORN, EMBER_WYVERN,
@@ -330,6 +350,9 @@ class BattleModel(KitMixin):
         self.enemy_mp = [foe.mp for foe in self.enemies]
         self.enemy_turns = [0 for foe in self.enemies]
         self.enemy_skill = None
+        self.driven_toad = None
+        self.garnet_toad = None
+        self.garnet_attack = False
         self.status_events = []
         self._status_end_serial = -1
         self.ctb = None
@@ -487,9 +510,21 @@ class BattleModel(KitMixin):
         if skill.magic and self.statuses.has(("enemy",index),"silence"):return None
         return skill
 
+    def lash_target(self, index):
+        """Only the Lookout's basic turns can drive a living, mobile Drain Toad."""
+        if (self.enemies[index] != DREG_LOOKOUT or not self.health[index]
+                or self.statuses.has(("enemy", index), "frozen")
+                or self.statuses.has(("enemy", index), "silence") or self.next_enemy_skill(index)):
+            return None
+        return next((i for i, foe in enumerate(self.enemies) if foe == DRAIN_TOAD and self.health[i]
+                     and not self.statuses.has(("enemy", i), "frozen")), None)
+
     def enemy_intent(self,index):
+        if self.lash_target(index) is not None:
+            return "Drive Toad"
         skill=self.next_enemy_skill(index)
-        return skill.name if skill else self.enemies[index].move.title()
+        move = skill.name if skill else self.enemies[index].move.title()
+        return "Garnet " + move if index == self.garnet_toad else move
 
     @property
     def enemy(self):
@@ -963,6 +998,8 @@ class BattleModel(KitMixin):
         if not self.pending_reply or self.outcome:
             return
         first = next((i for i, hp in enumerate(self.health) if hp), 0) if attacker is None else attacker
+        self.driven_toad = None
+        self.garnet_attack = False
         if self.kit_preempt(first):
             return
         before = [member["hp"] for member in self.party]
@@ -983,6 +1020,12 @@ class BattleModel(KitMixin):
         self.pending_reply = False
         self.attacker = next(i for i, hp in enumerate(self.health) if hp) if attacker is None else attacker
         foe = self.enemies[self.attacker]
+        self.driven_toad = self.lash_target(self.attacker)
+        self.garnet_attack = self.garnet_toad == self.attacker
+        if self.garnet_attack:
+            self.garnet_toad = None
+        if self.driven_toad is not None:
+            self.garnet_toad = self.driven_toad
         skill = self.next_enemy_skill(self.attacker)
         self.enemy_turns[self.attacker] += 1
         self.enemy_skill = skill
@@ -994,6 +1037,10 @@ class BattleModel(KitMixin):
         magical=skill is not None and skill.magic
         self._kit_incoming_magic=magical
         damage=max(1,foe.magic*2+2) if magical else self.rng.randint(*foe.attack)
+        if self.driven_toad is not None:
+            damage += 4  # One guarded physical hit on the handler's turn, no extra CTB turn.
+        if self.garnet_attack:
+            damage = damage * 5 // 4
         reduction=max(self.wards.get(self.defender,0),50 if self.defender in self.guarded else 0)
         damage=max(1,damage*(100-reduction)//100)
         if self.ctb is None:self.guarded.clear();self.wards.clear()
@@ -1011,7 +1058,13 @@ class BattleModel(KitMixin):
             target = self.party[self.defender]
         self.hits={self.defender:damage};self.damage=damage;self.effect="enemy"
         name=skill.name if skill else foe.name
+        if self.driven_toad is not None:
+            name = "Driven Toad"
+        elif self.garnet_attack:
+            name = "Garnet " + name
         self.message=f"{name} misses in the darkness." if missed else f"{name} hits {target['name']} for {damage}!"
+        if self.driven_toad is not None:
+            self.message += " Garnet charge! Next attack +25%."
         if skill and skill.status and damage:self.apply_status(("party",self.defender),skill.status,skill.chance)
         self._check_outcome()
         if not self.outcome:self.actor=next(i for i,p in enumerate(self.party) if p["hp"]>0)
@@ -1605,6 +1658,8 @@ class BattleScene:
 
     def __init__(self, canvas, font, assets: Path, portrait=None):
         self.canvas, self.font = canvas, font
+        # The Crescendo lab mounts the battlefield without calling start().
+        self._frog_windup = None
         self.portrait = portrait
         self.member_portrait = None
         self.reward_portraits = {}
@@ -1623,6 +1678,7 @@ class BattleScene:
         for foe in ENEMY_ROSTER:
             if foe.sprite not in self.enemy_frames:
                 self.enemy_frames[foe.sprite] = load_enemy_frames(canvas, self.battle_assets, foe)
+        self.garnet_frames = load_garnet_frames(canvas, self.battle_assets, DRAIN_TOAD)
         self.enemies = {file: frames[0] for file, frames in self.enemy_frames.items()}
         profile = self.player_art.profile
         self.hero, self.temur = profile(0), profile(0, "Temur")
@@ -1713,6 +1769,8 @@ class BattleScene:
             self.glow_frames = self.backgrounds[self.background_index]
         self.model = model
         self.poison_fx.begin(model)
+        self._frog_windup = None
+        self._frog_impact_at = None
         model.begin_ctb()
         self.loot_pages = []
         self.loot_page = 0
@@ -1811,6 +1869,8 @@ class BattleScene:
         """Show guarding and critical HP on the same ground line as the class pose."""
         for i, member in enumerate(self.model.party):
             hp = member["hp"] if hp_before_preview is None else hp_before_preview[i]
+            if self._frog_windup is not None:
+                hp = self._frog_windup[i][0]
             fainted = hp <= 0
             if fainted:
                 pose = "fainted"
@@ -1906,11 +1966,20 @@ class BattleScene:
             c.create_text(x-48, y, text="▶", fill="#ffffff", font=self.font(24, True),
                           tags=(*tags, "battle_target_indicator"))
         message=m.message
+        if self.phase == "ally_target" and self.item_menu:
+            ally = m.party[self.ally_target]
+            state = describe(ally, m.statuses.for_actor(("party", self.ally_target)))
+            message = f"{m.item_names()[self.selection]}  ·  {ally['name']}  ·  {state}"
         windup = self.crescendo_fx.cue is not None and not self.crescendo_fx.impact_shown
         if windup:
             message = self.crescendo_fx.move.name + "!"
         elif self._bow_target_hp is not None:
             message = f"{m.party[m.actor]['name']} draws the bow."
+        elif self._frog_windup is not None:
+            if m.driven_toad is not None:
+                message = "The Lookout cracks his whip!"
+            else:
+                message = "The Drain Toad swells up for Foul Spit!" if m.enemy_skill else "The Drain Toad draws a deep breath."
         if isinstance(m,ShalehornBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
             message=m.tell()
         if isinstance(m, SumpmawBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
@@ -1974,6 +2043,8 @@ class BattleScene:
             y = 416 + i * 38
             active = m.ctb.current == ("party", i) and self.phase != "result"
             hp = self.crescendo_fx.starting_hp[i] if windup else member["hp"]
+            if self._frog_windup is not None:
+                hp = self._frog_windup[i][0]
             mp = self.crescendo_fx.starting_mp[i] if windup else member.get("mp", 0)
             color = "#e99898" if hp <= 0 else "#ffe37e" if active else "#ffffff"
             if active and hp > 0:
@@ -1988,6 +2059,8 @@ class BattleScene:
             if equipped_crescendo(member) is None:
                 continue
             meter = charge(member) if hp > 0 else 0
+            if self._frog_windup is not None:
+                meter = self._frog_windup[i][2]
             ready = meter >= MAX_CHARGE
             meter_tags = (*tags, "battle_crescendo")
             c.create_rectangle(546, y+12, 673, y+18, fill="#141439", outline="#655fa0", tags=meter_tags)
@@ -2017,6 +2090,8 @@ class BattleScene:
 
     def _begin_ctb_actor(self, now):
         m = self.model
+        self._frog_windup = None
+        self._frog_impact_at = None
         if m.ctb.current is not None and m.statuses.has(m.ctb.current,"frozen"):
             m.skip_frozen_turn()
             self.phase,self.phase_at="frozen_action",now
@@ -2024,7 +2099,16 @@ class BattleScene:
         if m.ctb.current is not None and m.ctb.current[0] == "enemy":
             m.action_rank = 3
             m.pending_reply = True
+            # Combat resolves once, up front. Keep pre-hit visuals during the inhale.
+            source = m.enemies[m.ctb.current[1]]
+            before = None
+            if source in (DRAIN_TOAD, DREG_LOOKOUT):
+                before = [(p["hp"], m.statuses.label(("party", i)), charge(p))
+                          for i, p in enumerate(m.party)]
             m.reply(attacker=m.ctb.current[1])
+            if before is not None and m.hits and (source == DRAIN_TOAD or m.driven_toad is not None):
+                self._frog_windup = before
+                self._frog_impact_at = now + (frog_motion.HIT if source == DRAIN_TOAD else dreg_lash.HIT)
             self._enemy_variant = None
             if isinstance(m, DenMotherBattle):
                 if m.enemy_skill is m.LAST_BROOD:
@@ -2131,6 +2215,8 @@ class BattleScene:
         tags=(self.TAG,"battle_status_labels","battle_ui")
         for i,member in enumerate(m.party):
             label=m.statuses.label(("party",i))
+            if self._frog_windup is not None:
+                label = self._frog_windup[i][1]
             if label:c.create_text(570,434+i*38,text=label,anchor="w",fill="#cbd8dc",font=(self.font(11)[0],-9),tags=tags)
 
     def _draw_ailments(self, now):
@@ -2749,9 +2835,18 @@ class BattleScene:
         return None
 
     def update(self, now):
+        if self.phase == "boss_dust":
+            if self.dust.update(now):
+                self.dust = None
+                self.phase = "result"
+                self._victory_screen(now)
+            return
         if self.phase == "wyvern_reveal":
             self._update_wyvern_reveal(now)
             return
+        if self._frog_windup is not None and now >= self._frog_impact_at:
+            self._frog_windup = None
+            self.draw_status()
         if self.phase != "result":
             dx, dy = self._camera_offset
             elapsed = max(0, now - self.glow_started)
@@ -2761,8 +2856,19 @@ class BattleScene:
                 if not self.model.health[i] or self.model.statuses.has(("enemy", i), "frozen"):
                     continue
                 action_elapsed = now - self.phase_at if attacker == i else None
+                if foe == DRAIN_TOAD and not self.model.hits:
+                    action_elapsed = None
                 pose_index = enemy_pose_frame(foe, max(0, elapsed - i * .23), action_elapsed=action_elapsed)
-                pose = self.enemy_frames[foe.sprite][pose_index]
+                driven = attacker is not None and i == self.model.driven_toad
+                if driven:
+                    pose_index = dreg_lash.toad_pose(now - self.phase_at)
+                elif foe == DRAIN_TOAD and action_elapsed is not None and self.model.enemy_skill:
+                    pose_index = frog_motion.VENOM.get(pose_index, pose_index)
+                charged = (i == self.model.garnet_toad or (attacker == i and self.model.garnet_attack))
+                if driven:
+                    charged = now - self.phase_at >= dreg_lash.CRACK
+                frames = self.garnet_frames if charged else self.enemy_frames[foe.sprite]
+                pose = frames[pose_index]
                 if isinstance(self.model, EmberWyvernBattle):
                     pose = self.wyvern_art.pose(self.model.stage)
                 if i == 0 and isinstance(self.model, SumpmawBattle) and self.model.swollen:
@@ -2781,6 +2887,10 @@ class BattleScene:
                     sx, sy = 0, 0
                 else:
                     sx, sy = idle_offset(foe, elapsed if foe.sprite_bob else max(0, elapsed - i * .23))
+                if driven:
+                    sx, sy = dreg_lash.hop(now - self.phase_at)
+                elif action_elapsed is not None and foe == DRAIN_TOAD:
+                    sx, sy = frog_motion.travel(action_elapsed)
                 x, y = rest_x + sx, rest_y + sy
                 if (x, y) != self.enemy_positions[i]:
                     self.enemy_positions[i] = (x, y)
@@ -2865,10 +2975,21 @@ class BattleScene:
         boss_fx = self.shalehorn_fx if enemy_attacking and isinstance(self.model, ShalehornBattle) else None
         wyvern_move = self.model.last_move if enemy_attacking and isinstance(self.model, EmberWyvernBattle) else None
         wyvern_timing = WYVERN_ATTACK_TIMING.get(wyvern_move)
-        enemy_hit_elapsed = elapsed - (boss_fx.hit_delay if boss_fx else wyvern_timing[0] if wyvern_timing else 0)
-        offset = int(18 * max(0, 1 - abs(elapsed - 0.18) / 0.18))
-        c = self.canvas
         index = getattr(self.model, "attacker", self.model.target) if enemy_attacking else self.model.target
+        striker = self.model.enemies[index] if enemy_attacking else None
+        driven = self.model.driven_toad if enemy_attacking else None
+        impact = boss_fx.hit_delay if boss_fx else wyvern_timing[0] if wyvern_timing else 0
+        basic_lash = striker == DREG_LOOKOUT and self.model.enemy_skill is None and bool(self.model.hits)
+        frog_attack = striker == DRAIN_TOAD and bool(self.model.hits)
+        if frog_attack:
+            impact = frog_motion.HIT
+        elif basic_lash:
+            impact = dreg_lash.HIT if driven is not None else dreg_lash.CRACK
+        elif striker in DREG_GANG and self.model.enemy_skill is None:
+            impact = DREG_CONTACT
+        enemy_hit_elapsed = elapsed - impact
+        offset = 0 if striker == DRAIN_TOAD else lunge_offset(elapsed)
+        c = self.canvas
         self.enemy_item = self.enemy_items[index]
         ex, ey = self.enemy_positions[index]
         c.delete("damage_number")
@@ -2888,8 +3009,9 @@ class BattleScene:
             y = max(36, ey-max(50, height // 2 + 12))-int(hit_elapsed*25)
             self._draw_damage_number(ex, y, self.model.damage, "damage_number",
                                      ("enemy", index) in self.model.critical_hits)
-        if enemy_attacking and self._enemy_variant is not None:
-            self._show_fx(self._enemy_variant,elapsed*1000,self._party_position(self.model.defender))
+        effect_age = enemy_hit_elapsed if frog_attack else elapsed
+        if enemy_attacking and self._enemy_variant is not None and effect_age >= 0:
+            self._show_fx(self._enemy_variant,effect_age*1000,self._party_position(self.model.defender))
             self._draw_ailments(now)
         if enemy_attacking and enemy_hit_elapsed >= 0:
             for i, loss in self.model.hits.items():
@@ -2903,6 +3025,15 @@ class BattleScene:
             ay += 3 if int(elapsed*22)%2 else -3
         c.coords(active_item, ax - (offset if attacking and self.player_motion is None else 0), ay)
         c.coords(self.enemy_item, ex + (offset if enemy_attacking else 0), ey)
+        if basic_lash:
+            toad = self.enemy_positions[driven] if driven is not None else None
+            dreg_lash.draw(c, self.TAG, elapsed, (ex+offset, ey), toad)
+            if toad is not None:
+                frog_motion.draw(c, self.TAG, elapsed-dreg_lash.HIT+frog_motion.HIT,
+                                 toad, (ax, ay), miss=not self.model.damage, driven=True)
+        if frog_attack:
+            frog_motion.draw(c, self.TAG, elapsed, (ex, ey), (ax, ay),
+                             spit=self.model.enemy_skill is not None, miss=not self.model.damage)
         hidden = (getattr(self.model, "buried", False) or
                   (attacking and hit_elapsed >= 0 and int(hit_elapsed * 16) % 2) or
                   (not attacking and not self.model.health[index]))
@@ -2924,6 +3055,9 @@ class BattleScene:
         duration=boss_fx.duration if boss_fx else max(.65,self._enemy_variant.total_ms/1000) if enemy_attacking and self._enemy_variant is not None else .65
         if wyvern_timing:
             duration = wyvern_timing[1]
+        if frog_attack:
+            duration = max(frog_motion.DURATION, impact + self._enemy_variant.total_ms/1000
+                           if self._enemy_variant is not None else 0)
         if attacking and self.player_motion is not None:
             effect_end = delay + (self.attack_fx.total_ms if self.attack_fx else 0)
             pose_end = release + self.player_motion.release_duration_ms
@@ -2958,7 +3092,11 @@ class BattleScene:
                 "fled": "Escaped safely. Continue exploring.",
             }[self.model.outcome]
             if self.model.outcome == "victory":
-                self._victory_screen(now)
+                if isinstance(self.model, (EmberWyvernBattle, DenMotherBattle, ShalehornBattle, SumpmawBattle)):
+                    self.phase = "boss_dust"
+                    self.dust = golden_dust.Dissolve(self, now)
+                else:
+                    self._victory_screen(now)
                 return
             if self.model.outcome == "fled":
                 self._prepare_loot_pages()

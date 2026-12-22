@@ -1,4 +1,6 @@
-"""A fallen chapel in the Sunrest fields, just south of the west road.
+"""A fallen chapel in the Sunrest fields, just south of the west road, and what stands of the old city
+round it: a statue and a dry fountain on its plaza, the columns that lined its avenue down to the
+woods, and a column or two left on the river's far bank. The paving is in old_city.py.
 
 Every piece is a 32×32 picture in ``assets/ruins`` standing on the 16 px field grid. A piece hides
 the row behind it but blocks only the row it stands on, so the party walks behind a column or in
@@ -15,6 +17,7 @@ PIECES = {
     "column-broken": (-6, 1), "column-capital": (-6, 1), "column-fallen": (0, 2),
     "wall-arch": (0, 2), "wall-low": (0, 2),
     "shrub": (0, 2), "wildflowers": (0, 2), "sapling": (-8, 1),
+    "statue": (-8, 1), "basin": (0, 2),
 }
 # (piece, column, row it stands on). The back wall faces the road; the nave opens south and east.
 LAYOUT = (
@@ -22,6 +25,13 @@ LAYOUT = (
     ("column-capital", 16, 24), ("column-broken", 20, 24), ("wildflowers", 22, 25),
     ("wildflowers", 13, 26), ("column-broken", 16, 27), ("column-fallen", 19, 27),
     ("shrub", 22, 28),
+    # The plaza east of the chapel, and the avenue's columns, two by two down to the woods.
+    ("statue", 25, 21), ("basin", 25, 24),
+    ("column-capital", 28, 21), ("column-broken", 33, 21),
+    ("column-broken", 28, 29), ("column-capital", 33, 29),
+    ("column-broken", 28, 32), ("column-capital", 33, 32),
+    # The far bank, where the river cut the city in two.
+    ("column-broken", 8, 30), ("column-fallen", 5, 31),
 )
 BLOCKED = {(x + i, y) for name, x, y in LAYOUT for i in range(PIECES[name][1])}
 

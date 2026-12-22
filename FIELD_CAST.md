@@ -2,6 +2,14 @@
 
 Run `Caldrona_Lite.py` in PyCharm. Start a journey to see the trail cast, or continue with Temur and enter the windmill on the northeast ridge at Windehus. Walk three tiles up the aisle. The reunion flag is set after the last page. Visiting alone leaves the reunion available. The flag is included the next time the player saves.
 
+## Old Waterway crew
+
+Vetch, the Dreg Bruiser and the Dreg Lookout guard the Cooperage. Human enemies share the party's scale. Their field sheets use 16 × 24 cells and the same eight walking frames per direction. A standing fighter occupies rows 2 through 27 of a 32 × 32 battle cell. Keep the boots on row 27, including on impact. Each fighter has a resting image, two idle poses and five action poses.
+
+Edit the crew's faces, palettes and battle poses in `prepare_dregs.py`. Run that file to rebuild the six battle images. Run `prepare_field_cast.py` to propagate face and palette changes to the field sheets. The existing file names map Vetch to `vetch`, the Bruiser to `dreg0` and the Lookout to `dreg1`. The Lookout's battle atlas retains the name `dreg-thief`.
+
+At the title screen press T, then Q, and cycle left to the Dregs. Use Up and Down to step through frames and Enter to replay. The Lookout demonstrates Drive Toad. In the tunnels before the barricade falls, a Lookout in a group brings a Drain Toad. Silence the Lookout or freeze the toad to break the command. The three-person Cooperage fight uses the Lookout's unassisted whip strike. Run `python -m unittest test_dregs test_waterway test_field_cast` with the project interpreter.
+
 ## Field sheets
 
 Edit the party art and shared side-view limbs in `field_stride.py`, and NPC art in `prepare_field_cast.py`. Run `prepare_field_cast.py` to rebuild all 25 sheets in `assets/field-cast`. Party clothing uses `prepare_party_profiles.CLOTH`. The unbound palette leaves hair and face colors fixed across outfits.
@@ -10,11 +18,11 @@ Each 144 × 96 sheet holds 16 × 24 cells facing down, left, right and up. Colum
 
 Draw people at 2× and map tiles at 3×. This puts the complete 32 × 48 picture in one 48 × 48 tile, with eight pixels of space on either side. The boots touch the bottom of the tile. Keep the original 16 × 24 cells unchanged.
 
-`field_actors.walk_frame` starts on a passing pose. Each accepted input moves exactly one tile in 0.32 seconds. The grounded boot travels four display pixels in reverse per pose, so a tile takes twelve beats. Holding a direction carries the cycle through the tile boundary on the opposite foot. Followers turn on their own tiles. Tile events still fire once per accepted step. In the opening, walk right past Branto, release the key and check that both feet come to rest. In the field, turn a corner with Temur following and check that each actor changes direction at the same spot.
+A tap snaps the party to the next valid tile. Held input repeats every 0.135 seconds. The feet animate on that tile, four poses per step, alternating legs on successive steps. Scripted walks keep their separate timing. Followers turn on their own tiles. Tile events still fire once per accepted step. In the opening, walk right past Branto, release the key and check that both feet come to rest. In the field, turn a corner with Temur following and check that each actor changes direction at the same spot.
 
 `field_actors.py` draws whoever is further south in front, so call `_stack_actors` after moving somebody.
 
-Retri and Temur follow their battle sprites: the same palette, hair, eyes and gold trim. Everybody else follows their portrait. Keep the pupils on columns 6 and 9 of row 9, the shoulders below the jaw and the boots close together. Check silhouettes at 3Ã— against both the mine and daylight. Branto wears a gold patterned headband. Merren wears a wide hat. Korward has one shoulder plate. Hesk has glasses. Theo wears a hood. Rando's art is ready for a future appearance.
+Retri and Temur follow their battle sprites: the same palette, hair and gold trim. Everybody else follows their portrait. Eye colors come from `prepare_field_cast.EYES`. Keep the ivory whites separate. Theo has one-pixel deep blue eyes on row 8. Keep the other pupils on columns 6 and 9 of row 9, the shoulders below the jaw and the boots close together. Check silhouettes at 3Ã— against both the mine and daylight. Branto wears a gold patterned headband. Merren wears a wide hat. Korward has one shoulder plate. Hesk has glasses. Theo wears a hood. Rando's art is ready for a future appearance.
 
 Temur's fallen pose in the rescue scene is drawn in `cave_story.py`, in `rescue_temur`.
 

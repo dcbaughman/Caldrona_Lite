@@ -172,6 +172,11 @@ class WorkingsPlayTests(unittest.TestCase):
         self.lw.interact()
         self.finish_dialogue()
         self.assertEqual(self.lw.stage, "rescued")
+        self.assertEqual(len(a._departure.walkers), 4)
+        for _, _, path, _ in a._departure.walkers:
+            self.assertTrue(w.DOOR_TILES.intersection(path))
+        a._departure.update(a._departure.start + 4)
+        self.assertIsNone(a._departure)
         self.assertTrue(a._can_walk_world(31.5 * TILE, 67.5 * TILE))
 
     def test_every_rubbing_binds_the_selvar_analect(self):
@@ -249,6 +254,7 @@ class WorkingsPlayTests(unittest.TestCase):
         self.assertTrue(any("slashed mark" in line for line in seen))
         self.assertTrue(any("Sunrest" in line for line in seen))
         self.assertEqual(self.lw.stage, "complete")
+        self.assertEqual(len(a._departure.walkers), 2)
         self.assertEqual(a.gear_inventory.get(w.PIT_LANTERN), 1)
         self.assertFalse(a.cave_story["entrance_collapsed"])
         self.assertEqual(a.canvas.itemcget(self.lw.larvel_item, "state"), "hidden")
@@ -265,7 +271,9 @@ class WorkingsPlayTests(unittest.TestCase):
     def test_all_ember_wyvern_forms_fit_inside_the_battlefield(self):
         from battle import FIELD_HEIGHT
         scene = self.a.battle
-        model = EmberWyvernBattle(party=[member("Retri", RETRI)])
+        hero = member("Retri", RETRI)
+        hero.update(level=20, hp=300, max_hp=300, agility=20)
+        model = EmberWyvernBattle(party=[hero])
         scene.start(model, 0)
         buried_height = scene.enemy_image(0).height()
         for stage in range(1, 4):
