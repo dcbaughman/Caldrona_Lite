@@ -13,11 +13,18 @@ from equipment import (SLOTS, SLOT_LABELS, STAT_LABELS, available_count, can_wea
                        equip, item_for, owned_items, preview_value, stat_value, worn_id)
 from item_slots import SlotGlint, draw_item_slot
 from items import gear_icon, item_icon
+from loot import loot_inspect
 from research import lessons_for
 
 ITEM_ROW_TOP = 150
 ITEM_ROW_HEIGHT = 42
 VISIBLE_ITEM_ROWS = 6
+ITEM_TAB_Y = 96
+ITEM_TAB_SUPPLIES = (640, 748)
+ITEM_TAB_LOOT = (768, 860)
+ITEM_SCROLL_X = 908
+ITEM_SCROLL_TRACK = (142, 362)
+ITEM_COUNT_X = 868
 EQUIP_SLOT_TOP = 158
 EQUIP_SLOT_STEP = 48
 EQUIP_SLOT_X = (44, 351)
@@ -74,6 +81,7 @@ class GameMenu:
         self.crescendo_index = 0
         self.sync_icons = {}
         self.inventory = lambda: {}
+        self.loot_inventory = lambda: {}
         self.use_item = lambda name, member: "Item unavailable."
         self.gear_inventory = lambda: {}
         self.gear_changed = lambda member: None
@@ -81,6 +89,8 @@ class GameMenu:
         self.toggle_random_encounters = lambda: ""
         self.progress = lambda: (1, 0, 30)
         self.item_index = 0
+        self.item_scroll = 0
+        self.item_tab = "supplies"
         self.item_targeting = False
         self.equip_slot = 0
         self.equip_index = 0
@@ -158,6 +168,8 @@ class GameMenu:
             return "title"
         self.member_index = 0
         self.item_index = 0
+        self.item_scroll = 0
+        self.item_tab = "supplies"
         self.item_targeting = False
         self.equip_slot = 0
         self.equip_index = 0
@@ -215,7 +227,15 @@ class GameMenu:
             self.feedback = f"{move.name} equipped."
             return
         if self.detail == 0:
-            items = list(self.inventory())
+            entries = self._item_entries()
+            if self.item_tab == "loot":
+                if not entries:
+                    self.feedback = "No loot collected yet."
+                else:
+                    name, _count = entries[self.item_index]
+                    self.feedback = loot_inspect(name)
+                return
+            items = [name for name, _count in entries]
             if not items:
                 self.feedback = "Your pack is empty."
             elif not self.item_targeting:
@@ -265,6 +285,16 @@ class GameMenu:
         if self.active and self.detail == 3 and direction in ("left", "right"):
             self.change_equipment_member(-1 if direction == "left" else 1)
             return
+        if self.active and self.detail == 0 and direction in ("left", "right") and not self.item_targeting:
+            if direction != self.held_direction:
+                self.held_direction = direction
+                self.repeat_at = now
+                self.repeating = False
+            if now >= self.repeat_at:
+                self._set_item_tab("loot" if direction == "right" else "supplies")
+                self.repeat_at = now + (0.09 if self.repeating else 0.24)
+                self.repeating = True
+            return
         if self.active and self.detail == 4 and direction == "right":
             if self.held_direction != direction:
                 self.held_direction = direction
@@ -301,9 +331,10 @@ class GameMenu:
                     if rows:
                         self.ability_index = (self.ability_index + step) % len(rows)
                 elif self.detail == 0 and not self.item_targeting:
-                    items = list(self.inventory())
-                    if items:
-                        self.item_index = (self.item_index + step) % len(items)
+                    entries = self._item_entries()
+                    if entries:
+                        self.item_index = (self.item_index + step) % len(entries)
+                        self._item_list_start(len(entries))
                 else:
                     self.member_index = (self.member_index + step) % len(self.roster())
                     self.ability_index = 0
@@ -346,10 +377,30 @@ class GameMenu:
                     return None
             return None
         if self.active and self.detail == 0:
+            if ITEM_TAB_Y - 12 <= y <= ITEM_TAB_Y + 12:
+                if ITEM_TAB_SUPPLIES[0] <= x <= ITEM_TAB_SUPPLIES[1]:
+                    self._set_item_tab("supplies")
+                    return None
+                if ITEM_TAB_LOOT[0] <= x <= ITEM_TAB_LOOT[1]:
+                    self._set_item_tab("loot")
+                    return None
+            entries = self._item_entries()
+            start = self._item_list_start(len(entries))
+            if not self.item_targeting and abs(x - ITEM_SCROLL_X) <= 14:
+                scroll_row = None
+                if abs(y - 124) <= 12 and start > 0:
+                    scroll_row = start - 1
+                elif abs(y - 384) <= 12 and start + VISIBLE_ITEM_ROWS < len(entries):
+                    scroll_row = start + VISIBLE_ITEM_ROWS
+                if scroll_row is not None:
+                    self.item_index = scroll_row
+                    self.feedback = ""
+                    self.draw()
+                    return None
             if not self.item_targeting and 315 <= x <= 590:
                 row = (y - (ITEM_ROW_TOP - ITEM_ROW_HEIGHT//2)) // ITEM_ROW_HEIGHT
-                index = self._item_list_start() + row
-                if 0 <= row < VISIBLE_ITEM_ROWS and index < len(self.inventory()):
+                index = start + row
+                if 0 <= row < VISIBLE_ITEM_ROWS and index < len(entries):
                     self.item_index = index
                     self._choose_member()
                     self.draw()
@@ -448,6 +499,9 @@ class GameMenu:
                 self.ability_index = 0
             self.feedback = ""
             self.draw()
+            return
+        if self.detail == 0 and not self.item_targeting:
+            self._set_item_tab("loot" if step > 0 else "supplies")
             return
         if self.detail == CRESCENDO_PAGE:
             self._change_crescendo_member(step)
@@ -866,8 +920,78 @@ class GameMenu:
         c.create_text(610, 389, text=message, fill="#ffffff", font=self.font(21), tags=tag)
         c.create_text(610, 423, text="UP / DOWN MEMBER    LEFT / RIGHT CLASS    CONFIRM TO SYNC", fill="#9adbe8", font=self.font(16), tags=tag)
 
-    def _item_list_start(self):
-        return max(0, self.item_index - VISIBLE_ITEM_ROWS + 1)
+    def _item_entries(self):
+        source = self.loot_inventory() if self.item_tab == "loot" else self.inventory()
+        return list(source.items())
+
+    def _set_item_tab(self, tab):
+        if tab not in ("supplies", "loot"):
+            return
+        if self.item_tab != tab:
+            self.item_tab = tab
+            self.item_index = 0
+            self.item_scroll = 0
+            self.item_targeting = False
+        self.feedback = ""
+        self.draw()
+
+    def scroll_items(self, step):
+        """Mouse-wheel stand-in: move the Items selection without wrapping."""
+        if not self.active or self.detail != 0 or self.item_targeting or step not in (-1, 1):
+            return
+        entries = self._item_entries()
+        if not entries:
+            return
+        self.item_index = max(0, min(len(entries) - 1, self.item_index + step))
+        self._item_list_start(len(entries))
+        self.feedback = ""
+        self.draw()
+
+    def _item_list_start(self, count=None):
+        if count is None:
+            count = len(self._item_entries())
+        if count <= VISIBLE_ITEM_ROWS:
+            self.item_scroll = 0
+            return 0
+        start = self.item_scroll
+        if self.item_index < start:
+            start = self.item_index
+        elif self.item_index >= start + VISIBLE_ITEM_ROWS:
+            start = self.item_index - VISIBLE_ITEM_ROWS + 1
+        start = max(0, min(start, count - VISIBLE_ITEM_ROWS))
+        self.item_scroll = start
+        return start
+
+    def _draw_item_tabs(self):
+        c, tag = self.canvas, self.TAG
+        supplies_on = self.item_tab == "supplies"
+        c.create_text(ITEM_TAB_SUPPLIES[1], ITEM_TAB_Y, text="SUPPLIES", anchor="e",
+                      fill="#ffe37e" if supplies_on else "#9adbe8", font=self.font(16), tags=tag)
+        c.create_text(ITEM_TAB_LOOT[0], ITEM_TAB_Y, text="LOOT", anchor="w",
+                      fill="#ffe37e" if not supplies_on else "#9adbe8", font=self.font(16), tags=tag)
+
+    def _draw_item_scroll_cues(self, start, count):
+        if count <= VISIBLE_ITEM_ROWS:
+            return
+        c, tag = self.canvas, self.TAG
+        last = min(count, start + VISIBLE_ITEM_ROWS)
+        c.create_text(ITEM_COUNT_X, 124, text=f"{start + 1}-{last} / {count}", anchor="e",
+                      fill="#9adbe8", font=self.font(16), tags=tag)
+        if start:
+            c.create_text(ITEM_SCROLL_X, 124, text="▲", fill="#8edce8",
+                          font=self.font(16), tags=tag)
+        if start + VISIBLE_ITEM_ROWS < count:
+            c.create_text(ITEM_SCROLL_X, 384, text="▼", fill="#8edce8",
+                          font=self.font(16), tags=tag)
+        track_top, track_bottom = ITEM_SCROLL_TRACK
+        c.create_rectangle(ITEM_SCROLL_X - 3, track_top, ITEM_SCROLL_X + 3, track_bottom,
+                           fill="#1e235f", outline="#585f94", tags=tag)
+        span = track_bottom - track_top
+        thumb = max(18, span * VISIBLE_ITEM_ROWS // count)
+        travel = max(1, count - VISIBLE_ITEM_ROWS)
+        thumb_top = track_top + (span - thumb) * start // travel
+        c.create_rectangle(ITEM_SCROLL_X - 3, thumb_top, ITEM_SCROLL_X + 3, thumb_top + thumb,
+                           fill="#8edce8", outline="", tags=tag)
 
     def _draw_items_or_status(self):
         c, tag = self.canvas, self.TAG
@@ -876,10 +1000,15 @@ class GameMenu:
         heading = "ITEMS" if self.detail == 0 else "STATUS"
         c.create_text(315, 96, text=heading, anchor="w", fill="#ffe37e", font=self.font(30, True), tags=tag)
         if self.detail == 0:
-            items = list(self.inventory().items())
+            self._draw_item_tabs()
+            items = self._item_entries()
             self._slot_boxes = []
             self._slot_box = None
-            first = self._item_list_start()
+            if items:
+                self.item_index = min(self.item_index, len(items) - 1)
+            else:
+                self.item_index = 0
+            first = self._item_list_start(len(items))
             for row, (name, count) in enumerate(items[first:first+VISIBLE_ITEM_ROWS]):
                 i = first + row
                 y = ITEM_ROW_TOP + row * ITEM_ROW_HEIGHT
@@ -889,6 +1018,7 @@ class GameMenu:
                     self._slot_box = box
                 marker = "▶ " if i == self.item_index and not self.item_targeting else "   "
                 c.create_text(384, y, text=marker + f"{name}  x{count}", anchor="w", fill="#ffffff", font=self.font(23), tags=tag)
+            self._draw_item_scroll_cues(first, len(items))
             hovered = next((box for index, box in self._slot_boxes if index == self.hover_index), None)
             if hovered is not None:
                 self.glint.play(hovered)
@@ -896,12 +1026,27 @@ class GameMenu:
                 self.glint.play(self._slot_box)
             else:
                 self.glint.stop()
-            if self.item_targeting:
+            if self.item_tab == "loot":
+                if items:
+                    name, count = items[self.item_index]
+                    c.create_text(620, 150, text=name.upper(), anchor="w", fill="#ffe37e",
+                                  font=self.font(20, True), tags=tag)
+                    c.create_text(620, 182, text=f"Owned  x{count}", anchor="w", fill="#80eaf5",
+                                  font=self.font(18), tags=tag)
+                    c.create_text(620, 220, text=loot_inspect(name), anchor="nw", width=240,
+                                  fill="#ffffff", font=self.font(18), tags=tag)
+                else:
+                    c.create_text(620, 180, text="No loot collected yet.", anchor="w",
+                                  fill="#ffffff", font=self.font(20), tags=tag)
+                hint = "LEFT/RIGHT tabs · inspect only · cannot use on party"
+            elif self.item_targeting:
                 start = max(0, self.member_index-3)
                 for row, target in enumerate(members[start:start+4]):
                     selected = start+row == self.member_index
                     c.create_text(600, 150+row*38, text=("▶ " if selected else "   ") + f"{target['name']} {target['hp']}/{stat_value(target, 'max_hp')}", anchor="w", fill="#ffe37e" if selected else "#ffffff", font=self.font(20), tags=tag)
-            hint = "Select an item." if not self.item_targeting else "UP/DOWN target · CONFIRM use · BACK items"
+                hint = "UP/DOWN target · CONFIRM use · BACK items"
+            else:
+                hint = "LEFT/RIGHT tabs · select an item."
         elif self.status_tab == "abilities":
             self.glint.stop()
             self._draw_status_abilities(member)

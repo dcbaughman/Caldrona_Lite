@@ -19,13 +19,19 @@ SUPPLY_ICONS = {
     "Pitch Torch": "goods/torch.png",
 }
 
-# Kill and steal drops sold to Merren. Echo Wing uses the polished feather;
-# silk drops reuse the existing linen thread spool; shale uses crystal shard.
+# Kill and steal drops sold to Merren, plus upcoming Waterway finds.
 MATERIAL_ICONS = {
-    "Spider Silk": "goods/linen_thread.png",
-    "Echo Wing": "goods/feather.png",
-    "Shale Chip": "goods/crystal_shard.png",
-    "Brood Silk": "goods/linen_thread.png",
+    "Spider Silk": "goods/spider_silk.png",
+    "Echo Wing": "goods/echo_wing.png",
+    "Shale Chip": "goods/shale_chip.png",
+    "Brood Silk": "goods/brood_silk.png",
+    "Toadstone": "goods/toadstone.png",
+}
+
+ANALECT_ICONS = {
+    "Quarry Analect": "goods/quarry_analect.png",
+    "Echo Analect": "goods/echo_analect.png",
+    "Selvar Analect": "goods/selvar_analect.png",
 }
 
 
@@ -44,9 +50,13 @@ def material_icon(name: str) -> Path | None:
     return _icon_path(MATERIAL_ICONS.get(name, ""))
 
 
+def analect_icon(name: str) -> Path | None:
+    return _icon_path(ANALECT_ICONS.get(name, ""))
+
+
 def item_icon(name: str) -> Path | None:
-    """Supply picture, or a loot-material picture when the name is a drop."""
-    return supply_icon(name) or material_icon(name)
+    """Supply picture, a loot-material picture, or an Analect picture."""
+    return supply_icon(name) or material_icon(name) or analect_icon(name)
 
 
 def gear_icon(item) -> Path | None:

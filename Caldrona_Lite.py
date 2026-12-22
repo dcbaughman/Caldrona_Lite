@@ -427,6 +427,7 @@ class CaldronaLite:
         self.game_menu.set_field_leader = self._set_field_leader
         self.game_menu.formation_changed = lambda: self._place_player(self.world_camera)
         self.game_menu.inventory = self._supply_inventory
+        self.game_menu.loot_inventory = self._loot_inventory
         self.game_menu.use_item = self._use_menu_item
         self.game_menu.gear_inventory = lambda: self.gear_inventory
         self.game_menu.gear_changed = self._gear_changed
@@ -480,6 +481,9 @@ class CaldronaLite:
             self.root.bind(f"<KeyPress-{key}>", self._key_down)
             self.root.bind(f"<KeyRelease-{key}>", self._key_up)
         self.root.bind("<Button-1>", self._click)
+        self.root.bind("<MouseWheel>", self._wheel)
+        self.root.bind("<Button-4>", self._wheel)
+        self.root.bind("<Button-5>", self._wheel)
         self.root.protocol("WM_DELETE_WINDOW", self._close)
         self._draw_menu()
         self._start_title_music()
@@ -1285,6 +1289,17 @@ class CaldronaLite:
         if self.pygame is not None and self.pygame.mixer.get_init():
             self.pygame.mixer.music.fadeout(350)
 
+    def _wheel(self, event: tk.Event) -> None:
+        if self.screen != "game" or not self.game_menu.active:
+            return
+        if getattr(event, "num", None) == 4 or getattr(event, "delta", 0) > 0:
+            step = -1
+        elif getattr(event, "num", None) == 5 or getattr(event, "delta", 0) < 0:
+            step = 1
+        else:
+            return
+        self.game_menu.scroll_items(step)
+
     def _click(self, event: tk.Event) -> None:
         x, y = self.canvas.logical_x(event.x), self.canvas.logical_y(event.y)
         if self.screen == "opening_trail":
@@ -1658,6 +1673,21 @@ class CaldronaLite:
     def _supply_inventory(self):
         return {name: self.potions if name == "Potion" else self.supplies.get(name, 0)
                 for name in (*SUPPLIES, *RARE_SUPPLIES)}
+
+    def _loot_inventory(self):
+        owned = {}
+        for name in BAZAAR_MATERIALS:
+            count = self.materials.get(name, 0)
+            if count:
+                owned[name] = count
+        for name, count in self.materials.items():
+            if count and name not in owned:
+                owned[name] = count
+        for name in ANALECTS:
+            count = self.analects.get(name, 0)
+            if count:
+                owned[name] = count
+        return owned
 
     def _use_menu_item(self, name, member):
         if not self._supply_inventory().get(name):
@@ -2815,7 +2845,7 @@ class CaldronaLite:
             self.astral_scene.navigate(direction if self._astral_direction_armed else None, now)
             self.astral_scene.update(now)
         elif self.screen == "game" and self.game_menu.active:
-            # Equipment, Crescendo, and Status use the shoulder buttons.
+            # Equipment, Crescendo, Status, and Items use the shoulder buttons.
             if shoulder_step:
                 self.game_menu.change_equipment_member(shoulder_step)
             self.game_menu.navigate(direction, now)

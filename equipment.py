@@ -96,7 +96,8 @@ CATALOG = {
                   icon="accessories/lucky_charm.png"),
         Equipment("quartz_pendant", "Quartz Pendant", "accessory", {"magic_defense": 1, "max_mp": 2}, "A stone that steadies magic.",
                   icon="accessories/quartz_pendant.png"),
-        Equipment("field_guard", "Field Guard", "shield", {"defense": 2}, "A light guard bound with spider silk."),
+        Equipment("field_guard", "Field Guard", "shield", {"defense": 2}, "A light guard bound with spider silk.",
+                  icon="armor/field_guard.png"),
         Equipment("quarry_mantle", "Quarry Mantle", "armor", {"defense": 3, "max_hp": 8}, "Tough cloth lined with brood silk.",
                   icon="armor/padded_gambeson.png"),
         Equipment("silkweave_coat", "Silkweave Coat", "armor", {"defense": 2, "magic_defense": 1},
@@ -113,7 +114,7 @@ CATALOG = {
                   icon="weapons/sunsteel_blade.png", basic_attack_fx="sword_strike", element="fire", weapon_type="sword"),
         Equipment("pickpocket_dirk", "Pickpocket Dirk", "weapon", {"strength": 3, "agility": 1},
                   "Improves Steal odds to 80 / 30 / 6 percent.", jobs=("Sollers",), basic_attack_fx="sword_strike",
-                  weapon_type="dagger"),
+                  weapon_type="dagger", icon="weapons/pickpocket_dirk.png"),
         Equipment("shalehorn_crook", "Shalehorn Crook", "weapon", {"strength": 3, "magic": 3, "max_mp": 3},
                   "A Saint's weapon carved from Shalehorn's fallen horn.", jobs=("Saint",), basic_attack_fx="blunt_impact",
                   weapon_type="staff"),
@@ -520,7 +521,7 @@ def _load_pack_equipment():
         CATALOG["spellbook"] = Equipment(
             "spellbook", "Spellbook", "shield", {},
             "A Saint's notes. Its magic bonus is stored and not applied.",
-            jobs=("Saint",),
+            jobs=("Saint",), icon="weapons/spellbook.png",
         )
 
 
