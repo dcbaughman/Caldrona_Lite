@@ -106,7 +106,7 @@ def action_motion(member, tag="attack"):
         return MOTIONS["sword"]
     if kind == "spear":
         return MOTIONS["pike"]
-    if kind in ("hammer", "axe", "hatchet"):
+    if kind in ("hammer", "axe", "hatchet", "boarding_axe"):
         return MOTIONS["mace"]
     return MOTIONS["fists"]
 
