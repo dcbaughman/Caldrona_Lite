@@ -3,9 +3,21 @@ from collections import Counter
 from dataclasses import dataclass
 
 from equipment import item_for
-from research import ECHO_ANALECT, QUARRY_ANALECT
+from research import ANALECTS, ECHO_ANALECT, QUARRY_ANALECT, SELVAR_ANALECT
 
 BAZAAR_MATERIALS = {"Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12}
+LOOT_DESCRIPTIONS = {
+    "Spider Silk": "Sticky silk gathered from Sunrest spiders.",
+    "Echo Wing": "A thin wing from an Echo Bat.",
+    "Shale Chip": "A flake of cavern shale.",
+    "Brood Silk": "Dense silk spun by the brood.",
+    "Toadstone": "A river-worn stone from the Waterways.",
+}
+ANALECT_DESCRIPTIONS = {
+    QUARRY_ANALECT: "Quarry notes. Study them in the Tome to research abilities.",
+    ECHO_ANALECT: "Echo notes. Study them in the Tome to research abilities.",
+    SELVAR_ANALECT: "Selvar notes bound from Larvel's rubbings. Study them in the Tome.",
+}
 # Gear, price, and cumulative materials sold to Merren.
 BAZAAR = {
     "field_guard": (24, {"Spider Silk": 3, "Shale Chip": 2}),
@@ -86,3 +98,16 @@ def roll_steal(profile, rng, enhanced=False):
 def loot_name(key):
     gear = item_for(key)
     return gear.name if gear else key
+
+
+def loot_inspect(name):
+    """Read-only Items-menu text: description plus sell value when Merren buys it."""
+    if name in BAZAAR_MATERIALS:
+        price = BAZAAR_MATERIALS[name]
+        note = LOOT_DESCRIPTIONS.get(name, name)
+        return f"{note} Sell to Merren for {price} gold."
+    if name in ANALECTS:
+        return ANALECT_DESCRIPTIONS.get(name, name) + " Not sold."
+    if name in LOOT_DESCRIPTIONS:
+        return LOOT_DESCRIPTIONS[name] + " Keep it for later trades."
+    return name
