@@ -11,7 +11,7 @@ import math
 from classes import RIQIZAURKEIS, current_job
 from combat_math import CRIT_MULTIPLIER, physical_damage
 from crescendo import add_progress
-from equipment import stat_value
+from equipment import stat_value, weapon_atk
 from stats import RETRI
 from research import PURIFY_CURES, RINSE_CURES
 from statuses import AILMENTS, curable
@@ -99,7 +99,8 @@ class KitMixin:
             if current_job(member) == "Seer" or self.statuses.has(("enemy", index), "sinking"):
                 armor = 0
         strength = stat_value(member, "strength", RETRI["strength"] + member.get("level", self.level) - 1)
-        return max(1, math.ceil(mult * physical_damage(strength, armor, self.rng.randint(240, 271), power)))
+        return max(1, math.ceil(mult * (physical_damage(strength, armor, self.rng.randint(240, 271), power)
+                                        + weapon_atk(member))))
 
     # ------------------------------------------------------------ CTB helpers
     def _delay(self, key):

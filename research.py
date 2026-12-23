@@ -43,6 +43,9 @@ class Lesson:
             return 2
         if self.effect in ("heal", "restore"):
             return 3
+        # Level-1 openers share Attack's rank so they win on damage-per-tick.
+        if self.level <= 1:
+            return 3
         return 6 if self.level >= 12 else 4
 
     @property
@@ -393,10 +396,29 @@ def kit_for(job):
     return tuple(entries[key] for key in KITS.get(job, ()))
 
 
-def initialize_research(member):
+def opening_skill(member):
+    """First lesson of the member's current path."""
+    job = current_job(member)
+    kit = kit_for(job) if job in KITS else ()
+    if kit:
+        return kit[0]
+    entries = LESSONS.get(job or "Unbound", LESSONS["Unbound"])
+    return next((lesson for lesson in entries if lesson.level <= 1 and lesson.effect == "physical"), entries[0])
+
+
+def grant_opening_skill(member):
+    """Teach the path opener without spending RP. Safe to call on old saves."""
     member.setdefault("rp", 2)
     member.setdefault("researched", [])
     member.setdefault("observations", [])
+    lesson = opening_skill(member)
+    if lesson is not None and lesson.id not in member["researched"]:
+        member["researched"].append(lesson.id)
+    return lesson
+
+
+def initialize_research(member):
+    grant_opening_skill(member)
 
 
 def record_observation(party, move):

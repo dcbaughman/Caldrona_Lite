@@ -9,7 +9,7 @@ import random
 import tkinter as tk
 from stats import RETRI, RETRI_HP_PER_LEVEL, grow
 from classes import OUTFIT_JOBS, current_job
-from equipment import equipment_crit_bonus, item_for, resist_fire, stat_bonus, stat_value, worn_id
+from equipment import equipment_crit_bonus, item_for, resist_fire, stat_bonus, stat_value, weapon_atk, worn_id
 from combat_math import critical_chance, critical_damage, physical_damage
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
 from shalehorn_fx import ShalehornEffects
@@ -39,6 +39,9 @@ from kit_effects import KitMixin
 from player_motion import PROJECTILE_OFFSETS, PlayerMotionArt, action_motion
 
 # Tune encounters here. Only successful tile moves call EncounterMeter.step().
+HITSTOP_HIT = 0.05
+HITSTOP_CRIT = 0.08
+SKIP_SPEED = 3
 ENCOUNTER_CHANCE = 0.08
 SAFE_STEPS = 12
 MAX_HP = RETRI["max_hp"]
@@ -306,7 +309,24 @@ class BattleModel(KitMixin):
         speeds = {("party", i): stat_value(p, "agility", RETRI["agility"]) for i, p in enumerate(self.party)}
         speeds.update({("enemy", i): foe.agility for i, foe in enumerate(self.enemies)})
         self.ctb = CTBQueue(speeds, self._ctb_alive)
+        self._grant_party_opening()
         self._prepare_ctb_actor()
+
+    def _grant_party_opening(self):
+        """Hold faster enemies until every living ally has had an opening turn."""
+        party_ready = [self.ctb.ready[key] for key in self.ctb.ready
+                       if key[0] == "party" and self._ctb_alive(key)]
+        if not party_ready:
+            return
+        floor = max(party_ready)
+        delayed = False
+        for key, ready in list(self.ctb.ready.items()):
+            if key[0] == "enemy" and self._ctb_alive(key) and ready <= floor:
+                self.ctb.ready[key] = floor + 1
+                delayed = True
+        if delayed:
+            self.ctb.tick = 0
+            self.ctb.current = self.ctb._select()
 
     def _ctb_alive(self, key):
         side, index = key
@@ -614,7 +634,7 @@ class BattleModel(KitMixin):
         member = self.party[self.actor]
         strength = stat_value(member, "strength", RETRI["strength"] + member.get("level", self.level) - 1)
         armor = 0 if current_job(member) == "Seer" else self.enemy.armor
-        return physical_damage(strength, armor, self.rng.randint(240, 271), power)
+        return physical_damage(strength, armor, self.rng.randint(240, 271), power) + weapon_atk(member)
 
     def supply_count(self, name):
         return self.potions if name == "Potion" else self.supplies.get(name, 0)
@@ -666,7 +686,7 @@ class BattleModel(KitMixin):
             if current_job(member) == "Saint":
                 member["hp"] = min(stat_value(member, "max_hp"), member["hp"] + 3)
                 self.hp = self.party[0]["hp"]
-            self.message = f"{member['name']} braces for the next blow."
+            self.message = f"{member['name']} braces until their next turn."
         elif action in SUPPLIES or action in RARE_SUPPLIES:
             if not self.supply_count(action):
                 self.message = f"No {action} left. Choose another action."
@@ -1427,6 +1447,11 @@ class BattleScene:
         self.canvas, self.font = canvas, font
         self.portrait = portrait
         self.member_portrait = None
+        self.play_sfx = lambda name: None
+        self.skip_held = False
+        self._hitstop_until = 0
+        self._hitstop_shift = 0
+        self._impact_cued = False
         self.reward_portraits = {}
         self._turn_icons = {}
         self.frozen_fx = FrozenOverlay(canvas, assets)
@@ -1840,6 +1865,7 @@ class BattleScene:
                 if self._enemy_variant is None:
                     self._enemy_variant = lesson_variant(lesson, {"job": "Seer", "attuned_stone": "first_stone"})
             self.phase, self.phase_at = "enemy_action", now
+            self._reset_impact()
             if isinstance(m,ShalehornBattle):self.shalehorn_fx.start(self,now,m.boss_move)
             self._sync_party_sprites()
         else:
@@ -2123,7 +2149,46 @@ class BattleScene:
                     column = 1 - column
                 self.selection = row * 2 + column
             self.repeat_at = now + 0.22
+            if self.ability_menu:
+                self._show_ability_highlight()
             self.draw_status()
+
+    def _reset_impact(self):
+        self._hitstop_until = 0
+        self._hitstop_shift = 0
+        self._impact_cued = False
+
+    def _paced_now(self, now):
+        if self.skip_held and self.phase in ("hero_action", "enemy_action", "ability_fx",
+                                             "frozen_action", "status_tick", "last_brood"):
+            return self.phase_at + (now - self.phase_at) * SKIP_SPEED
+        return now
+
+    def _impact_clock(self, now, impact_at, missed=False):
+        clock = self._paced_now(now)
+        if clock >= impact_at and not self._impact_cued:
+            self._impact_cued = True
+            critical = bool(self.model.critical_hits)
+            self.play_sfx("crit" if critical else "miss" if missed else "hit")
+            pause = HITSTOP_CRIT if critical else HITSTOP_HIT
+            # Only freeze when this tick actually lands on the impact.
+            if clock - impact_at <= pause:
+                self._hitstop_until = now + pause
+                self._hitstop_shift = clock
+        if self._hitstop_until and now < self._hitstop_until:
+            return self._hitstop_shift
+        return clock
+
+    def _show_ability_highlight(self):
+        entries = self._menu_abilities()
+        if self.selection >= len(entries):
+            self.model.message = "Choose magic." if self.ability_page == "Magic" else "Choose an ability."
+            return
+        ability = entries[self.selection]
+        rank = getattr(ability, "action_rank", 4)
+        cost = getattr(ability, "mp", 0)
+        description = getattr(ability, "description", "")
+        self.model.message = f"{ability.name}  MP {cost}  Rank {rank}. {description}".strip()
 
     def confirm(self, now):
         if self.phase == "result":
@@ -2159,6 +2224,7 @@ class BattleScene:
             else:
                 self.attack_fx = strike_variant(member)
             self.phase, self.phase_at = "hero_action", now
+            self._reset_impact()
             self._draw_actor_motion(0, self._motion_timing(self.attack_fx)[1])
             self.draw_status()
             return None
@@ -2170,6 +2236,7 @@ class BattleScene:
                 self._sync_party_sprites()
                 self.item_menu, self.selection = False, 2
                 self.phase, self.phase_at = "hero_action", now
+                self._reset_impact()
             self.draw_status()
             return None
         if self.phase == "command":
@@ -2180,7 +2247,7 @@ class BattleScene:
                 self.ability_page = self.COMMANDS[self.selection]
                 self.ability_menu, self.selection = True, 0
                 self.chosen_ability = None
-                self.model.message = "Choose magic." if self.ability_page == "Magic" else "Choose an ability."
+                self._show_ability_highlight()
                 self.draw_status()
                 return None
             if not self.item_menu and self.COMMANDS[self.selection] == "Attack":
@@ -2213,6 +2280,9 @@ class BattleScene:
                 self._sync_party_sprites()
                 self.phase = "hero_action"
                 self.phase_at = now
+                self._reset_impact()
+                if action == "Guard":
+                    self.play_sfx("guard")
             self.draw_status()
         return None
 
@@ -2298,6 +2368,7 @@ class BattleScene:
         self.chosen_ability = None
         self.phase = "ability_fx" if self._ability_presented else "hero_action"
         self.phase_at = now
+        self._reset_impact()
         if self._ability_presented:
             self._draw_ability_frame(0)
         self.draw_status()
@@ -2551,6 +2622,7 @@ class BattleScene:
         if self.phase == "wyvern_reveal":
             self._update_wyvern_reveal(now)
             return
+        action_now = self._paced_now(now)
         if self.phase != "result":
             dx, dy = self._camera_offset
             elapsed = max(0, now - self.glow_started)
@@ -2600,7 +2672,7 @@ class BattleScene:
             self._animate_last_brood(now)
             return
         if self.phase == "frozen_action":
-            if now-self.phase_at >= .6:self._end_action(now)
+            if action_now-self.phase_at >= .6:self._end_action(now)
             return
         if self.phase == "status_tick":
             self.canvas.delete("status_damage")
@@ -2615,13 +2687,20 @@ class BattleScene:
                 color = "#ff9d55" if scorch else "#e4b5fc" if release else "#89d67b"
                 self.canvas.create_text(x,y-lift-int((now-self.phase_at)*24),text=f"-{loss}",fill=color,
                                         font=self.font(24,True),tags=(self.TAG,"status_damage"))
-            if now-self.phase_at >= (.85 if self.model.reliquary_release else .55):
+            if action_now-self.phase_at >= (.85 if self.model.reliquary_release else .55):
                 self.canvas.delete("status_damage")
                 self.canvas.delete("night_magic")
                 self._finish_action(now)
             return
         if self.phase == "ability_fx":
-            elapsed_ms = (now - self.phase_at) * 1000
+            contact = (self.crescendo_fx.cue.contact_ms if self.crescendo_fx.cue
+                       else self.ability_contact_ms) / 1000
+            missed = self.model.damage <= 0 and "miss" in self.model.message.lower()
+            if self.model.damage > 0 or missed or self.model.crescendo_hits:
+                elapsed = self._impact_clock(now, self.phase_at + contact, missed=missed) - self.phase_at
+            else:
+                elapsed = self._paced_now(now) - self.phase_at
+            elapsed_ms = elapsed * 1000
             duration = self.ability_duration_ms
             fx = self.crescendo_fx
             if fx.cue and not fx.impact_shown and elapsed_ms >= fx.cue.contact_ms:
@@ -2629,15 +2708,16 @@ class BattleScene:
                 self.draw_status()
             self._draw_ability_frame(elapsed_ms)
             self._draw_ailments(now)
-            if elapsed_ms < duration:
+            if elapsed_ms < duration or (self._hitstop_until and now < self._hitstop_until):
                 return
             self._clear_fx()
             self.phase = "hero_action"
             self.phase_at = now
+            self._reset_impact()
             return
         if self.phase not in ("hero_action", "enemy_action"):
             return
-        elapsed = now - self.phase_at
+        elapsed = self._paced_now(now) - self.phase_at
         if self.phase == "hero_action" and not (self.model.effect == "Crescendo" or
                                                 self.model.effect == "Ability" and self._ability_presented):
             self._draw_healing(elapsed)
@@ -2665,7 +2745,14 @@ class BattleScene:
                 point = self._attack_fx_point(self.attack_fx, elapsed_ms - delay, (ex, ey))
                 self._show_fx(self.attack_fx, elapsed_ms - delay, point)
         hit_at = self.attack_contact_ms / 1000 if attacking else 0
+        if attacking or enemy_attacking:
+            impact_delay = hit_at if attacking else (boss_fx.hit_delay if boss_fx else wyvern_timing[0] if wyvern_timing else 0)
+            missed = (self.model.damage <= 0 and not any(self.model.hits.values())
+                      if enemy_attacking else self.model.damage <= 0)
+            clock = self._impact_clock(now, self.phase_at + impact_delay, missed=missed)
+            elapsed = clock - self.phase_at
         hit_elapsed = elapsed - hit_at
+        enemy_hit_elapsed = elapsed - (boss_fx.hit_delay if boss_fx else wyvern_timing[0] if wyvern_timing else 0)
         if attacking and hit_elapsed >= 0:
             height = self.enemy_poses[index].height()
             y = max(36, ey-max(50, height // 2 + 12))-int(hit_elapsed*25)
@@ -2711,7 +2798,7 @@ class BattleScene:
             effect_end = delay + (self.attack_fx.total_ms if self.attack_fx else 0)
             pose_end = release + self.player_motion.release_duration_ms
             duration = max(duration, effect_end / 1000, pose_end / 1000)
-        if elapsed < duration:
+        if elapsed < duration or (self._hitstop_until and now < self._hitstop_until):
             return
         c.coords(active_item, *self._party_position(i))
         c.delete("damage_number")

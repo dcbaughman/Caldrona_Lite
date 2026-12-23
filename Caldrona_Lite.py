@@ -31,7 +31,7 @@ from windehus_town import WindehusTown
 from save_menu import SaveMenu
 from save_game import FIELDS as SAVE_FIELDS, SaveError, validate as validate_save
 from abilities import attune, remember
-from research import ANALECTS, initialize_research, rename_researched
+from research import ANALECTS, grant_opening_skill, initialize_research, rename_researched
 from loot import BAZAAR, BAZAAR_MATERIALS, loot_name
 from tome import TomeScene
 from web_art import floor_web_tiles, gate_web
@@ -44,7 +44,7 @@ from party_walk import DIRECTIONS, PartyTrail, facing, field_order
 from opening_trail import OpeningTrail
 from stats import RETRI, member, grow, restore_party
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
-from equipment import STARTING_GEAR, item_for, stat_value
+from equipment import STARTING_GEAR, equip_starters, item_for, stat_value
 from battle import (BattleModel, BattleScene, BattleTransition, EncounterMeter,
                     DenMotherBattle, EmberWyvernBattle, MAX_HP, MAX_POTIONS, gain_xp, SHALEHORN, ShalehornBattle,
                     cave_encounter, depths_encounter, grassland_encounter)
@@ -1275,6 +1275,11 @@ class CaldronaLite:
             self._music_track = None
             self.notice = f"Music could not start: {path.name}"
 
+    def _play_battle_sfx(self, name):
+        path = ASSETS / "audio" / f"battle-{name}.wav"
+        if path.is_file():
+            self._play_sfx(path, volume=.55)
+
     def _play_sfx(self,path,volume=.75):
         if self.pygame is None:return
         try:
@@ -1462,11 +1467,12 @@ class CaldronaLite:
         self.level, self.xp = 1, 0
         self.party = [member("Retri", RETRI)]
         initialize_research(self.party[0])
+        self.gear_inventory = dict(STARTING_GEAR)
+        equip_starters(self.party[0], self.gear_inventory, self.party)
         self.analects = {}
         self.materials = {}
         self.materials_sold = {}
         self.bazaar_bought = set()
-        self.gear_inventory = dict(STARTING_GEAR)
         self.temur_story = "searching" if from_trail else "opening" if opening else "waiting"
         self.temur_tile = (10, 7)
         self.temur_image = self._load_world_actor(ASSETS / "temur-world-v4.png")
@@ -1543,6 +1549,7 @@ class CaldronaLite:
                                       lambda: self.dialogue.portrait(RETRI_PORTRAIT, RETRI_PORTRAIT_REGION))
             self.battle.member_portrait = self.game_menu.party_portrait
             self.battle.level_roster = lambda: self.party
+            self.battle.play_sfx = self._play_battle_sfx
             self.battle_transition = BattleTransition(self.canvas)
             self.feather_image = tk.PhotoImage(master=self.root, file=str(ASSETS / "battle" / "feather-v2.png")).zoom(3)
         self.chunk_cache: dict[tuple[int, int], tk.PhotoImage] = {}
@@ -1653,6 +1660,7 @@ class CaldronaLite:
             if current_job(person) == RIQIZAURKEIS:
                 person["job"] = RIQIZAURKEIS
             rename_researched(person)
+            grant_opening_skill(person)
             if person["hp"] <= 0:
                 person.pop("ailments", None)
                 person.pop("crescendo_charge", None)
@@ -1715,6 +1723,10 @@ class CaldronaLite:
             initialize_research(member)
             member["active"] = sum(p.get("active", True) for p in self.party) < 3
             self.party.append(member)
+            before_mp = member.get("mp")
+            equip_starters(member, self.gear_inventory, self.party)
+            if before_mp is not None and before_mp == member.get("max_mp"):
+                member["mp"] = stat_value(member, "max_mp")
 
     def _field_party(self):
         if self.grass_intro_active:
@@ -2228,8 +2240,13 @@ class CaldronaLite:
             retri = next((p for p in self.party if p["name"] == "Retri"), self.party[0])
             self.level, self.xp = retri.get("level", 1), retri.get("xp", 0)
             for member in model.party:
-                if member["hp"] > 0:
-                    member["hp"] = min(stat_value(member, "max_hp"), member["hp"] + 8)
+                maximum = stat_value(member, "max_hp")
+                if member["hp"] <= 0:
+                    member["hp"] = max(1, maximum // 4)
+                    member.pop("ailments", None)
+                else:
+                    member["hp"] = min(maximum, member["hp"] + 8)
+                member["mp"] = min(stat_value(member, "max_mp"), member.get("mp", 0) + 2)
             self.hp = next((p["hp"] for p in model.party if p["name"] == "Retri"), self.party[0]["hp"])
             if isinstance(model, ShalehornBattle):
                 self.boss_cleared = self.stone_reveal = True
@@ -2243,7 +2260,8 @@ class CaldronaLite:
             self.in_chamber = False
             self.x, self.y = self.cave.spawn
             restore_party(self.party, clear_ailments=True)
-            self.hp, self.potions = self.party[0]["hp"], MAX_POTIONS
+            self.gold = self.gold // 2
+            self.hp, self.potions = self.party[0]["hp"], model.potions
         else:
             self.hp = next((p["hp"] for p in model.party if p["name"] == "Retri"), self.hp)
             self.potions = model.potions
@@ -2830,6 +2848,8 @@ class CaldronaLite:
             self._update_den_intro(now)
         elif self.screen == "battle":
             self.battle.navigate(direction, now)
+            self.battle.skip_held = ("return" in self.keys or "space" in self.keys
+                                     or "confirm" in self.pad_keys)
             previous_phase = self.battle.phase
             self.battle.update(now)
             if previous_phase != "result" and self.battle.phase == "result" and self.battle.model.outcome == "victory":

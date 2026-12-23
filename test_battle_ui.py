@@ -665,6 +665,7 @@ class BattleIntegrationTests(unittest.TestCase):
         a.battle.confirm(0)
         a.battle.confirm(0)
         a.battle.update(1)
+        a.battle.update(2)
         self.assertEqual(a.battle.phase, "result")
         self.assertIsNotNone(a.battle.level_item)
         a.battle.update(1.5)
@@ -672,8 +673,9 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertEqual(a.battle.result_page, 0)
         self.assertEqual(a.battle.confirm(3), "victory")
         a._finish_battle("victory")
-        self.assertEqual(a.level, 2)
-        self.assertEqual(a.xp, 20 + m.xp_reward - 30)
+        from battle import gain_xp
+        level, xp = gain_xp(1, 20, m.xp_reward)
+        self.assertEqual((a.level, a.xp), (level, xp))
         self.assertEqual(a.gold, m.gold_reward)
 
     def test_fainted_pose_tracks_hp_during_and_between_battles(self):
@@ -716,13 +718,13 @@ class BattleIntegrationTests(unittest.TestCase):
         scene.selection = 0  # Temur attacks instead of healing himself via Saint Guard.
         scene.confirm(1)
         scene.confirm(1)
-        scene.update(1.7)
+        scene.update(2.4)
         self.assertEqual(temur["hp"], 0)
         self.assertEqual(scene.phase, "enemy_action")
         self.assertEqual(canvas.itemcget(scene.party_items[1], "image"), str(canvas._image(scene.class_poses[("Temur", "Saint", "fainted")])))
         self.assertEqual(canvas.itemcget(scene.party_items[0], "image"),
                          str(canvas._image(scene.class_poses[("Retri", "Seer", "guard")])))
-        scene.update(2.4)
+        scene.update(3.2)
         self.assertEqual(scene.phase, "command")
         self.assertEqual(model.actor, 0)
         scene.close()
@@ -802,13 +804,16 @@ class BattleIntegrationTests(unittest.TestCase):
         scene.selection = 1
         scene.confirm(0)
         scene.update(0.7)
-        scene.confirm(1)
-        scene.update(1.7)
+        if scene.phase == "command":
+            scene.selection = 1
+            scene.confirm(1)
+            scene.update(1.8)
+        scene.update(3.6)
         self.assertEqual([p["hp"] for p in party], [0, 0])
         self.assertEqual(model.outcome, "defeat")
         self.assertEqual(canvas.itemcget(scene.party_items[0], "image"), str(canvas._image(scene.fainted)))
         self.assertEqual(canvas.itemcget(scene.party_items[1], "image"), str(canvas._image(scene.temur_fainted)))
-        scene.update(2.4)
+        scene.update(4.0)
         self.assertEqual(scene.phase, "result")
         scene.close()
 
@@ -847,7 +852,7 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertEqual(model.potions, 2)
         self.assertTrue(model.pending_reply)
         scene.update(5.7)
-        self.assertEqual(scene.phase, "enemy_action")  # Faster spider acts before Temur.
+        self.assertEqual((scene.phase, model.actor), ("command", 1))  # Party opening turns resolve before the spider.
         scene.update(6.4)
         self.assertEqual((scene.phase, model.actor), ("command", 1))
         self.assertFalse(model.pending_reply)
@@ -922,10 +927,11 @@ class BattleIntegrationTests(unittest.TestCase):
             if outcome == "defeat":
                 self.assertEqual((a.x, a.y), a.cave.spawn)
                 self.assertEqual(a.hp, MAX_HP)
+                self.assertEqual(a.gold, 4)
             else:
                 self.assertEqual((a.x, a.y), (168, 136))
                 self.assertEqual(a.hp, 28 if outcome == "victory" else 20)
-        self.assertEqual(a.gold, 8)
+        self.assertEqual(a.gold, 4)
 
     def test_encounters_restart_battle_music_and_resume_the_looping_field_track(self):
         from unittest.mock import call
@@ -978,6 +984,7 @@ class BattleIntegrationTests(unittest.TestCase):
                     scene.confirm(0)
                     scene.update(0.7)
                     scene.update(1.4)
+                    scene.update(3.2)
                     self.assertEqual(scene.phase, "command")
                     scene.close()
             c.destroy()

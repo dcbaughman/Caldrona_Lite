@@ -98,7 +98,7 @@ class NightMagicTests(unittest.TestCase):
         state["party"][0].update(job="Black Reliquary", researched=["reliquary_return_the_wound"])
         app._load_journey(validate(state))
         self.assertEqual(app.party[0]["job"], RIQIZAURKEIS)
-        self.assertEqual(app.party[0]["researched"], ["reliquary_retribution"])  # renamed on load
+        self.assertEqual(app.party[0]["researched"], ["reliquary_retribution", "reliquary_mourners_veil"])  # renamed, opener granted
 
     def test_black_thread_prompts_for_two_distinct_battle_targets(self):
         case = test_battle_ui.BattleIntegrationTests()

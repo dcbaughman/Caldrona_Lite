@@ -64,6 +64,7 @@ class CTBTests(unittest.TestCase):
         self.assertEqual(m.action_rank,3)
         ranks={x.id:x.action_rank for x in LESSONS['Seer']}
         self.assertEqual(ranks['seer_gale'],4);self.assertEqual(ranks['seer_astral_flood'],6)
+        self.assertEqual(LESSONS['Unbound'][0].action_rank, 3)
 
 class CTBIntegrationTests(unittest.TestCase):
     def setUp(self):
@@ -74,12 +75,15 @@ class CTBIntegrationTests(unittest.TestCase):
         actor=member('Retri',RETRI);actor.update(hp=600,max_hp=600,agility=0)
         foes=[replace(ENEMIES[0],agility=44,attack=(1,1)) for _ in range(3)]
         model=BattleModel(foes,party=[actor]);self.scene.start(model,0)
+        self.assertEqual(self.scene.phase,'command')
+        self.assertEqual(model.ctb.current,('party',0))
+        labels=[self.scene.canvas.itemcget(i,'text') for i in self.scene.canvas.find_withtag('battle_turn_queue') if self.scene.canvas.type(i)=='text']
+        self.assertTrue({'MON A','MON B','MON C'}<=set(labels))
+        self.scene.selection=1;self.scene.confirm(0);self.scene.update(1)
         attackers=[]
         for n in range(3):
             self.assertEqual(self.scene.phase,'enemy_action');attackers.append(model.attacker)
-            labels=[self.scene.canvas.itemcget(i,'text') for i in self.scene.canvas.find_withtag('battle_turn_queue') if self.scene.canvas.type(i)=='text']
-            self.assertTrue({'MON A','MON B','MON C'}<=set(labels))
-            self.scene.update((n+1)*.7)
+            self.scene.update(3+2*n)
         self.assertEqual(attackers,[0,1,2])
         self.assertGreaterEqual(model.ctb.completed,3)
 
