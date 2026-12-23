@@ -148,7 +148,11 @@ class PolishedItemIconTests(unittest.TestCase):
         self.assertEqual(_sha256(supply_icon("Ether")), POLISHED_SHA256["potions/mana_potion.png"])
         self.assertEqual(_sha256(supply_icon("Remedy")), POLISHED_SHA256["potions/antidote_potion.png"])
         self.assertEqual(_sha256(supply_icon("Pitch Torch")), POLISHED_SHA256["goods/torch.png"])
-        self.assertEqual(set(MATERIAL_ICONS), set(BAZAAR_MATERIALS))
+        self.assertTrue(set(BAZAAR_MATERIALS) <= set(MATERIAL_ICONS))
+        self.assertEqual(MATERIAL_ICONS["Spider Silk"], "goods/spider_silk.png")
+        self.assertEqual(MATERIAL_ICONS["Echo Wing"], "goods/echo_wing.png")
+        self.assertEqual(MATERIAL_ICONS["Shale Chip"], "goods/shale_chip.png")
+        self.assertEqual(MATERIAL_ICONS["Brood Silk"], "goods/brood_silk.png")
         for name in BAZAAR_MATERIALS:
             path = material_icon(name)
             self.assertIsNotNone(path, name)
