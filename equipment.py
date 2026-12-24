@@ -423,8 +423,10 @@ def _basic_attack_effect(row):
     if existing:
         return existing
     kind = row["weapon_type"]
-    if kind == "thrown knife":
+    if kind in ("thrown knife", "grapple"):
         return "thrown_blade"
+    if kind == "scythe":
+        return "sword_strike"
     if kind in ("focus", "focus (off-hand)", "scepter") or row["id"] == "scrying_orb_staff":
         return "focus_pulse"
     if kind in ("wand", "rod") or (kind == "staff" and "Seer" in row["classes"]):
@@ -774,6 +776,60 @@ def _load_promoted_stored_weapons():
             CATALOG[item.id] = item
 
 
+# Class weapons 2026-12-24: Riqizaurkeis scythes, Corsair bucklers and grapples,
+# by id in file order. Each item is locked to its job. Kept apart from
+# SIGNATURE so the 36-piece lineup and class_kit stay as they were.
+CLASS_WEAPONS_20261224: dict[str, Equipment] = {}
+
+
+def _load_class_weapons_20261224():
+    """Add the 12 wired items from ``data/class_weapons_20261224.json``.
+
+    No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are stored
+    suggestions. Hooks are stored and not applied. Lite has no two-handed
+    rule, so scythes and grapples use the weapon slot like any weapon.
+    Bucklers use the existing shield (off-hand) slot.
+    """
+    path = Path(__file__).resolve().parent / "data" / "class_weapons_20261224.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Class weapon id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],),
+                                                   "basic_attack_fx": row.get("basic_attack_fx")})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=_parse_hook(hook),
+            lineup_id=row["id"],
+        )
+        if item.slot not in ("weapon", "shield"):
+            raise RuntimeError(f"{row['id']} slot {item.slot} is not weapon or shield")
+        CATALOG[item.id] = item
+        CLASS_WEAPONS_20261224[item.id] = item
+
+
 _load_pack_equipment()
 _load_signature_lineup()
 _load_weapons_batch_20261221()
@@ -782,3 +838,4 @@ _load_riqizaurkeis_gear()
 _load_weapons_batch_20261205()
 _load_weapons_batch_20261215()
 _load_promoted_stored_weapons()
+_load_class_weapons_20261224()

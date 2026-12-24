@@ -90,6 +90,10 @@ def action_motion(member, tag="attack"):
     kind = item.weapon_type.strip().lower()
     if kind in ("sword", "greatsword", "staff", "pike", "halberd", "bow", "whip"):
         return MOTIONS[kind]
+    if kind == "scythe":
+        return MOTIONS["staff"]
+    if kind == "grapple":
+        return MOTIONS["whip"]
     if kind == "great sword":
         return MOTIONS["greatsword"]
     if kind in ("longbow", "shortbow"):
