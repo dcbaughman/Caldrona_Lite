@@ -1,0 +1,56 @@
+{
+  "seer_gale": {
+    "untinted": {
+      "json": "element_moves/seer_gale/effect.json",
+      "frames_dir": "element_moves/seer_gale/frames"
+    }
+  },
+  "tidecaller_hoarfrost": {
+    "untinted": {
+      "json": "element_moves/tidecaller_hoarfrost/effect.json",
+      "frames_dir": "element_moves/tidecaller_hoarfrost/frames"
+    }
+  },
+  "corsair_powder_flash": {
+    "untinted": {
+      "json": "element_moves/corsair_powder_flash/effect.json",
+      "frames_dir": "element_moves/corsair_powder_flash/frames"
+    }
+  },
+  "weaver_winter_weft": {
+    "untinted": {
+      "json": "element_moves/weaver_winter_weft/effect.json",
+      "frames_dir": "element_moves/weaver_winter_weft/frames"
+    }
+  },
+  "sollers_fox_fire": {
+    "untinted": {
+      "json": "element_moves/sollers_fox_fire/effect.json",
+      "frames_dir": "element_moves/sollers_fox_fire/frames"
+    }
+  },
+  "reliquary_open_grave": {
+    "untinted": {
+      "json": "element_moves/reliquary_open_grave/effect.json",
+      "frames_dir": "element_moves/reliquary_open_grave/frames"
+    }
+  },
+  "saint_votive_flame": {
+    "untinted": {
+      "json": "element_moves/saint_votive_flame/effect.json",
+      "frames_dir": "element_moves/saint_votive_flame/frames"
+    }
+  },
+  "ensifer_crosswind": {
+    "untinted": {
+      "json": "element_moves/ensifer_crosswind/effect.json",
+      "frames_dir": "element_moves/ensifer_crosswind/frames"
+    }
+  },
+  "warden_bedrock": {
+    "untinted": {
+      "json": "element_moves/warden_bedrock/effect.json",
+      "frames_dir": "element_moves/warden_bedrock/frames"
+    }
+  }
+}
