@@ -4,16 +4,19 @@ The road north from the Sunrest grasslands comes in at the south edge. The map i
 terraces joined by stairs through stone retaining walls:
     the mill ridge (north)      the great tower mill and three houses along a dirt lane
     the inn square (middle)     the inn, a dark flagstone market square with the well, two shops
-    the road field (south)      the road in from Sunrest, the bakery, a fenced hay field
+    the road field (south)      the road in from Sunrest, the bakery and its kitchen garden, a fenced
+                                hay field
+
+Every side is closed where you can see why: the wood comes down round the ridge and along both flanks
+(WOODS), and a garden wall with a hedge behind it runs along the south, open only at the gateposts,
+where the road leaves. test_windehus.py checks there is no edge the party can walk up to and stop at.
 
 ground_ops() is the flat layer and things() everything standing on it, back to front;
 draw_ops() is both in order, for the art preview. The game bakes the flat layer into its world
 chunks and sorts the party in among the things (windehus_town.py). floor() is where the party
 can stand.
 """
-from math import cos, sin
-
-WIDTH, HEIGHT = 40, 36
+WIDTH, HEIGHT = 40, 38
 TILE = 16
 PAVINGS = ("dirt", "cobble", "brick", "flag")   # later pavings lie over earlier ones at shared edges
 CODES = {"dirt": "d", "cobble": "c", "brick": "b", "flag": "f"}   # the letters used in the ground map
@@ -36,7 +39,7 @@ MILL_SAILS = "windmill-sails-0"
 # The road from Sunrest meets the town's south edge on these columns. Stepping south off them
 # leads back to the grasslands; a party coming up the road arrives on ARRIVAL.
 ROAD_OUT = (18, 19, 20, 21)
-ARRIVAL = (19, 35)
+ARRIVAL = (19, 37)
 # What the party cannot walk through. A building, and a prop that is all ground (a well, a
 # stall, a hay mound), fills its whole tile rect. Other props and trees stand on their bottom
 # row only; the rows above are behind them. Flowers are walked over. The mill tower stands on
@@ -44,6 +47,20 @@ ARRIVAL = (19, 35)
 # at its foot.
 DEEP_PROPS = ("well", "stall-red", "stall-blue", "haystack")
 MILL_TOWER = range(2, 7)
+
+
+def _woods():
+    """The wood round the town: over the ridge behind the houses, and down both flanks between the
+    terraces' walls. prepare_town_edges.py plants it."""
+    rows = [(y, 0, WIDTH) for y in (0, 1)]                                     # the crest, behind the mill too
+    rows += [(2, 0, 27), (2, 36, WIDTH)]
+    rows += [(3, 0, 5), (3, 10, 16), (3, 22, 26), (3, 37, WIDTH), (4, 0, 3), (4, 12, 15), (4, 37, WIDTH), (5, 37, WIDTH)]
+    for top, bottom in ((3, 14), (16, 26), (28, HEIGHT)):
+        rows += [(y, x0, x1) for y in range(top, bottom) for x0, x1 in ((0, 2), (WIDTH - 2, WIDTH))]
+    return frozenset((x, y) for y, x0, x1 in rows for x in range(x0, x1))
+
+
+WOODS = _woods()
 
 
 def _grid(value):
@@ -67,7 +84,7 @@ def _layout():
     _fill(struct, 19, 14, 21, 16, "S")
     # The inn square: a cobbled high street, the flagstone market square, a brick inn yard.
     _fill(ground, 19, 16, 21, 18, "c")
-    _fill(ground, 1, 22, 39, 24, "c")
+    _fill(ground, 2, 22, 38, 24, "c")
     _fill(ground, 12, 17, 28, 25, "f")
     _fill(ground, 2, 22, 10, 24, "b")
     _fill(ground, 17, 24, 23, 26, "c")
@@ -85,7 +102,18 @@ def _layout():
     _fill(struct, 26, 34, 38, 35, "F")
     for y in range(30, 34):
         struct[y][26] = struct[y][37] = "|"
+    # The bakery's kitchen garden: beds between two low walls under the terrace, a path in through the
+    # gap in the front one.
+    _fill(ground, 11, 29, 12, 34, "d")
     _fill(struct, 9, 33, 15, 34, "w")
+    struct[33][11] = None
+    for y in range(28, 33):
+        struct[y][9] = struct[y][14] = "u"
+    # The south side: a garden wall with a hedge behind it, open where the road goes out.
+    for x0, x1 in ((2, 17), (23, WIDTH - 2)):
+        _fill(struct, x0, 36, x1, 37, "w")
+        _fill(struct, x0, 37, x1, 38, "h")
+    struct[37][17] = struct[37][22] = "h"                         # and on behind the gateposts
     return ground, struct
 
 
@@ -96,35 +124,31 @@ GROUND, STRUCT = _layout()
 # its first flame frame; the renderer flickers it through the rest.
 OBJECTS = (
     # Ridge: a wood along the top, the houses on the lane, the mill at the east end.
-    ("pine", 0, 3, 4), ("pine", 2, 6, 5), ("pine", 13, 3, 4), ("pine", 20, 4, 4), ("pine", 24, 3, 4),
-    ("pine", 7, 4, 4), ("bush", 18, 4), ("flowers-2", 11, 5), ("stump", 16, 3),
+    ("pine", 2, 6, 4), ("pine", 20, 5, 4), ("pine", 7, 4, 3), ("bush", 18, 4), ("flowers-2", 11, 5),
+    ("stump", 17, 4),
     ("windmill", 27, 11), ("cottage", 4, 11), ("house-slate", 9, 11), ("house-red", 15, 11),
-    ("haystack", 24, 11), ("pine", 0, 12, 4), ("pine", 1, 13, 3), ("pine", 22, 10, 5), ("pine", 36, 11, 4),
-    ("pine", 38, 8, 4), ("pine", 38, 13, 3), ("azalea-0", 24, 13), ("bush", 2, 13), ("barrel", 8, 11),
+    ("haystack", 24, 11), ("pine", 22, 10, 4), ("pine", 36, 11, 4), ("azalea-0", 24, 13), ("bush", 2, 13), ("barrel", 8, 11),
     ("crate", 14, 11), ("flowers-0", 21, 11), ("flowers-2", 25, 7),
     # Inn square.
     ("inn", 2, 21), ("shop-arms", 30, 21), ("shop-goods", 34, 21), ("well", 19, 21),
     ("stall-red", 13, 20), ("stall-blue", 24, 20), ("lamp-0", 11, 21), ("lamp-0", 28, 21), ("lamp-0", 11, 24),
     ("lamp-0", 28, 24), ("bench", 15, 24), ("bench", 23, 24), ("barrel", 9, 21), ("barrel", 10, 21),
     ("crate", 29, 21), ("gourds", 15, 20), ("crates", 12, 18), ("planter-0", 31, 23), ("planter-1", 32, 23), ("planter-2", 33, 23),
-    ("planter-0", 34, 23), ("pine", 0, 25, 3), ("azalea-1", 38, 25), ("flowers-1", 1, 17), ("flowers-0", 39, 18),
+    ("planter-0", 34, 23), ("azalea-1", 37, 25), ("bush", 2, 25), ("flowers-1", 10, 17), ("flowers-0", 37, 17),
     # Road field.
     ("bakery", 3, 34), ("town-stone", 23, 32), ("signpost", 16, 32), ("haystack", 30, 33), ("stump", 35, 33),
     # Sheep-birds in the hay pen: one at the hay, two idling. Each is a 32 x 32 idle frame;
     # the renderer cycles frames 0-1-2 of the same facing.
     ("sheepbird-left-0", 32, 33), ("sheepbird-down-1", 28, 31), ("sheepbird-right-2", 34, 31),
-    ("pine", 12, 32, 4), ("pine", 0, 35, 4), ("pine", 38, 31, 4), ("bush", 24, 35), ("azalea-0", 15, 35),
-    ("flowers-2", 10, 32), ("flowers-1", 13, 31), ("barrel", 8, 34), ("sacks", 1, 34),
+    *((f"bed-{crop}", x, y) for y, crop in ((29, "beans"), (30, "cabbage"), (31, "herbs"), (32, "cabbage")) for x in (10, 12, 13)),
+    ("gatepost", 17, 36), ("gatepost", 22, 36), ("bush", 24, 35), ("azalea-0", 15, 35), ("flowers-2", 24, 29),
+    ("barrel", 8, 34), ("sacks", 2, 34),
 )
 
 
-def grass_index(x, y):
-    """The overworld's own meadow pick, so town grass matches the fields around Sunrest."""
-    variation = ((x * 73856093) ^ (y * 19349663)) & 0xffffffff
-    roll = (variation ^ (variation >> 13) ^ (variation >> 23)) & 255
-    if sin(x * 0.43 + y * 0.24) + cos(y * 0.48 - x * 0.21) > 0.8:
-        return 3 if roll < 100 else 4 if roll < 205 else 5
-    return 0 if roll < 110 else 1 if roll < 195 else 2 if roll < 225 else 5
+def tile_code(x, y):
+    """The structure on a tile (STRUCT's letters), or None."""
+    return STRUCT[y][x] if 0 <= x < WIDTH and 0 <= y < HEIGHT else None
 
 
 def _at(grid, x, y):
@@ -166,7 +190,12 @@ def structure_piece(x, y):
     if code == "|":
         return "fence-v"
     if code == "w":
-        return f"lowwall-{_run_end(x, y, ('w',))}"
+        corner = "corner-" if _at(STRUCT, x, y - 1) == "u" else ""
+        return f"lowwall-{corner}{_run_end(x, y, ('w',))}"
+    if code == "u":
+        return "lowwall-v"
+    if code == "h":
+        return f"hedge-{_run_end(x, y, ('h',))}"
     return None
 
 
@@ -218,12 +247,11 @@ def building_shade(sizes):
 
 def ground_ops(sizes):
     """The flat layer, in drawing order. sizes = {sprite: (w, h)} from the tileset index.
-    Steps: ("grass", index, px, py) | ("paving", name, mask, sub, px, py) | ("sprite", name, px, py)."""
+    It lies on the meadow (prepare_meadow.py). Steps: ("paving", name, mask, sub, px, py) | ("sprite", name, px, py)."""
     ops = []
     for y in range(HEIGHT):
         for x in range(WIDTH):
             px, py = x * TILE, y * TILE
-            ops.append(("grass", grass_index(x, y), px, py))
             if STRUCT[y][x] in WALLISH:
                 continue
             for paving in PAVINGS:
@@ -283,7 +311,7 @@ def draw_ops(sizes):
 
 def blocked(sizes):
     """Tiles the party cannot stand on (see DEEP_PROPS for the rules)."""
-    tiles = {(x, y) for y in range(HEIGHT) for x in range(WIDTH) if STRUCT[y][x] not in (None, "S")}
+    tiles = {(x, y) for y in range(HEIGHT) for x in range(WIDTH) if STRUCT[y][x] not in (None, "S")} | WOODS
     for name, tx, bottom, *_ in OBJECTS:
         if name == "pine":
             tiles |= {(tx, bottom), (tx + 1, bottom)}

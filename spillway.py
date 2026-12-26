@@ -10,6 +10,7 @@ stone channel and out of the cliff as the waterfall by the Windehus road. North 
     the basin       down a flight of steps beside the weir: a settling pool, the lip where the
                     water leaves for the falls, a culvert out onto the grass beside them, and
                     the stair down to the Old Waterway (waterway.py)
+The drain arch and the culvert each have an iron gate (gates.py).
 
 GRID holds the map; prepare_spillway.py bakes the floor, the walls and six frames of moving
 water. Spillway plays the same part as a room behind one of the town's doors (windehus_town.py),
@@ -23,6 +24,7 @@ TILE = 16
 WIDTH, HEIGHT = 28, 46
 FRAMES = 6
 FRAME_SECONDS = .15
+AHEAD = 64                            # how far out of view (px) the water is painted before it is needed
 TAG = "spillway"
 FLOOR, WATER, BRIDGE, STEPS, LEDGE, WEIR, DOORWAY, ROCK = ".~=SLCD#"
 OPEN = FLOOR + WATER + BRIDGE + STEPS + LEDGE + WEIR + DOORWAY
@@ -38,6 +40,7 @@ GALLERY_TOP = 20                      # the water is clean north of this row, wh
 TOWN_ARCH = (24, 27)
 CLIFF_ARCH = (8, 2)
 CLIFF_DOORSTEP = (8, 3)
+LIGHT_AT = (72, 612)                  # where prepare_gates.py's pictures of the culvert's light lie, px
 
 
 def _layout():
@@ -122,13 +125,14 @@ class Underground:
         self.app, self.folder, self.scale, self.lanterns = app, folder, scale, lanterns
         self.inside = False
         self.art = {}
-        self.water = []                # [box, canvas item, the six pictures while it can be seen]
+        self.water = []                # [box, canvas item, its six pictures (None till painted) while it is near]
         self.flames = []               # [canvas item, phase ms, frame]
         self.places = []               # (canvas item, x, y) on the map, in px
         self.standing = []             # (foot y, canvas item), back to front
         self.frame = 0
         self.drawn = None              # the camera everything was last placed for
         (self.width, self.height), self.floor, self.boxes, self.lamps = size, floor, tuple(strips), lamps
+        self.painted = self.height     # how many rows there are pictures of; a level can keep the view to fewer
 
     def walkable(self, px, py):
         return (int(px // TILE), int(py // TILE)) in self.floor
@@ -141,7 +145,7 @@ class Underground:
     def scaled(self, name):
         key = name, self.scale
         if key not in self.art:
-            self.art[key] = self.picture(name).zoom(self.scale)
+            self.art[key] = self.app.canvas.on_grid(self.picture(name).zoom(self.scale))
         return self.art[key]
 
     def water_layers(self, frame):
@@ -152,16 +156,19 @@ class Underground:
     def _cut(self, x0, y0, x1, y1, frame=None):
         """Part of the baked map at screen scale, in tiles, with a frame of water laid on it. Whatever
         lies past the edge of the map stays dark: a shaking camera can look a few pixels beyond it."""
-        s = self.scale
-        photo = tk.PhotoImage(master=self.app.root, width=(x1-x0)*TILE*s, height=(y1-y0)*TILE*s)
+        s, root = self.scale, self.app.root
+        photo = tk.PhotoImage(master=root, width=(x1-x0)*TILE*s, height=(y1-y0)*TILE*s)
         left, top = max(x0, 0) * TILE, max(y0, 0) * TILE
-        right, bottom = min(x1, self.width) * TILE, min(y1, self.height) * TILE
+        right, bottom = min(x1, self.width) * TILE, min(y1, self.painted) * TILE
         if right > left and bottom > top:
+            # Laid over each other at the art's own size, and only then enlarged: a ninth of the work.
+            art = tk.PhotoImage(master=root, width=right - left, height=bottom - top)
             for name in ("ground", *(() if frame is None else self.water_layers(frame))):
-                photo.tk.call(photo, "copy", self.picture(name), "-from", left, top, right, bottom,
-                              "-to", (left - x0*TILE) * s, (top - y0*TILE) * s,
-                              "-zoom", s, "-compositingrule", "overlay")
-        return photo
+                art.tk.call(art, "copy", self.picture(name), "-from", left, top, right, bottom,
+                            "-compositingrule", "overlay")
+            photo.tk.call(photo, "copy", art, "-to", (left - x0*TILE) * s, (top - y0*TILE) * s,
+                          "-zoom", s, "-compositingrule", "set")
+        return self.app.canvas.on_grid(photo)
 
     def chunk(self, key, tiles):
         x, y = key[0] * tiles, key[1] * tiles
@@ -203,13 +210,47 @@ class Underground:
     def leave(self):
         self.inside = False
         self.app.canvas.delete(self.tag)
+        for strip in self.water:
+            self._let_go(strip)
         self.water, self.flames, self.standing, self.places = [], [], [], []
 
     def refresh_water(self):
         """The water has changed: draw it again as it comes into view."""
         for strip in self.water:
             self.app.canvas.itemconfigure(strip[1], state="hidden", image="")
-            strip[2] = None
+            self._let_go(strip)
+
+    def _let_go(self, strip):
+        for picture in strip[2] or ():
+            if picture:
+                self.app.canvas.forget_image(picture)
+        strip[2] = None
+
+    def _in_reach(self, box, reach=0):
+        """Whether this box of tiles is in view, or within `reach` px of it."""
+        (x0, y0, x1, y1), (cx, cy) = box, self.drawn
+        return (x0*TILE < cx + 320 + reach and x1*TILE > cx - reach
+                and y0*TILE < cy + 180 + reach and y1*TILE > cy - reach)
+
+    def _paint_water(self, strip, frame):
+        if strip[2] is None:
+            strip[2] = [None] * FRAMES
+        if strip[2][frame] is None:
+            strip[2][frame] = self._cut(*strip[0], frame)
+            self.app.canvas.prepare_image(strip[2][frame])
+        return strip[2][frame]
+
+    def _paint_ahead(self):
+        """Paint one picture of the water, soonest needed first: six for every strip in view or just out of it.
+        Doing them all as a strip comes into view would hold up whoever is walking."""
+        for reach in (0, AHEAD):
+            waiting = [strip for strip in self.water if (strip[2] is None or None in strip[2]) and self._in_reach(strip[0], reach)]
+            for step in range(FRAMES):
+                frame = (self.frame + step) % FRAMES
+                for strip in waiting:
+                    if strip[2] is None or strip[2][frame] is None:
+                        self._paint_water(strip, frame)
+                        return
 
     # --- every frame ---------------------------------------------------------------------------
     def render(self, camera):
@@ -221,20 +262,16 @@ class Underground:
             for item, x, y in self.places:
                 c.coords(item, (x - cx) * s, (y - cy) * s)
         for strip in self.water:
-            (x0, y0, x1, y1), item, pictures = strip
-            near = x0*TILE < cx + 320 and x1*TILE > cx and y0*TILE < cy + 180 and y1*TILE > cy
-            if near and pictures is None:
-                pictures = strip[2] = [self._cut(x0, y0, x1, y1, frame) for frame in range(FRAMES)]
-                c.itemconfigure(item, state="normal", image=pictures[self.frame])
-            elif near:
-                if c.itemcget(item, "state") == "hidden":
-                    c.itemconfigure(item, state="normal", image=pictures[self.frame])
+            box, item, pictures = strip
+            if self._in_reach(box):
+                if pictures is None or c.itemcget(item, "state") == "hidden":
+                    c.itemconfigure(item, state="normal", image=self._paint_water(strip, self.frame))
             else:
                 c.itemconfigure(item, state="hidden")
                 # Keep what is just out of sight, and let go of what has been left well behind.
-                if pictures and not (x0*TILE < cx + 480 and x1*TILE > cx - 160 and y0*TILE < cy + 340 and y1*TILE > cy - 160):
+                if pictures and not self._in_reach(box, 160):
                     c.itemconfigure(item, image="")
-                    strip[2] = None
+                    self._let_go(strip)
         stand_among(c, a, self.standing)
         self._cover()
         c.tag_raise("hud")
@@ -250,8 +287,11 @@ class Underground:
         if frame != self.frame:
             self.frame = frame
             for _, item, pictures in self.water:
-                if pictures and c.itemcget(item, "state") != "hidden":
+                # (One that isn't painted yet keeps the picture it has for a moment.)
+                if pictures and pictures[frame] and c.itemcget(item, "state") != "hidden":
                     c.itemconfigure(item, image=pictures[frame])
+        elif self.drawn is not None:
+            self._paint_ahead()
         images, times = self.lanterns()
         for flame in self.flames:
             item, phase, shown = flame
@@ -272,6 +312,8 @@ class Spillway(Underground):
         super().__init__(app, assets / "spillway", scale, lanterns, size=(WIDTH, HEIGHT), floor=floor(),
                          strips=strips(), lamps=LANTERNS)
         self.foul = foul
+        self.gates = None              # gates.Gates, once the town has them
+        self.culvert_item = None       # the shut gate over the culvert's light
         self.cliff_item = app.canvas.create_image(0, 0, anchor="nw", state="hidden", tags="spillway_culvert")
 
     def water_layers(self, frame):
@@ -289,6 +331,22 @@ class Spillway(Underground):
         self.app.canvas.tag_lower(arch, self.water[0][1])
         x, y = STONE
         self.shaft = self._image(self.scaled("shaft"), x * TILE + 8, y * TILE + 34, "s")
+        self.culvert_item = None
+        self.show_culvert(self.gates.picture("culvert_gate_open") if self.gates else None)
+
+    def show_culvert(self, name):
+        """The culvert's gate at this step of the way up (a picture's name), or None once it's out of the way."""
+        c = self.app.canvas
+        if self.culvert_item is None and name:
+            self.culvert_item = self._image(self.scaled(name), *LIGHT_AT)
+            c.tag_lower(self.culvert_item, self.water[0][1])
+            self.drawn = None
+        elif self.culvert_item is not None and name:
+            c.itemconfigure(self.culvert_item, image=self.scaled(name))
+        elif self.culvert_item is not None:
+            c.delete(self.culvert_item)
+            self.places = [place for place in self.places if place[0] != self.culvert_item]
+            self.culvert_item = None
 
     def _cover(self):
         self.app.canvas.tag_raise(self.shaft)
@@ -302,7 +360,7 @@ class Spillway(Underground):
         return self.inside and tile == STONE
 
     def exit_at(self, tile):
-        return tile in (DRAIN, CULVERT, STAIR_DOWN)
+        return tile in (DRAIN, STAIR_DOWN) or tile == CULVERT and (self.gates is None or self.gates.is_open("culvert_gate_open"))
 
     def render_cliff(self, camera):
         """The culvert's mouth in the cliff, seen from the fields."""
@@ -312,7 +370,8 @@ class Spillway(Underground):
             return
         x, y = CLIFF_ARCH
         c.coords(self.cliff_item, (x * TILE - camera[0]) * s, ((y - 1) * TILE - camera[1]) * s)
-        c.itemconfigure(self.cliff_item, state="normal", image=self.scaled("arch-cliff"))
+        shut = self.gates is not None and not self.gates.is_open("culvert_gate_open")
+        c.itemconfigure(self.cliff_item, state="normal", image=self.scaled("gate-cliff" if shut else "arch-cliff"))
 
 
 def stand_among(canvas, app, standing):

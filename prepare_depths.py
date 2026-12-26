@@ -94,6 +94,8 @@ def ihash(x, y, seed=0):
     return ((h ^ (h >> 16)) & 0xffffff) / 16777216
 
 
+# Every entry here is the same number (a new Random is made for each), so vnoise is flat and the lair has none
+# of the unevenness its painters ask for. It was approved as it looks: mend this only with an eye on the result.
 _LATTICE = [random.Random(4417).random() for _ in range(256 * 256)]
 
 
@@ -518,7 +520,7 @@ def crystals(shape, canvas, x, foot, ramp, seed, lights, colour):
     lights.append(Light(X0 + x, Y0 + foot - 4, 30, 1.4, colour, .26))
 
 
-FALLEN = (55, 45)                 # the tile where an adventurer's shield lies, beside the Feeding Tunnels' shrine
+FALLEN = D.DEN_GEAR                # the tile where a soldier's shield lies, beside the Feeding Tunnels' shrine; he is in shabti.py
 
 
 def fallen(shape, canvas):
@@ -638,72 +640,87 @@ def sprite_raw(pixels):
     return out
 
 
-EGG_CLUTCHES = (
-    ((11, 22, 5.5, 6.5), (20, 20, 7, 8)),
-    ((9, 24, 4.5, 5), (16, 20, 6.5, 7.5), (24, 24, 4.5, 5.5)),
-    ((13.5, 26, 3, 3.5), (18, 24.5, 3.5, 4.5)),        # tucked in a corner: it keeps inside x 8-23
+EGG_CLUTCHES = (                                  # (centre x, centre y, half width, half height), all inside x 3-28
+    ((10.5, 21.5, 6.0, 7.2), (20.5, 18.8, 7.2, 9.0)),
+    ((8.6, 23.2, 4.9, 5.8), (16.2, 18.6, 6.6, 8.4), (23.6, 23.0, 4.7, 5.9)),
+    ((12.6, 25.4, 3.5, 4.2), (19, 23.6, 4.1, 5.3)),        # tucked in a corner: it keeps inside x 8-23
 )
+# Shells: warm ivory where the light falls, plum in their own shade.
+SHELL = ((38, 28, 48), (60, 46, 68), (88, 70, 90), (122, 100, 112), (158, 134, 136), (194, 172, 162), (224, 206, 188),
+         (244, 232, 214), (255, 250, 240))
 GLOW = (.45, .7, 1.0, .7)
 assert len(EGG_CLUTCHES) == EGG_PATTERNS and len(GLOW) == EGG_FRAMES
 
 
 def egg_clutch(pattern, frame):
-    """Sacs of pale silk on a bed of it, tied down by wisps, an ember curled inside each, breathing."""
+    """Eggs as round as the light can make them: lit from the upper left, turning through their own shade to a
+    thin cold rim, silk wound round the curve of them, an ember showing through the shell and breathing. They
+    crowd together, the nearer ones shading those behind, in a trampled nest of silk that they press down into."""
     pixels = sprite(32, 32)
-    eggs = sorted(EGG_CLUTCHES[pattern], key=lambda e: e[1])
-    glow = GLOW[frame]
+    glow, ember = GLOW[frame], RAMPS[EMBER]
     silk = RAMPS[SILK]
-    margin = 1.5 if pattern == 2 else 3
-    left = min(cx - rx for cx, _, rx, _ in eggs) - margin
-    right = max(cx + rx for cx, _, rx, _ in eggs) + margin
-    base = max(cy + ry for _, cy, _, ry in eggs) - 1
-    for y in range(int(base) - 3, min(32, int(base) + 3)):        # the bed
-        for x in range(int(left), int(right) + 1):
-            dx, dy = (x - (left + right) / 2) / ((right - left) / 2), (y - base) / 2.6
-            if dx * dx + dy * dy <= 1 and 0 <= x < 32:
-                pixels[y][x] = silk[5 if (x * 3 + y) % 4 else 7] if dy < .3 else silk[2]
-    for cx, cy, rx, ry in eggs:                                    # the glow about them
-        for y in range(32):
-            for x in range(32):
-                n = sqrt(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2)
-                reach = 1.0 + (.5 if pattern == 2 else .9) * glow
-                if 1.0 < n < reach and pixels[y][x] is None and bayer(x, y) < .6 * glow / n:
-                    pixels[y][x] = (*RAMPS[EMBER][4], int(80 * glow / n))
+    eggs = sorted(EGG_CLUTCHES[pattern], key=lambda e: e[1] + e[3])            # the furthest back first
+    left, right = min(cx - rx for cx, _, rx, _ in eggs) - 1.5, max(cx + rx for cx, _, rx, _ in eggs) + 1.5
+    base = max(cy + ry for _, cy, _, ry in eggs)
+    middle, half = (left + right) / 2, (right - left) / 2
+    lean, spread = (1.5, 1) if pattern < 2 else (.2, -1.2)         # in a corner it can't fall outside the tile
+    for y in range(32):                                            # their shade on the floor, thrown to the lower right
+        for x in range(32):
+            d = ((x - middle - lean) / (half + spread)) ** 2 + ((y - base + .5) / 3.0) ** 2
+            if d < 1:
+                pixels[y][x] = (10, 6, 18, 150 if d < .6 else 80)
+    for y in range(int(base) - 5, min(32, int(base) + 2)):         # the nest: a low rim of silk, highest at its ends
+        for x in range(max(0 if pattern < 2 else 8, int(left)), min(32 if pattern < 2 else 24, int(right) + 1)):
+            u = (x + .5 - middle) / half
+            crest = base - 1.2 - 2.6 * u * u + .8 * ihash(x // 2, 3, pattern)
+            if crest <= y < base + 1 - .8 * u * u:
+                value = 6.4 - (y - crest) * 1.5 - u * 1.4 + ((x * 3 + y * 5) % 7 < 2) * 1.6
+                pixels[y][x] = (*silk[max(1, min(10, round(value)))], 255)
+    lx, ly, lz = -.52, -.62, .59                                    # where the light comes from
     for k, (cx, cy, rx, ry) in enumerate(eggs):
+        in_front = eggs[k + 1:]
         for y in range(32):
             for x in range(32):
-                dx, dy = (x - cx) / rx, (y - cy) / ry
-                if dy < 0:
-                    dx *= 1 - dy * .3                                 # a little pointed at the top
-                n = sqrt(dx * dx + dy * dy)
-                if n > 1:
+                dy = (y + .5 - cy) / ry
+                dx = (x + .5 - cx) / (rx * (1 - .16 * max(0, -dy) ** 1.5))        # drawn in a little toward the top
+                n2 = dx * dx + dy * dy
+                if n2 >= 1:
                     continue
-                facing = -(dx * .6 + dy * .8)
-                shell = silk[max(0, min(10, round(8.0 + 1.8 * facing - 2.2 * n * n)))]
-                ember = glow * max(0.0, 1 - n * .95) ** 1.2
-                core = RAMPS[EMBER][max(0, min(6, round(2.5 + 4 * ember)))]
-                colour = mix(shell, core, min(.85, ember * 1.15 + .18))
-                curl = (dx + .12) ** 2 + (dy - .12) ** 2
-                if .09 < curl < .19 and dx < .35:
-                    colour = mix(colour, RAMPS[EMBER][1], .35 + .3 * glow)     # the thing inside, curled
-                if (x * .8 - y + k * 2) % 5 < 1 and n > .4:
-                    colour = mix(colour, silk[10], .45)                    # the silk wound round it
-                if n > .84:
-                    colour = silk[3] if facing < .1 else silk[8]
-                if facing > .55 and .45 < n < .72:
-                    colour = silk[10]
-                pixels[y][x] = colour
-    rng = random.Random(pattern)                                   # wisps from the tops to the bed
-    for cx, cy, rx, ry in eggs:
-        for _ in range(3):
-            x0, y0 = cx + rng.uniform(-.5, .5) * rx, cy - ry * rng.uniform(.6, .95)
-            x1 = rng.choice((left + 1, right - 1)) + rng.uniform(-1, 1)
-            y1 = base + rng.uniform(-1, 1)
-            for t in range(24):
-                f = t / 23
-                x, y = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f ** .8
-                if 0 <= int(x) < 32 and 0 <= int(y) < 32 and pixels[int(y)][int(x)] is None:
-                    pixels[int(y)][int(x)] = (*silk[8], 190)
+                dz = sqrt(1 - n2)
+                light = max(0.0, dx * lx + dy * ly + dz * lz)
+                value = 1.0 + 6.0 * light ** .85
+                if dx > .1 and dz < .5:
+                    value += (.5 - dz) * 1.6 * max(0, dx)                        # light thrown back off the floor
+                near = 9.0
+                for ox, oy, orx, ory in in_front:                                # shaded by its neighbour
+                    near = min(near, sqrt(((x + .5 - ox) / orx) ** 2 + ((y + .5 - oy) / ory) ** 2) - 1)
+                value -= 2.6 * max(0, 1 - near / .34)
+                value -= 1.8 * max(0, (dy - .55) / .45)                          # and where it sinks into the nest
+                turn = atan2(dx, dz + .25) * .9 + dy * 1.15 + k * .4              # silk, round the curve of it
+                wound = abs(turn % 1.0 - .5) < .05 * (.7 + dz)
+                colour = SHELL[max(0, min(8, floor(value + bayer(x, y) * .75)))]
+                through = glow * max(0.0, dz * 1.25 - .32) ** 1.3 * (1 - .35 * light)
+                if through > .06:                                               # the ember, seen through the shell
+                    core = ember[max(1, min(6, floor(1.6 + through * 5.4 + bayer(x + 1, y) * .7)))]
+                    colour = mix(colour, core, min(.82, through * 1.25))
+                curl = ((dx + .06) / .62) ** 2 + ((dy - .18) / .6) ** 2
+                if .52 < curl < .95 and dx < .3 and dz > .5:                      # something curled up asleep in it
+                    colour = mix(colour, ember[0], .34 + .3 * glow)
+                if wound:
+                    colour = mix(colour, silk[10] if light > .35 else silk[6], .42)
+                shine = max(0.0, dx * -.36 + dy * -.46 + dz * .81)
+                if shine > .985:
+                    colour = (255, 255, 250)
+                elif n2 > .8 and light < .18:
+                    colour = SHELL[0] if n2 > .88 else SHELL[1]
+                pixels[y][x] = (*colour, 255)
+    for cx, cy, rx, ry in eggs:                                    # warmth on the nest and the floor about them
+        for y in range(int(cy), 32):
+            for x in range(32):
+                d = sqrt(((x + .5 - cx) / (rx * 1.7)) ** 2 + ((y + .5 - cy - ry * .8) / 4.5) ** 2)
+                spot = pixels[y][x]
+                if d < 1 and spot and len(spot) == 4 and spot[3] < 255 and bayer(x, y) < glow * (1 - d):
+                    pixels[y][x] = (*mix(spot[:3], ember[3], .6), max(spot[3], 130))
     return pixels
 
 

@@ -8,7 +8,7 @@ SPRITE_SCALE = TILE_PIXELS // HEIGHT
 # A planted boot shifts two source pixels per drawing. Change feet three times
 # per tile at 2x, continuing the eight drawings across consecutive tiles.
 BEATS_PER_TILE = TILE_PIXELS // (2 * SPRITE_SCALE)
-# Direct input snaps one tile per footfall. Scripted walks still travel smoothly.
+# The party glides one tile per footfall, the same .135 seconds a tile however smooth the screen is.
 STEP_BEATS = PHASES // 2
 STEP_SECONDS = .135
 
@@ -19,12 +19,15 @@ def walk_frame(beat):
 
 
 class Stride:
-    """Animate a footfall on a fixed tile, alternating legs on held input."""
+    """One step to the next tile, alternating legs on held input. Whoever is stepping counts as being on
+    the new tile from the first moment; only the drawing travels, from where it stood (start)."""
 
-    def __init__(self, now, first_beat=0):
+    def __init__(self, now, first_beat=0, start=()):
         self.started = now
         self.first_beat = first_beat
+        self.start = tuple(start)
         self.beat = 0
+        self.progress = 0.0
 
     @property
     def frame(self):
@@ -37,6 +40,23 @@ class Stride:
     def advance(self, now):
         elapsed = max(0, now - self.started)
         self.beat = min(STEP_BEATS, int(elapsed * STEP_BEATS / STEP_SECONDS + 1e-8))
+        self.progress = min(1.0, elapsed / STEP_SECONDS + 1e-8)
+
+    def between(self, place, goal, tile, unit):
+        """Where to draw whoever stands this far back in the line, on the way to goal: on the screen's own
+        pixels (unit of them to one of goal's), so nothing round them shivers. Somebody who has just been
+        put in line, more than a tile away, doesn't fly there."""
+        if place >= len(self.start):
+            return goal
+        origin = self.start[place]
+        if max(abs(p - q) for p, q in zip(origin, goal)) > tile:
+            return goal
+        return tuple(round((p + (q - p) * self.progress) * unit) / unit for p, q in zip(origin, goal))
+
+    def next_start(self, now):
+        """When a step straight after this one began: on the dot, so held walking keeps an even pace."""
+        due = self.started + STEP_SECONDS
+        return due if 0 <= now - due < STEP_SECONDS / 2 else now
 
 
 def stand(root, sprite):
@@ -47,6 +67,28 @@ def stand(root, sprite):
     picture = tk.PhotoImage(master=root, width=width, height=HEIGHT)
     picture.tk.call(picture, "copy", sprite, "-from", 0, 0, width, boots + 1, "-to", 0, HEIGHT - 1 - boots)
     return picture.zoom(SPRITE_SCALE)
+
+
+def stand_behind(canvas, people, props):
+    """Put people and the things standing about in order of their feet, so whoever is north of an egg or a cart
+    goes behind it. people are anchored at their middle, props at their foot. Only what is out of order moves,
+    and only relative to the rest, so whatever lies over or under them all stays there."""
+    half = TILE_PIXELS / 2 * getattr(canvas, "scale_units", 12) / 12
+    seen = set()
+    feet = []
+    for items, drop in ((people, half), (props, 0)):
+        for item in items:
+            if item not in seen and canvas.itemcget(item, "state") != "hidden":
+                seen.add(item)
+                feet.append((canvas.coords(item)[1] + drop, drop == 0, item))
+    feet.sort(key=lambda f: f[:2])
+    place = {item: n for n, item in enumerate(canvas.find_all())}
+    top = None
+    for _, _, item in feet:
+        if top is not None and place[item] < place[top]:
+            canvas.tag_raise(item, top)
+            place = {other: n for n, other in enumerate(canvas.find_all())}
+        top = item
 
 
 def stack(canvas, items):

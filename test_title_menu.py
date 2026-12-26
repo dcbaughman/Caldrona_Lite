@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import Caldrona_Lite as game
-from display_settings import DisplayConfig
+from display_settings import DisplayConfig, Monitor
 
 
 def _texts(canvas):
@@ -23,11 +23,22 @@ class TitleMenuTests(unittest.TestCase):
 
         self._display = tempfile.TemporaryDirectory()
         self.display_path = Path(self._display.name) / "display_settings.json"
+        self.audio_path = Path(self._display.name) / "audio_settings.json"
         patcher = patch.object(game, "DISPLAY_FILE", self.display_path)
         patcher.start()
         self.addCleanup(patcher.stop)
+        audio_patcher = patch.object(game, "AUDIO_FILE", self.audio_path)
+        audio_patcher.start()
+        self.addCleanup(audio_patcher.stop)
         self.addCleanup(self._display.cleanup)
-        with patch.object(tk.Tk, "mainloop"), patch.object(game.CaldronaLite, "_init_controller", no_controller), patch.object(game, "load_display", return_value=DisplayConfig()):
+        monitors = (
+            Monitor("primary", "DISPLAY 1", 0, 0, 1920, 1080, True),
+            Monitor("secondary", "DISPLAY 2", 1920, 0, 2560, 1600),
+        )
+        with patch.object(tk.Tk, "mainloop"), patch.object(game.CaldronaLite, "_init_controller", no_controller), \
+                patch.object(game, "available_monitors", return_value=monitors), \
+                patch.object(game, "configure_display_window"), \
+                patch.object(game, "load_display", return_value=DisplayConfig()):
             self.app = game.CaldronaLite()
         self.addCleanup(self.app._close)
         self.app.root.withdraw()
@@ -62,6 +73,7 @@ class TitleMenuTests(unittest.TestCase):
         self.assertIn("DISPLAY SETTINGS", labels)
         self.assertIn("MODE", labels)
         self.assertIn("WINDOW SIZE", labels)
+        self.assertIn("MONITOR", labels)
         self.assertIn("APPLY", labels)
         self.assertIn("WINDOWED", labels)
 
@@ -71,10 +83,15 @@ class TitleMenuTests(unittest.TestCase):
         self.assertIn("DESKTOP", _texts(app.canvas))
         app.settings_selection = 2
         app._activate()
+        self.assertEqual(app.pending_display.monitor_id, "secondary")
+        self.assertIn("DISPLAY 2 · 2560 x 1600", _texts(app.canvas))
+        app.settings_selection = 3
+        app._activate()
         self.assertEqual(app.saved_display.mode, "fullscreen")
         self.assertIn("SAVED · RESTART GAME TO APPLY", _texts(app.canvas))
         saved = json.loads(self.display_path.read_text(encoding="utf-8"))
         self.assertEqual(saved["mode"], "fullscreen")
+        self.assertEqual(saved["monitor_id"], "secondary")
         self.assertEqual((saved["width"], saved["height"]), (app.pending_display.width, app.pending_display.height))
 
         app._back()
@@ -86,6 +103,48 @@ class TitleMenuTests(unittest.TestCase):
         # A new journey opens on the mountain trail before the cavern.
         self.assertEqual(app.screen, "opening_trail")
         self.assertEqual(app.root.title(), "Caldrona Lite · Mountain Trail")
+
+    def test_window_size_choices_follow_the_selected_monitor(self):
+        app = self.app
+        app._open_settings()
+        app.pending_display = DisplayConfig("windowed", 1280, 960, "primary")
+        app.settings_selection = 2
+        app._activate()
+        self.assertEqual(app.pending_display.monitor_id, "secondary")
+
+        app._cycle_window_size(1)
+
+        self.assertEqual((app.pending_display.width, app.pending_display.height), (1600, 1200))
+
+    def test_volume_tab_adjusts_and_persists_music_and_effect_levels(self):
+        app = self.app
+        app._open_settings()
+        labels = _texts(app.canvas)
+        self.assertIn("VOLUME CONTROLS", labels)
+
+        app._click(type("E", (), {
+            "x": app.canvas._value(570), "y": app.canvas._value(176),
+        })())
+        self.assertIn("MUSIC", _texts(app.canvas))
+        self.assertIn("SOUND FX", _texts(app.canvas))
+
+        app.pygame = Mock(error=RuntimeError)
+        app.pygame.mixer.get_init.return_value = True
+        app.pygame.mixer.music.get_busy.return_value = True
+        app._music_gain = game.MUSIC_VOLUME
+        app.settings_selection = 0
+        app._navigate_settings("left", time.monotonic())
+        self.assertAlmostEqual(app.audio_settings.music, 0.95)
+        app._navigate_settings("down", time.monotonic())
+        app._navigate_settings("left", time.monotonic())
+        self.assertAlmostEqual(app.audio_settings.effects, 0.95)
+
+        app._play_sfx("test-sound.wav", volume=0.5)
+
+        app.pygame.mixer.music.set_volume.assert_called_with(game.MUSIC_VOLUME * app.audio_settings.music)
+        app.pygame.mixer.Sound.return_value.set_volume.assert_called_with(0.475)
+        from audio_settings import load_audio_settings
+        self.assertEqual(load_audio_settings(self.audio_path), app.audio_settings)
 
     def test_title_fades_out_before_the_cavern_theme_fades_in(self):
         app = self.app

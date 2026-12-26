@@ -17,7 +17,7 @@ from spillway import CLIFF_DOORSTEP
 from stats import TEMUR, member
 import test_battle_ui
 from test_river import reach
-from woods import BLOCKED, TRAIL_FENCE, TRAIL, TRAIL_UNDER_TREES, WAYSTONE, WOODS, WOODS_MAP
+from woods import BLOCKED, TRAIL_EAST, TRAIL_FENCE, TRAIL_INSIDE, TRAIL, TRAIL_UNDER_TREES, WAYSTONE, WOODS, WOODS_MAP
 
 W, H = 64, 40
 TILE = 16
@@ -61,7 +61,7 @@ class WoodsMapTests(unittest.TestCase):
 
     def test_the_woods_leave_no_dead_end_pockets(self):
         floor = GrasslandInstance().floor
-        for tile in floor:
+        for tile in floor - set(TRAIL_INSIDE):               # (the trail on into the East Woods is no pocket)
             if any(step in WOODS for step in beside(tile)):
                 walled = [step for step in beside(tile) if step not in floor]
                 self.assertLess(len(walled), 3, f"{tile} is a pocket in the woods")
@@ -78,7 +78,7 @@ class WoodsMapTests(unittest.TestCase):
 
     def test_all_the_open_field_is_still_one_piece(self):
         floor = GrasslandInstance().floor
-        self.assertFalse(BLOCKED & floor)
+        self.assertEqual(BLOCKED & floor, set(TRAIL_INSIDE))    # only through the fence, once it opens
         self.assertEqual(floor - reach((GATE[0], GATE[1] + 1), floor), set())
         for tile in ((11, 15), (18, 30), (26, 37), (21, 30), (45, 26), (48, 8)):
             if tile not in DEEP_WATER:
@@ -91,8 +91,11 @@ class WoodsMapTests(unittest.TestCase):
         self.assertTrue(TRAIL <= floor)
         self.assertIn(fork, ROAD)                                    # it leaves the road
         self.assertIn((x - 1, y), TRAIL)                             # and runs right up to the fence
-        self.assertNotIn(TRAIL_FENCE, floor)
-        self.assertFalse(TRAIL_UNDER_TREES & floor)
+        # Through the fence and a step on under the trees is ground once the watch opens it (the
+        # sentry keeps it shut till then); the step after that is the way into the East Woods.
+        self.assertEqual(TRAIL_INSIDE, (TRAIL_FENCE, (x + 1, y)))
+        self.assertEqual(TRAIL_EAST, (x + 2, y))
+        self.assertEqual(TRAIL_UNDER_TREES & floor, {(x + 1, y)})
         self.assertEqual({t[0] for t in TRAIL_UNDER_TREES}, set(range(x + 1, W)))
         self.assertIn((x, y - 1), WOODS)                             # woods either side of the fence,
         self.assertIn((x, y + 1), WOODS)                             # so there is no way round it
@@ -109,7 +112,8 @@ class WoodsMapTests(unittest.TestCase):
         with patch.multiple(prepare_woods.M, TRAIL_FENCE=None, WAYSTONE=None, TRAIL=frozenset(),
                             TRAIL_UNDER_TREES=frozenset()):
             self.assertEqual(prepare_woods.track_mask(), {})
-            prepare_woods.trail_fence(cover)
+            self.assertIsNone(prepare_woods.trail_fence())
+            self.assertIsNone(prepare_woods.trail_fence_open())
             prepare_woods.waystone(cover)
             prepare_woods.trail_into_dark(cover, [], {})
         self.assertEqual(cover.get_bounding_rect().size, (0, 0))
@@ -134,7 +138,7 @@ class WoodsLookTests(unittest.TestCase):
 
     def test_nothing_solid_stands_where_the_party_walks(self):
         floor = GrasslandInstance().floor
-        for tile in floor - TRAIL:
+        for tile in floor - TRAIL - set(TRAIL_INSIDE):
             # Only the trees' soft shade reaches the open ground; never a needle or a trunk.
             self.assertLess(max(tile_alpha(self.cover, tile)), 128, tile)
 
@@ -177,6 +181,7 @@ class WoodsWorldTests(unittest.TestCase):
             self.a.keys = keys
             self.a.next_step_at = 0
             self.case.tick()
+            self.a._finish_field_step()
 
     def said(self, direction):
         """What is said when the party presses to talk facing `direction`."""

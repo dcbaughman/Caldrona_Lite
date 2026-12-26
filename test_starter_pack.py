@@ -10,7 +10,7 @@ from pathlib import Path
 from abilities import learned_abilities, strike_variant
 from classes import bind_job
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply
-from equipment import CATALOG, STARTING_GEAR, can_wear, equip, stat_value
+from equipment import CATALOG, LIVE_ARMS, STARTING_GEAR, can_wear, equip, stat_value
 from items import gear_icon, supply_icon
 from shops import cave_exit_ids, cave_exit_prices
 from stats import RETRI, member
@@ -119,7 +119,7 @@ class PackEquipmentTests(unittest.TestCase):
                 self.assertEqual(item.atk, int(lineup[row["id"]]["suggested_stats"]["ATK"]))
             else:
                 self.assertEqual(item.atk, int(row["suggested_stats"]["ATK"]))
-            self.assertNotIn("strength", item.bonuses)
+            self.assertEqual("strength" in item.bonuses, "strength" in LIVE_ARMS.get(item.id, ({},))[0])
             path = gear_icon(item)
             self.assertEqual(_sha256(path), hashes[row["icon"]]["sha256"])
 

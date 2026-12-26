@@ -10,6 +10,7 @@ class BunkRest:
     TAG = "bunk_rest"
     DURATION = 12.4  # 180 ms transition, then the full 12.2 s cue
     SHUTTER = .42
+    RESTED = ("", "The party wakes refreshed. HP and MP restored. Ailments cleared.")
 
     def __init__(self, waterway, bed):
         self.room = waterway
@@ -111,9 +112,51 @@ class BunkRest:
         self.canvas.delete(self.TAG)
         a.screen = "game"
         a.bunk_rest = None
-        restore_party(a.party, clear_ailments=True)
-        a.hp = a.party[0]["hp"]
+        self.wake()
         a._resume_area_music()
         a._update_world()
-        self.room.say(("", "The party wakes refreshed. HP and MP restored. Ailments cleared."))
+        self.room.say(self.RESTED)
+
+    def wake(self):
+        a = self.app
+        restore_party(a.party, clear_ailments=True)
+        a.hp = a.party[0]["hp"]
+
+
+class InnRest(BunkRest):
+    """A night in one of the inn's beds: the shutters close, and open again on the morning."""
+    DURATION = 3.0
+    SHUTTER = .9
+
+    def __init__(self, town):
+        self.town = town
+        self.app = a = town.app
+        self.canvas = a.canvas
+        a.keys.clear()
+        a.held_direction = None
+        a.canvas.itemconfigure(a.interaction_hint, state="hidden")
+        self.started = monotonic()
+        a.screen = "bunk_rest"
+        self.update(self.started)
+
+    def update(self, now):
+        t = max(0, now - self.started)
+        if t >= self.DURATION:
+            self.finish()
+            return
+        self.canvas.delete(self.TAG)
+        depth = round(45 * min(1, t / self.SHUTTER, (self.DURATION - t) / self.SHUTTER))
+        for y in (0, 90 - depth):
+            self.canvas.create_rectangle(0, y * 6, 960, (y + depth) * 6, fill="#080913", outline="", tags=self.TAG)
+
+    def finish(self):
+        a = self.app
+        if a.screen != "bunk_rest":
+            return
+        self.canvas.delete(self.TAG)
+        a.screen = "game"
+        a.bunk_rest = None
+        self.wake()
+        a._update_world()
+        self.town._say(self.RESTED)
 

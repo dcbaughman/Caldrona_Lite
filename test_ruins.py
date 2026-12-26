@@ -54,6 +54,7 @@ class RuinsWorldTests(unittest.TestCase):
             self.a.keys = keys
             self.a.next_step_at = 0
             self.case.tick()
+            self.a._finish_field_step()
 
     def states(self):
         c = self.a.canvas

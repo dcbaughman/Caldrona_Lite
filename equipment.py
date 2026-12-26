@@ -6,7 +6,8 @@ copies, so the same sword cannot be worn by two characters at once.
 
 Pack weapons are extra catalog rows. Their ATK, SPD, REACH, PEN, magic bonus,
 and suggested price are stored and are not added to ``bonuses``, so they do
-not change the damage, defense, or shop prices already in the game.
+not change the damage, defense, or shop prices already in the game. The ones a
+journey can come by get live numbers of their own in LIVE_ARMS, at the end.
 
 Signature weapons from ``data/signature_lineup.json`` are four rungs per
 weapon type. Main hands use the weapon slot. Saint spellbooks, Sollers
@@ -17,7 +18,7 @@ It is not part of ``class_kit`` and the cave-exit stall does not sell it.
 import hashlib
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Mapping
 
@@ -132,6 +133,43 @@ CATALOG = {
         Equipment("sumpmaw_hide", "Sumpmaw Hide", "armor", {"defense": 3, "magic_defense": 2},
                   "Thick, damp and slow to burn. Cuts incoming fire damage by 25%.",
                   icon="armor/leather_jerkin.png", fire_resistance=25),
+        # Found in the Keepers' Tomb.
+        Equipment("keepers_band", "Keeper's Band", "accessory", {"magic": 2, "max_mp": 6},
+                  "A ring of blue stone. One line of the keepers' song is cut inside it.", icon="goods/moonstone.png"),
+        Equipment("chisel_charm", "Chisel Charm", "accessory", {"strength": 2, "accuracy": 3},
+                  "A keeper's chisel on a cord, from the struck niche. It still bites.", icon="goods/rune_key.png"),
+        Equipment("lullaby_veil", "Lullaby Veil", "armor", {"defense": 4, "magic_defense": 3},
+                  "A singer's robe from Odra's vault. Immune to Silence.", icon="armor/blue_robe.png",
+                  status_immunities=("silence",)),
+        Equipment("odras_chime", "Odra's Chime", "accessory", {"max_hp": 16, "magic_defense": 3},
+                  "A little bronze bell that wakes nobody. Immune to Silence and Darkness.", icon="goods/music_box.png",
+                  status_immunities=("silence", "darkness")),
+        # Found in Velakanta, the sunken city (city_map.py).
+        Equipment("lampwrights_lantern", "Lampwright's Lantern", "accessory", {"magic": 3, "accuracy": 2},
+                  "Out for a hundred years, and the glass is still warm. Immune to Darkness.", icon="goods/lantern.png",
+                  status_immunities=("darkness",)),
+        Equipment("songhouse_mantle", "Songhouse Mantle", "armor", {"defense": 4, "magic_defense": 4, "max_mp": 8},
+                  "What the singers wore on the ring. It dries at once. Immune to Silence.", icon="armor/traveler_tunic.png",
+                  status_immunities=("silence",)),
+        Equipment("velakantan_mail", "Velakantan Mail", "armor", {"defense": 6, "magic_defense": 2, "agility": -1},
+                  "The river watch's own. Not a link of it has rusted.", icon="armor/chainmail.png"),
+        Equipment("riverglass", "Riverglass", "accessory", {"max_hp": 18, "magic_defense": 3},
+                  "A drop of the river gone hard. Hold it up and there's a street in it.", icon="goods/sapphire.png"),
+        Equipment("riverweave_sash", "Riverweave Sash", "accessory", {"evasion": 3, "agility": 2},
+                  "Blue, with the whole river woven down it. It hangs like water.", icon="goods/linen_thread.png"),
+        Equipment("ferrymans_knot", "Ferryman's Knot", "accessory", {"strength": 2, "defense": 1, "max_hp": 10},
+                  "Nobody has ever got it undone. Immune to Webbed.", icon="goods/rope_coil.png",
+                  status_immunities=("webbed",)),
+        # From the deepest seam in the old mine, and from Brisa at the armourer's (ore_seams.py, townsfolk.py).
+        Equipment("seamheart", "Seamheart", "accessory", {"strength": 2, "max_hp": 14},
+                  "A warm lump of ore with something like a pulse in it. Cuts incoming fire damage by 10%.",
+                  icon="goods/ember_core.png", fire_resistance=10),
+        Equipment("leadlined_locket", "Lead-lined Locket", "accessory", {"magic_defense": 3, "luck": 2},
+                  "Made with what was left over from a certain little chest. Immune to Darkness.",
+                  icon="goods/music_box.png", status_immunities=("darkness",)),
+        # Seren's own, worn when she joins.
+        Equipment("order_mantle", "Order Mantle", "armor", {"defense": 3, "magic_defense": 4, "magic": 1},
+                  "The High Order's green cloak, its gold collar stitched with blue glass beads.", icon="armor/red_robe.png"),
     )
 }
 STARTING_GEAR = {
@@ -177,12 +215,6 @@ def equipment_crit_bonus(member):
     return sum(item.crit_bonus + (WEAPON_CRIT_BONUS if item.slot == "weapon" else 0)
                for item_id in member.get("equipment", {}).values()
                if (item := item_for(item_id)) is not None)
-
-
-def resist_fire(member, damage):
-    resistance = sum(item.fire_resistance for item_id in member.get("equipment", {}).values()
-                     if (item := item_for(item_id)) is not None)
-    return damage * max(0, 100 - resistance) // 100
 
 
 def preview_value(member, slot, item_id, stat):
@@ -796,3 +828,37 @@ _load_riqizaurkeis_gear()
 _load_weapons_batch_20261205()
 _load_weapons_batch_20261215()
 _load_promoted_stored_weapons()
+
+
+# The arms a journey can come by (arms.py) and what they really add. The packs only suggest numbers, and they stay
+# with the pack rows; these are the live ones, with an element for the few the packs left plain.
+LIVE_ARMS = {
+    "ruby_wand": ({"magic": 3},), "omen_staff": ({"magic": 4, "max_mp": 3},), "starglass_rod": ({"magic": 3, "accuracy": 3},),
+    "deepwood_wand": ({"magic": 3},), "deepcurrent_staff": ({"magic": 4, "max_mp": 3},),
+    "deepcurrent_whip": ({"strength": 3, "magic": 3},), "deepcurrent_harpoon": ({"strength": 4, "magic": 2},),
+    "stormsteel_saber": ({"strength": 3, "agility": 1}, "wind"), "stormsteel_boarding_axe": ({"strength": 5}, "wind"),
+    "nightwood_wand": ({"magic": 3},), "nightwood_distaff": ({"magic": 4, "max_mp": 3},),
+    "nightloom_shears": ({"strength": 3, "magic": 3},), "nightloom_batten": ({"strength": 4, "magic": 2},),
+    "frost_fang": ({"strength": 3, "agility": 1},), "shadow_kris": ({"strength": 4, "luck": 2},),
+    "night_flight": ({"strength": 3, "agility": 3},), "nightjar_latchbow": ({"strength": 4, "accuracy": 4},),
+    "sepulchre_spade": ({"strength": 3, "magic": 1},), "sepulchre_wand": ({"strength": 2, "magic": 4},),
+    "sepulchre_staff": ({"strength": 4, "max_mp": 4},),
+    "vigil_censer_mace": ({"strength": 3, "magic": 1},), "font_aspergillum": ({"strength": 2, "magic": 4},),
+    "crown_of_dawn": ({"strength": 4, "magic": 3},), "matins_flail": ({"strength": 4, "accuracy": 4},),
+    "bastion_warmace": ({"strength": 4, "defense": 2},), "dawnstar_flail": ({"strength": 5},),
+    "dawnward_sword": ({"strength": 4, "agility": 2},),
+    "flamecut_flamberge": ({"strength": 3}, "fire"), "oathbearer_zweihander": ({"strength": 5},),
+    "bellwrights_hammer": ({"strength": 3}, "earth"),
+    "topazsteel_vigil_hammer": ({"strength": 4, "magic": 1}, "topaz"), "topazsteel_vigil_axe": ({"strength": 5}, "topaz"),
+    "topazsteel_vigil_spear": ({"strength": 4, "accuracy": 4}, "topaz"),
+    "topazsteel_vigil_pollaxe": ({"strength": 4, "defense": 2}, "topaz"),
+    # What goes in the other hand.
+    "scrying_mirror": ({"magic": 1, "magic_defense": 1},), "starglass_orb": ({"magic": 2, "magic_defense": 2},),
+    "pearlcrest_orb": ({"magic": 2, "magic_defense": 2},),
+    "onyx_flanged_spool": ({"magic": 1, "magic_defense": 1},), "nightloom_hand_frame": ({"magic": 2, "magic_defense": 2},),
+    "silver_chasse_reliquary": ({"magic": 1, "magic_defense": 1},), "black_reliquary": ({"magic": 2, "magic_defense": 2},),
+    "vellum_codex": ({"magic": 1, "magic_defense": 1},), "silverbound_antiphonal": ({"defense": 1, "magic_defense": 1},),
+    "dawnward_codex": ({"defense": 2, "magic_defense": 2},), "reliquary_tome": ({"magic": 2, "magic_defense": 2},),
+}
+for _key, (_bonuses, *_word) in LIVE_ARMS.items():
+    CATALOG[_key] = replace(CATALOG[_key], bonuses=_bonuses, element=_word[0] if _word else CATALOG[_key].element)

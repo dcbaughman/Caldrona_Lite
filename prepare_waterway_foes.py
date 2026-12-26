@@ -2,6 +2,7 @@
 
 Writes into assets/battle/ (native pixels, shown at 2x):
     sumpmaw.png, sumpmaw-breath.png, sumpmaw-swollen.png    the boss at rest, breathing, and holding a breath
+    sumpmaw-call.png                                        the boss croaking the Red Call, its throat aglow
     drain-toad, bilge-rat, murkling .png and their -stride.png atlases
     dreg-vetch, dreg-bruiser, dreg-thief .png               32 x 32 fighters and their -stride.png atlases
     waterway-glow-0..2, waterway-clear-glow-0..2 .png        the backdrop, 960 x 320, foul and clean
@@ -11,6 +12,7 @@ The animals are built out of ellipsoids and lit from the upper right, then cut d
 steps of colour with ink where one part passes in front of another.
 
 Run with the project venv (pygame):  python prepare_waterway_foes.py [battle folder] [waterway folder]
+or, to redraw Sumpmaw alone:          python prepare_waterway_foes.py --sumpmaw
 """
 from math import cos, exp, hypot, pi, sin, sqrt
 from pathlib import Path
@@ -64,7 +66,7 @@ def blotch(x, y, seed):
     return min(1, max(0, (v - 1.0) / .7))
 
 
-def render(size, parts, seed=0, ambient=.22, outline=True, mottled=()):
+def render(size, parts, seed=0, ambient=.22, outline=True, mottled=(), light=LIGHT, dither=.55):
     """Light the parts, step the colours, and ink the edges between groups. Palettes named in
     mottled get dark patches."""
     w, h = size
@@ -82,12 +84,12 @@ def render(size, parts, seed=0, ambient=.22, outline=True, mottled=()):
             if part.bump:
                 nx += (noise(x // 2, y // 2, seed + 1) - .5) * part.bump + (noise(x, y, seed + 2) - .5) * part.bump * .5
                 ny += (noise(x // 2, y // 2, seed + 3) - .5) * part.bump + (noise(x, y, seed + 4) - .5) * part.bump * .5
-            lamp = max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2])
+            lamp = max(0, nx * light[0] + ny * light[1] + nz * light[2])
             under = max(0, ny) * .12                                # a little of the water's own light from below
             tone = (ambient + lamp * .92 + under) * (len(part.colors) - 1) + part.lift
             if part.colors in mottled:
                 tone -= 1.5 * blotch(x - part.x * .3, y - part.y * .3, seed)
-            s.set_at((x, y), ramp(part.colors, max(0, tone + (threshold(x, y) - .5) * .55)))
+            s.set_at((x, y), ramp(part.colors, max(0, tone + (threshold(x, y) - .5) * dither)))
             seen[x, y] = depth, part.group if part.group is not None else index
     for (x, y), (depth, group) in seen.items():                      # ink on the far side of every step in depth
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -100,14 +102,14 @@ def render(size, parts, seed=0, ambient=.22, outline=True, mottled=()):
     return s, seen
 
 
-def ink_round(s):
+def ink_round(s, ink=INK):
     w, h = s.get_size()
     solid = {(x, y) for y in range(h) for x in range(w) if s.get_at((x, y))[3]}
     for x, y in solid:
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             at = x + dx, y + dy
             if at not in solid and 0 <= at[0] < w and 0 <= at[1] < h:
-                put(s, *at, INK)
+                put(s, *at, ink)
 
 
 def stroke(s, points, color, only=None):
@@ -126,135 +128,178 @@ def curve(a, b, c, steps=22):
 
 
 # --- Sumpmaw ---------------------------------------------------------------------------------------------
-def sumpmaw(breath=0.0, lids=0.0, swollen=False):
-    """The boss facing right, with a barrel it swallowed whole wearing through its back."""
+# The boss's colours are the drain frogs' own (waterway-frog.png), with the sump's grime added to them.
+SKIN = rgb("120f1e", "19212d", "193532", "23503b", "417344", "7c994c", "b7c26a")
+BELLY = rgb("19212d", "3a3a2c", "50573e", "7a7a44", "929149", "cebd68")
+GOLD = rgb("b4491d", "ff8121", "ffcc52", "fff0ad")
+FROG_INK = (18, 15, 30)
+SCUM = rgb("1d2018", "2f3320", "4a4a2a")
+SLIME = rgb("7c994c", "b7c26a", "dfe8a0")
+EMBER = rgb("4c1220", "8a2430", "d0402a", "ff7a4a", "ffd2a0")
+SCAR = rgb("4a2e34", "9c7a72", "cfb0a0")
+FROG_LIGHT = (-.5, -.74, .46)      # from the upper left, like the drain frogs
+
+
+def sumpmaw(breath=0.0, lids=0.0, swollen=False, call=0.0):
+    """The boss facing right: a drain toad grown to fill the sump on the Dregs' slops. A chip of the red
+    stone they fed it smoulders in its gullet and shows through the skin of its throat; call is how hard
+    it glows, 1 while it croaks the Red Call. Whip scars across its back, from the last of the Dregs who
+    tried the whip on it."""
     w, h = 134, 94
-    b, puff = breath * 1.6, 11 if swollen else breath * 3.5
-    rise = 4 if swollen else 0
+    b = breath * 1.6
+    puff = 11 if swollen else breath * 3.5 + call * 6
+    rise = 4 if swollen else call * 3
     top = -b * .5 - rise * .4
     parts = [
-        Part(HIDE, (44, 50 + top, 0), (41 + b * .3, 32 + b * .4, 30), bump=.34, group="body"),
-        Part(HIDE, (31, 39 + top, 2), (28, 23, 24), -.25, bump=.38, group="body"),
-        Part(PALE, (60, 70, 6), (37, 17, 24), bump=.10, group="belly"),
-        Part(HIDE, (83, 38 + top - rise * .5, 8), (31, 20, 25), .06, bump=.30, group="head"),
-        Part(PALE, (88 + puff * .35, 58 + puff * .22, 13), (27 + puff * .8, 16 + puff * .95, 23 + puff * .5), .05, bump=.07, group="throat"),
-        Part(HIDE, (101, 34 + top, 14), (14, 11, 16), .2, bump=.22, group="head"),
+        Part(SKIN, (46, 52 + top, 0), (42 + b * .3, 32 + b * .4, 30), bump=.12, group="body"),
+        Part(SKIN, (35, 40 + top, 2), (30, 22, 24), -.25, bump=.14, group="body"),
+        Part(BELLY, (60, 71, 6), (37, 17, 24), bump=.05, group="belly"),
+        Part(SKIN, (84, 40 + top - rise * .5, 8), (32, 21, 26), .06, bump=.12, group="head"),
+        Part(BELLY, (88 + puff * .35, 59 + puff * .22, 13), (27 + puff * .8, 16 + puff * .95, 23 + puff * .5), .05,
+             bump=.03, group="throat"),
+        Part(SKIN, (103, 37 + top, 14), (15, 11.5, 16), .2, bump=.1, group="head"),
+        # the glands behind the eyes, ridged and weeping
+        Part(SKIN, (63, 27 + top - rise * .4, 17), (15, 7.5, 10), -.28, bump=.2, group="gland", lift=.4),
         # the far foreleg, under everything
-        Part(HIDE, (106, 72, -8), (7, 13, 7), -.12, bump=.2, group="far", lift=-1.2),
-        Part(HIDE, (111, 85, -4), (11, 4, 6), .02, group="farfoot", lift=-1),
+        Part(SKIN, (106, 72, -8), (7, 13, 7), -.12, bump=.1, group="far", lift=-1.2),
+        Part(SKIN, (111, 85, -4), (11, 4, 6), .02, group="farfoot", lift=-1),
         # the hind leg, folded
-        Part(HIDE, (22, 67, 20), (20, 17, 16), -.35, bump=.34, group="thigh"),
-        Part(HIDE, (33, 78, 24), (17, 7, 10), .18, bump=.25, group="shin"),
+        Part(SKIN, (22, 67, 20), (20, 17, 16), -.35, bump=.14, group="thigh"),
+        Part(SKIN, (33, 78, 24), (17, 7, 10), .18, bump=.1, group="shin"),
         # the near foreleg
-        Part(HIDE, (69, 69, 30), (9.5, 15, 10), .22, bump=.28, group="arm"),
-        Part(HIDE, (67, 81, 32), (8, 8, 9), 0, bump=.2, group="arm"),
+        Part(SKIN, (69, 69, 30), (9.5, 15, 10), .22, bump=.1, group="arm"),
+        Part(SKIN, (67, 81, 32), (8, 8, 9), 0, bump=.1, group="arm"),
     ]
     for i, (x, y) in enumerate(((21, 86), (29, 88), (38, 88), (46, 86))):
-        parts.append(Part(HIDE, (x, y, 28 + i), (6.5, 3.1, 6), .1 * (i - 1.5), group=f"toe{i}", lift=.5))
+        parts.append(Part(SKIN, (x, y, 28 + i), (6.5, 3.1, 6), .1 * (i - 1.5), group=f"toe{i}", lift=-.3))
     for i, (x, y) in enumerate(((60, 87), (69, 88.5), (78, 87.5), (84, 84))):
-        parts.append(Part(HIDE, (x, y, 36 + i), (6.2, 3.1, 6), .16 * (i - 1.2), group=f"claw{i}", lift=.6))
+        parts.append(Part(SKIN, (x, y, 36 + i), (6.2, 3.1, 6), .16 * (i - 1.2), group=f"claw{i}", lift=-.2))
     for i, (x, y) in enumerate(((107, 87), (117, 86))):
-        parts.append(Part(HIDE, (x, y, 2 + i), (5.5, 2.7, 4), 0, group=f"farclaw{i}", lift=-.6))
-    # Eyes: a hooded bulge with the ball set in it.
-    for x, y, z, r, name in ((103, 18, 8, 7.2, "fareye"), (80, 15, 24, 10.4, "eye")):
+        parts.append(Part(SKIN, (x, y, 2 + i), (5.5, 2.7, 4), 0, group=f"farclaw{i}", lift=-.6))
+    eyes = ((103, 18, 8, 7.4, "fareye"), (80, 15, 24, 10.6, "eye"))
+    for x, y, z, r, name in eyes:
         y += top - rise * .6
-        parts.append(Part(HIDE, (x, y, z), (r, r * .95, r), bump=.2, group=name))
-        parts.append(Part(EYE, (x + r * .22, y + r * .08, z + r * .5), (r * .74, r * .72, r * .7), group=name + "ball", lift=.7))
+        parts.append(Part(SKIN, (x, y, z), (r, r * .95, r), bump=.1, group=name))
+        parts.append(Part(GOLD, (x + r * .22, y + r * .08, z + r * .5), (r * .74, r * .72, r * .7), group=name + "ball", lift=.5))
     rng = random.Random(7)
-    body = [part for part in parts[:2]] + [parts[3], parts[8]]
-    for _ in range(74):                                              # warts, sitting on whatever skin they land on
-        x, y = rng.uniform(4, 98), rng.uniform(16, 68)
-        host = max(((hit[0], part) for part in body if (hit := part.hit(x, y))), key=lambda found: found[0], default=None)
+    hosts = [parts[0], parts[1], parts[3], parts[6], parts[9]]
+    for _ in range(24):                                              # warts: fewer and bolder than noise
+        x, y = rng.uniform(6, 100), rng.uniform(16, 66)
+        host = max(((hit[0], part) for part in hosts if (hit := part.hit(x, y))), key=lambda found: found[0], default=None)
         if host is None:
             continue
-        r = rng.choice((1.4, 1.8, 2.3, 3.0, 3.8, 4.6))
-        parts.append(Part(HIDE, (x, y, host[0] - r * .35), (r, r * .9, r), group=host[1].group, lift=1.3 if r > 2 else .8))
-    s, seen = render((w, h), parts, seed=11, mottled=(HIDE,))
+        r = rng.choice((2.2, 2.8, 3.4, 4.2))
+        parts.append(Part(SKIN, (x, y, host[0] - r * .3), (r, r * .9, r), group=host[1].group, lift=.5))
+    s, seen = render((w, h), parts, seed=11, ambient=.06, light=FROG_LIGHT, dither=.3, outline=False)
     owner = lambda x, y: seen.get((x, y), (0, None))[1]
+    skin = lambda x, y: owner(x, y) in ("body", "head", "gland", "thigh")
 
-    for (x, y), (_, group) in seen.items():                          # bands across the limbs
+    # Toad markings: dark patches with clean edges over the back and flanks.
+    for (x, y), (_, group) in seen.items():
+        color = s.get_at((x, y))[:3]
+        if group in ("body", "thigh", "gland") and color in SKIN[2:]:
+            if blotch(x * 1.15, y * 1.3, 17) > .5:
+                put(s, x, y, SKIN[SKIN.index(color) - 1])
+    # Scum: patches of olive grime low on the flanks and round the legs, where the sump water stands.
+    for (x, y), (_, group) in seen.items():
+        if group in ("body", "thigh", "shin", "arm") and y > 50 + top and s.get_at((x, y))[:3] in SKIN[1:5]:
+            if blotch(x * .9 + 40, y * 1.6, 29) > .42 - (y - 50) * .012:
+                put(s, x, y, SCUM[2] if s.get_at((x, y))[:3] in SKIN[3:5] else SCUM[1])
+    # Bands across the limbs.
+    for (x, y), (_, group) in seen.items():
         if group in ("thigh", "shin", "arm", "far"):
             across = {"thigh": x * .35 + y * .5, "shin": x * .42, "arm": y * .5 - x * .1, "far": y * .5}[group]
             color = s.get_at((x, y))[:3]
-            if color in HIDE[2:] and sin(across + noise(x // 3, y // 3, 33) * .8) > .62:
-                put(s, x, y, HIDE[HIDE.index(color) - 1])
+            if color in SKIN[3:] and sin(across + noise(x // 3, y // 3, 33) * .8) > .7:
+                put(s, x, y, SKIN[SKIN.index(color) - 1])
 
-    # The barrel in its back: staves and two hoops pushing out through the hide.
-    bx, by = 27, 24 + top
-    for y in range(-24, 18):
-        for x in range(-20, 21):
-            u, v = x * cos(-.42) + y * sin(-.42), y * cos(-.42) - x * sin(-.42)
-            half = 12.4 - (v / 19) ** 2 * 3.4
-            torn = 8 + 5 * noise(int((u + 20) // 4), 1, 90) - abs(u) * .35      # where the hide has grown round it
-            if abs(u) >= half or not -19 < v < torn:
-                continue
-            side = u / half
-            tone = 3.1 + side * 1.1 - max(0, side - .55) * 4 + (noise(int(u + 20) // 4, 2, 91) - .5) * 1.1
-            if v < -15:                                              # the open end, gone dark
-                deep = hypot(u / (half - 2), (v + 16.4) / 2.2) < 1
-                color = INK if deep else ramp(STAVE, tone + .8)
-            elif -13.5 < v < -10.5 or -2 < v < 1:
-                color = ramp(HOOP, tone + (v % 3 < 1) * .8)
-            else:
-                color = INK if int(u + 40) % 4 == 0 and abs(side) < .9 else ramp(STAVE, tone)
-            put(s, bx + x, by + y, INK if abs(u) > half - 1 or v < -18 or v > torn - 1 else color)
+    # The chip in its gullet, glowing through the throat; with the call it floods the whole sac.
+    cx, cy = 92 + puff * .3, 64 + puff * .3
+    reach = 9 + call * 14 + (4 if swollen else 0)
+    for (x, y), (_, group) in seen.items():
+        if group == "throat":
+            d = hypot((x - cx) / 1.25, y - cy) / reach
+            heat = max(0, 1 - d) ** 1.4 * (.45 + call * .55)
+            if heat > .06:
+                level = min(len(EMBER) - 1 if heat > .9 else len(EMBER) - 2, int(heat * len(EMBER) * 1.1))
+                put(s, x, y, mix(s.get_at((x, y))[:3], EMBER[level], min(1, heat * 1.6)))
+    veins = (((70, 61), (82, 67), (89, 79)), ((101, 54), (110, 62), (113, 74)), ((84, 57), (96, 66), (101, 82)),
+             ((66, 69), (76, 76), (79, 86)))
+    for a, m, c in veins:
+        shift = lambda p: (p[0] + puff * .3, p[1] + puff * .3)
+        vein = EMBER[3] if call > .5 else EMBER[1] if call or swollen else BELLY[2]
+        stroke(s, curve(shift(a), shift(m), shift(c), 14), vein, only=lambda x, y: owner(x, y) == "throat")
+    if not swollen:
+        for drop in (7, 12, 17):
+            stroke(s, curve((66, 49 + drop), (88, 59 + drop + puff), (112, 46 + drop), 18), BELLY[2],
+                   only=lambda x, y: owner(x, y) == "throat" and s.get_at((x, y))[:3] in BELLY)
 
-    # The mouth, from under the near eye right round the snout.
-    lip = curve((58, 45 + top), (84, 60 + top * .5 - rise), (118, 41 + top))
+    # Whip scars: three pale slashes across its back, each with a dark lip under it.
+    for (x0, y0), (x1, y1) in (((24, 29), (38, 42)), ((37, 24), (50, 37))):
+        line = [(x0 + (x1 - x0) * i / 20 + sin(i * .7) * .6, y0 + top + (y1 - y0) * i / 20) for i in range(21)]
+        stroke(s, [(x + 1, y + 1) for x, y in line], SCAR[0], only=skin)
+        stroke(s, line, SCAR[1], only=skin)
+        stroke(s, [(x, y - 1) for x, y in line[5:-5]], SCAR[1], only=skin)
+        stroke(s, line[6:-6], SCAR[2], only=skin)
+
+    # The mouth, from under the near eye right round the snout, with a pale lip under it.
+    lip = curve((58, 44 + top), (84, 59 + top * .5 - rise), (118, 40 + top))
     if swollen:
         lip = curve((57, 43), (84, 52), (117, 37))
-    stroke(s, lip, INK)
-    stroke(s, [(x, y + 1) for x, y in lip], MAW[1], only=lambda x, y: owner(x, y) != "arm")
-    stroke(s, [(x, y - 1) for x, y in lip], HIDE[5], only=lambda x, y: owner(x, y) == "head" and (x + y) % 5)
-    for i, tall in ((4, 4), (7, 3), (10, 5), (13, 3), (16, 4), (19, 3)):   # teeth over the lower lip
-        x, y = round(lip[i][0]), round(lip[i][1])
-        for row in range(tall):
-            for col in range(3 if row < tall - 2 else 2 if row < tall - 1 else 1):
-                put(s, x + col, y + 1 + row, BONE[3 if col == 0 else 2 if col == 1 else 1])
-        put(s, x, y + 1 + tall, INK)
-    for x, y in ((106, 29), (111, 30)):                              # nostrils
-        put(s, x, round(y + top), INK)
-        put(s, x + 1, round(y + top), INK)
-        put(s, x, round(y + top) - 1, HIDE[5])
-    # Pupils: a wide slot, with a glint over it. The lids come down with the breath.
-    for x, y, r in ((103, 18, 7.2), (80, 15, 10.4)):
+    stroke(s, lip, FROG_INK)
+    stroke(s, [(x, y + 1) for x, y in lip], BELLY[4], only=lambda x, y: owner(x, y) != "arm")
+    stroke(s, [(x, y - 1) for x, y in lip], SKIN[5], only=lambda x, y: owner(x, y) == "head" and (x + y) % 4)
+    for x, y in ((106, 28), (111, 29)):                              # nostrils
+        put(s, x, round(y + top), FROG_INK)
+        put(s, x + 1, round(y + top), FROG_INK)
+        put(s, x, round(y + top) - 1, SKIN[5])
+    # Pupils: a wide slot with a glint. The lids come down with the breath.
+    for x, y, r in ((103, 18, 7.4), (80, 15, 10.6)):
         ex, ey = x + r * .28, y + r * .1 + top - rise * .6
-        wide = round(r * .52)
+        wide = round(r * .5)
         for dx in range(-wide, wide + 1):
             for dy in ((-1, 0, 1) if abs(dx) < wide - 1 else (0,)):
-                put(s, round(ex) + dx, round(ey) + dy, INK)
-        put(s, round(ex + r * .2), round(ey - r * .38), (255, 255, 240))
-        put(s, round(ex + r * .2) + 1, round(ey - r * .38), (255, 255, 240))
-        for dx in range(-round(r * .85), round(r * .85) + 1):        # the upper lid, coming down toward the snout
+                put(s, round(ex) + dx, round(ey) + dy, FROG_INK)
+        put(s, round(ex + r * .2), round(ey - r * .38), GOLD[3])
+        put(s, round(ex + r * .2) + 1, round(ey - r * .38), (255, 252, 236))
+        for dx in range(-round(r * .85), round(r * .85) + 1):        # the heavy upper lid
             drop = round(r * (.44 + lids * .6) + dx * .34)
             for dy in range(-1, drop):
                 px, py = round(ex) + dx, round(ey - r * .74) + dy
                 if str(owner(px, py)).startswith(("eye", "fareye")) and hypot(dx, dy - r * .74) < r * .98:
-                    put(s, px, py, INK if dy == drop - 1 else ramp(HIDE, 4.2 + dx * .06 - dy * .3))
-    # Veins over a full throat, folds in a slack one.
-    if swollen:
-        for a, m, c in (((72, 60), (86, 66), (92, 82)), ((100, 54), (112, 62), (114, 76)), ((84, 58), (99, 68), (104, 84)), ((66, 70), (76, 78), (80, 88))):
-            stroke(s, curve(a, m, c, 14), PALE[2], only=lambda x, y: owner(x, y) == "throat")
-        stroke(s, curve((90, 56), (108, 52), (120, 64), 14), PALE[5], only=lambda x, y: owner(x, y) == "throat")
-    else:
-        for drop in (7, 12, 17):
-            stroke(s, curve((66, 50 + drop), (88, 60 + drop + puff), (112, 47 + drop), 18), PALE[2], only=lambda x, y: owner(x, y) == "throat")
-    for (x, y), (_, group) in seen.items():                          # tidemarks and stains on the pale parts
-        if group in ("throat", "belly") and s.get_at((x, y))[:3] in PALE[2:]:
-            level = PALE.index(s.get_at((x, y))[:3])
+                    put(s, px, py, FROG_INK if dy == drop - 1 else ramp(SKIN, 4.4 + dx * .06 - dy * .3))
+    # Tidemarks on the belly.
+    for (x, y), (_, group) in seen.items():
+        if group == "belly" and s.get_at((x, y))[:3] in BELLY[2:]:
+            level = BELLY.index(s.get_at((x, y))[:3])
             if blotch(x * .8, y * 1.3, 5) > .3 + threshold(x, y) * .6:
-                put(s, x, y, PALE[level - 1])
-    # Weed off the barrel and slime off the lip.
-    for x, y, length in ((16, 38, 9), (22, 41, 6), (36, 33, 8), (49, 30, 5), (10, 52, 7)):
-        for i in range(length):
-            at = (round(x + sin(i * .9 + x) * .8), round(y + top) + i)
-            if s.get_at(at)[3]:
-                put(s, *at, MOSS[2 if i < 2 else 1 if i < length - 2 else 0])
-    for x, length in ((97, 6), (108, 9), (113, 4)):
+                put(s, x, y, BELLY[level - 1])
+    # The glands weep: drops of slime down from them.
+    for x, length in ((57, 5), (64, 7), (70, 4)):
+        y0 = next((y for y in range(h) if owner(x, y) == "gland"), None)
+        if y0 is not None:
+            for i in range(length):
+                y = y0 + 6 + i
+                if s.get_at((x, y))[3]:
+                    put(s, x, y, SLIME[2] if i == length - 1 else SLIME[1] if i < 2 else SLIME[0])
+    # Wet light: a few bright glints where the skin faces the lamp.
+    for (x, y), (_, group) in seen.items():
+        if group in ("body", "head", "gland") and s.get_at((x, y))[:3] == SKIN[6] and noise(x, y, 70) > .86:
+            put(s, x, y, SLIME[2])
+    ink_round(s, FROG_INK)
+    # A lit rim where the outline faces the light.
+    for (x, y), (_, group) in seen.items():
+        if group in ("body", "head", "gland", "thigh") and s.get_at((x - 1, y - 1) if x and y else (x, y))[:3] == FROG_INK:
+            if s.get_at((x, y))[:3] in SKIN[3:6]:
+                put(s, x, y, SKIN[min(6, SKIN.index(s.get_at((x, y))[:3]) + 1)])
+    # Drool off the lip: two strings, each ending in a drop.
+    for x, length in ((99, 6), (109, 10)):
         y = next((yy for xx, yy in lip if round(xx) >= x), None)
         if y is not None:
             for i in range(length):
-                put(s, x, round(y) + 2 + i, (196, 204, 128) if i in (0, length - 1) else (142, 154, 84))
+                put(s, x, round(y) + 2 + i, SLIME[1] if i < length - 2 else SLIME[2])
+            for dx, dy, c in ((1, length, 1), (-1, length, 0), (0, length + 1, 0), (0, length, 2)):
+                put(s, x + dx, round(y) + 2 + dy, SLIME[c])
     return s
 
 
@@ -402,37 +447,45 @@ def murkling(sway=0.0, squash=0.0):
 
 # --- in the field --------------------------------------------------------------------------------------------
 def field_sumpmaw(open_eyes):
-    """The boss from the front, sunk to the chin in its pool: 56 x 40. Shut, it could be a bank of silt."""
+    """The boss from the front, sunk to the chin in its pool: 56 x 40. Shut, it could be a bank of silt.
+    The same skin as in battle, its weeping glands either side of its head."""
     w, h = 56, 40
     parts = [
-        Part(HIDE, (28, 24, 0), (25, 17, 20), bump=.4, group="body"),
-        Part(HIDE, (28, 30, 8), (22, 11, 18), bump=.3, group="head"),
-        Part(PALE, (28, 36, 10), (20, 6, 16), group="throat", lift=-.4),
-        Part(HIDE, (5, 35, 12), (5, 4, 5), bump=.2, group="left"),
-        Part(HIDE, (51, 35, 12), (5, 4, 5), bump=.2, group="right"),
+        Part(SKIN, (28, 24, 0), (25, 17, 20), bump=.14, group="body"),
+        Part(SKIN, (28, 30, 8), (22, 11, 18), bump=.12, group="head"),
+        Part(BELLY, (28, 36, 10), (20, 6, 16), group="throat", lift=-.4),
+        Part(SKIN, (5, 35, 12), (5, 4, 5), bump=.1, group="left"),
+        Part(SKIN, (51, 35, 12), (5, 4, 5), bump=.1, group="right"),
+        Part(SKIN, (8, 18, 10), (6, 4, 6), .5, bump=.2, group="body", lift=.3),
+        Part(SKIN, (48, 18, 10), (6, 4, 6), -.5, bump=.2, group="body", lift=.3),
     ]
     for x, name in ((16, "l"), (40, "r")):
-        parts.append(Part(HIDE, (x, 17, 14), (7, 6.4, 7), bump=.2, group=name))
+        parts.append(Part(SKIN, (x, 17, 14), (7, 6.4, 7), bump=.1, group=name))
         if open_eyes > (name == "l"):
-            parts.append(Part(EYE, (x, 17.6, 18), (5, 4.6, 5), group=name + "ball", lift=.6))
+            parts.append(Part(GOLD, (x, 17.6, 18), (5, 4.6, 5), group=name + "ball", lift=.5))
     rng = random.Random(5)
-    for _ in range(26):
+    for _ in range(14):
         x, y = rng.uniform(6, 50), rng.uniform(8, 27)
         host = max(((hit[0], part) for part in parts[:2] if (hit := part.hit(x, y))), key=lambda found: found[0], default=None)
         if host:
-            r = rng.choice((1.1, 1.5, 2))
-            parts.append(Part(HIDE, (x, y, host[0] - r * .3), (r, r, r), group=host[1].group, lift=.8))
-    s, _ = render((w, h), parts, seed=51, mottled=(HIDE,))
-    stroke(s, curve((8, 30), (28, 38), (48, 30), 26), INK)
+            r = rng.choice((1.4, 1.8, 2.2))
+            parts.append(Part(SKIN, (x, y, host[0] - r * .3), (r, r, r), group=host[1].group, lift=.5))
+    s, seen = render((w, h), parts, seed=51, ambient=.06, light=FROG_LIGHT, dither=.3, outline=False)
+    for (x, y), (_, group) in seen.items():
+        color = s.get_at((x, y))[:3]
+        if group == "body" and color in SKIN[2:] and blotch(x * 1.2, y * 1.4, 17) > .5:
+            put(s, x, y, SKIN[SKIN.index(color) - 1])
+    ink_round(s, FROG_INK)
+    stroke(s, curve((8, 30), (28, 38), (48, 30), 26), FROG_INK)
     for x in (24, 31):
-        put(s, x, 25, INK)
+        put(s, x, 25, FROG_INK)
     for x, name in ((16, 0), (40, 1)):
         if open_eyes > (1 - name if name else 1):
             for dx in range(-2, 3):
-                put(s, x + dx, 18, INK)
-            put(s, x + 2, 15, (255, 255, 240))
+                put(s, x + dx, 18, FROG_INK)
+            put(s, x + 2, 15, (255, 252, 236))
         else:
-            stroke(s, curve((x - 5, 18), (x, 21), (x + 5, 18), 8), INK)
+            stroke(s, curve((x - 5, 18), (x, 21), (x + 5, 18), 8), FROG_INK)
     for x in range(w):                                               # the waterline takes everything under it
         line = 34 + round(1.1 * sin(x * .42))
         for y in range(line, h):
@@ -542,14 +595,29 @@ def backdrop(glow, foul):
     return pygame.transform.scale(s, (w * 2, h * 2))
 
 
+def boss_pictures():
+    """Sumpmaw's own pictures: in battle, breathing, swollen and calling, and in its pool."""
+    return {
+        "sumpmaw": sumpmaw(), "sumpmaw-breath": strip([sumpmaw(.45), sumpmaw(1, .35), sumpmaw(.6, 1)]),
+        "sumpmaw-swollen": sumpmaw(1, 0, swollen=True), "sumpmaw-call": sumpmaw(.6, 0, call=1),
+    }
+
+
+def save_boss(battle=ASSETS / "battle", field=ASSETS / "waterway"):
+    """Write Sumpmaw's pictures alone, leaving every other picture in the folders as it is."""
+    pygame.init()
+    for name, picture in boss_pictures().items():
+        pygame.image.save(picture, str(Path(battle) / f"{name}.png"))
+    pygame.image.save(strip([field_sumpmaw(eyes) for eyes in range(3)]), str(Path(field) / "sumpmaw-field.png"))
+
+
 def main(battle=ASSETS / "battle", field=ASSETS / "waterway"):
     pygame.init()
     battle, field = Path(battle), Path(field)
     for folder in (battle, field):
         folder.mkdir(parents=True, exist_ok=True)
     pictures = {
-        "sumpmaw": sumpmaw(), "sumpmaw-breath": strip([sumpmaw(.45), sumpmaw(1, .35), sumpmaw(.6, 1)]),
-        "sumpmaw-swollen": sumpmaw(1, 0, swollen=True),
+        **boss_pictures(),
         "drain-toad": drain_toad(), "drain-toad-stride": strip([drain_toad(.7), drain_toad(1, .6), drain_toad(0, 1)]),
         "bilge-rat": bilge_rat(), "bilge-rat-stride": strip([bilge_rat(.2, .4), bilge_rat(.5, 1), bilge_rat(.8, .4)]),
         "murkling": murkling(), "murkling-stride": strip([murkling(.6, .3), murkling(1, .8), murkling(-.6, .3)]),
@@ -564,4 +632,7 @@ def main(battle=ASSETS / "battle", field=ASSETS / "waterway"):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    if sys.argv[1:2] == ["--sumpmaw"]:
+        save_boss(*sys.argv[2:4])
+    else:
+        main(*sys.argv[1:3])

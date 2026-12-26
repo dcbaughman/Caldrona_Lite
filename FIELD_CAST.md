@@ -18,7 +18,7 @@ Each 144 × 96 sheet holds 16 × 24 cells facing down, left, right and up. Colum
 
 Draw people at 2× and map tiles at 3×. This puts the complete 32 × 48 picture in one 48 × 48 tile, with eight pixels of space on either side. The boots touch the bottom of the tile. Keep the original 16 × 24 cells unchanged.
 
-A tap snaps the party to the next valid tile. Held input repeats every 0.135 seconds. The feet animate on that tile, four poses per step, alternating legs on successive steps. Scripted walks keep their separate timing. Followers turn on their own tiles. Tile events still fire once per accepted step. In the opening, walk right past Branto, release the key and check that both feet come to rest. In the field, turn a corner with Temur following and check that each actor changes direction at the same spot.
+A tap walks the party to the next valid tile. They glide there, camera and followers with them, at 0.135 seconds a tile, and held input runs one tile into the next without a stop. The party counts as standing on the new tile from the first moment (`Caldrona_Lite._set_off`), but what is on it happens when they arrive (`_finish_field_step`), and so does whatever was pressed on the way. The feet keep the same four poses per step, alternating legs on successive steps. The map ahead is painted before it comes into view (`_paint_ahead`). Scripted walks keep their separate timing. Followers turn on their own tiles. In the opening, walk right past Branto, release the key and check that both feet come to rest. In the field, turn a corner with Temur following and check that each actor changes direction at the same spot.
 
 `field_actors.py` draws whoever is further south in front, so call `_stack_actors` after moving somebody.
 
@@ -30,7 +30,7 @@ Temur's fallen pose in the rescue scene is drawn in `cave_story.py`, in `rescue_
 
 Use the PNGs in `assets/portraits/cast`. The full portrait is 128 Ã— 128 with a solid #007E80 background. Keep the eyes around the upper third, the chin near three-fifths of the height and the shoulders cropped at the lower edge. Check the cast together for consistent outlines, light direction and warm skin shadows.
 
-For party members, supply matching `-64.png` menu and reward art and a closer `-22.png` turn icon. The UI falls back to the original subsampling method if a variant is missing. Review small portraits at their actual dimensions and compare the eyes, fringe and collar with the full portrait. The original artwork remains in its former locations.
+For party members, supply matching `-64.png` menu and reward art and a closer `-22.png` turn icon. Retri's, Temur's and Seren's, with their small versions, are made from `portraits/party-strip.png` by `prepare_party_portraits.py`. The UI falls back to the original subsampling method if a variant is missing. Review small portraits at their actual dimensions and compare the eyes, fringe and collar with the full portrait. The original artwork remains in its former locations.
 
 ## Checks
 

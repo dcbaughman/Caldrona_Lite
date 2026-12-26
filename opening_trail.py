@@ -5,10 +5,16 @@ import tkinter as tk
 
 from consumables import item_gain_text
 from dialogue import DialogueLine
-from field_actors import BEATS_PER_TILE, TILE_PIXELS, STEP_BEATS, STEP_SECONDS, Stride, stack, walk_frame
-from grassland import ENTRANCE, ROAD, GrasslandInstance
+from field_actors import BEATS_PER_TILE, TILE_PIXELS, STEP_SECONDS, Stride, stack, walk_frame
+from grassland import ENTRANCE, GrasslandInstance
 from party_walk import DIRECTIONS, facing
 from trail_lantern import frame_paths, load_manifest, timeline_for
+
+# The mountain's foot across the top of the trail (prepare_opening_trail.py draws it). Its face stands on
+# all of row 3 but the mouth's own tile, and its two shoulders come forward over row 4 at either end.
+SHOULDERS = (range(22, 27), range(38, 42))
+UNDER_FACE = frozenset({(x, ENTRANCE[1] + 1) for x in range(22, 42) if x != ENTRANCE[0]}
+                       | {(x, ENTRANCE[1] + 2) for side in SHOULDERS for x in side})
 
 
 class OpeningTrail:
@@ -31,6 +37,7 @@ class OpeningTrail:
         self.position, self.direction = (32, 11), "left"
         self.next_step = 0
         self.stride = None
+        self.pressed = False                # the button, pressed between two tiles: answered on the next
         self.lit = set()
         self.branto_near = True
         self.branto_gifted = False
@@ -45,22 +52,20 @@ class OpeningTrail:
         self.rubble = []
         self.shake = 0
 
-        def tile(name):
-            return tk.PhotoImage(master=c, file=str(assets / "grassland" / f"{name}.png")).zoom(3)
-
-        grass = [tile(f"meadow{i}") for i in range(6)]
-        road = [tile(f"road{i}") for i in range(2)]
-        cliff = tile("cliff0")
-        self.images = [*grass, *road, cliff]
-        for y in range(2, 13):
-            for x in range(22, 42):
-                variant = x * 19 + y * 13
-                image = cliff if y == 2 else road[variant % 2] if (x, y) in ROAD else grass[variant % 6]
-                c.create_image(*self.point((x, y)), image=image)
+        # The meadow and the trail down from the mine, the whole screen of it (prepare_meadow.py).
+        self.ground = tk.PhotoImage(master=c, file=str(assets / "opening-trail" / "ground.png")).zoom(3)
+        c.create_image(0, 0, image=self.ground, anchor="nw")
+        # The mountain's foot across the top of the trail, and the dig's timbered mouth in it
+        # (prepare_opening_trail.py). The face shakes as one piece in the rumble.
+        art = assets / "opening-trail"
+        self.cliff_image = tk.PhotoImage(master=c, file=str(art / "cliff.png")).zoom(3)
+        self.portal_image = tk.PhotoImage(master=c, file=str(art / "portal-front.png")).zoom(3)
+        shale = tk.PhotoImage(master=c, file=str(art / "shale.png"))
+        self.shale_images = [self.crop(shale, i * 6, 6).zoom(3) for i in range(5)]
+        left, top = self.point((22, 2))
+        self.mouth = c.create_image(left - 24 - 6, top - 24, image=self.cliff_image, anchor="nw")
         cave_x, cave_y = self.point(ENTRANCE)
-        self.mouth = c.create_polygon(cave_x-21,cave_y+22,cave_x-20,cave_y-4,cave_x-12,cave_y-16,
-                                      cave_x+11,cave_y-16,cave_x+19,cave_y-7,cave_x+21,cave_y+22,
-                                      fill="#141321", outline="#524755", width=2)
+        self.portal_front = None
 
         self.load_lanterns(assets / "trail-lanterns")
         self.lamp_glow = {}
@@ -80,6 +85,9 @@ class OpeningTrail:
         for point in self.LAMPS:
             x, y = self.point(point)
             self.lamp_item[point] = c.create_image(x, y+self.LAMP_FOOT, anchor="s", image=self.lamp_unlit)
+        # The mouth's front timbers again, and the dark inside it, over the people: Temur walks in under
+        # the lintel and fades into the dark.
+        self.portal_front = c.create_image(cave_x, cave_y - 24, image=self.portal_image, anchor="n")
         c.create_rectangle(14,12,405,48,fill="#201a25",outline="#78624b")
         self.objective = c.create_text(25,30,anchor="w",text="Light the trail lamps  0/2",
                                        fill="#f3d994",font=app._font(18,True))
@@ -119,6 +127,20 @@ class OpeningTrail:
             c.itemconfigure(self.lamp_item[point], image=sprite)
             c.itemconfigure(self.lamp_glow[point], image=glow, state="normal")
 
+    @staticmethod
+    def crop(atlas, left, width):
+        image = tk.PhotoImage(master=atlas.tk, width=width, height=atlas.height())
+        image.tk.call(image, "copy", atlas, "-from", left, 0, left + width, atlas.height(), "-to", 0, 0)
+        return image
+
+    def walkable(self, tile):
+        """The trail's ground: everything but the mountain's foot, the lamps and the people."""
+        x, y = tile
+        if tile in UNDER_FACE:
+            return False
+        return (23 <= x <= 41 and 3 <= y <= 12 and tile in self.map.floor
+                and tile not in (*self.LAMPS, self.BRANTO, self.temur))
+
     def point(self, position):
         x, y = position
         return (x-22)*self.TILE+24,(y-2)*self.TILE+24
@@ -128,22 +150,27 @@ class OpeningTrail:
         frame = 0
         if self.stride:
             frame = self.stride.frame
+            point = self.stride.between(0, point, self.TILE, self.canvas.scale_units / 12)
         self.canvas.coords(self.hero_item, *point)
         self.canvas.itemconfigure(self.hero_item, image=self.hero_frames[self.direction][frame])
         stack(self.canvas, (self.hero_item, self.temur_item, self.branto_item))
 
     def stop_hero(self):
-        if self.stride:
-            self.stride = None
-            self.draw_hero()
+        """Put him on the tile he is walking to. True if somebody there has something to say."""
+        if not self.stride:
+            return False
+        self.stride = None
+        self.draw_hero()
+        return self.arrive()
 
     def dialogue(self, lines, complete=None):
-        self.stop_hero()
         self.app.keys.clear()
         self.app.dialogue.show(lines,on_complete=complete)
 
     def interact(self, now):
-        self.stop_hero()
+        if self.stride:
+            self.pressed = True
+            return
         if self.app.dialogue.active:
             self.app.dialogue.advance()
             return
@@ -191,29 +218,38 @@ class OpeningTrail:
                 c.coords(self.temur_item,x,y-elapsed*218)
                 beat = int(elapsed * 218 * BEATS_PER_TILE / self.TILE)
                 c.itemconfigure(self.temur_item, image=self.temur_frames["up"][walk_frame(beat)])
+                c.tag_raise(self.portal_front)
             return
-        first_beat = 0
+        first_beat, started = 0, now
         if self.stride:
-            self.stride.advance(now)
-            if now >= self.next_step or self.stride.beat == STEP_BEATS:
-                first_beat = self.stride.next_beat
-                self.stride = None
-            self.draw_hero()
+            step = self.stride
+            step.advance(now)
+            if now < self.next_step and step.progress < 1:
+                self.draw_hero()
+                return
+            first_beat, started = step.next_beat, step.next_start(now)
+            pressed, self.pressed = self.pressed, False
+            if self.stop_hero():
+                return
+            if pressed:
+                self.interact(now)
+                return
         if direction not in DIRECTIONS or now < self.next_step:
             return
         dx,dy = DIRECTIONS[direction]
         x,y = self.position[0]+dx,self.position[1]+dy
         self.next_step = now+self.STEP
         self.direction = direction
-        can_walk = (23 <= x <= 41 and 3 <= y <= 12 and (x,y) in self.map.floor
-                    and (x,y) not in (*self.LAMPS,self.BRANTO,self.temur))
+        can_walk = self.walkable((x, y))
         if can_walk and (y >= 6 or self.temur is None):
-            self.stride = Stride(now, first_beat)
+            self.stride = Stride(started, first_beat, (self.point(self.position),))
+            self.next_step = started+self.STEP
             self.position = (x,y)
-        self.draw_hero()
-        if self.LAMPS[0] in self.lit and not self.met and self.position[1] <= 7:
-            self.meet_temur()
+            self.stride.advance(now)
+            c.itemconfigure(self.prompt,text="")
+            self.draw_hero()
             return
+        self.draw_hero()
         if y == 13 and abs(x-self.BRANTO[0]) <= 2 and not self.turnback_held:
             self.turnback_held = True
             self.face_branto()
@@ -222,12 +258,20 @@ class OpeningTrail:
                     "Hold on, Retri. Ena's still up there. She'll be looking for those lamps when the light goes.")
             self.dialogue([DialogueLine("Branto", line)])
             return
+        self.arrive()
+
+    def arrive(self):
+        """Whatever this tile sets off, once he stands on it, or what he could do from here."""
+        if self.LAMPS[0] in self.lit and not self.met and self.position[1] <= 7:
+            self.meet_temur()
+            return True
         near = sum(abs(a-b) for a,b in zip(self.position,self.BRANTO)) == 1
         approached = near and not self.branto_near
         self.branto_near = near
         if approached and not self.branto_gifted:
             self.talk_to_branto()
-            return
+            return True
+        dx,dy = DIRECTIONS[self.direction]
         target = (self.position[0]+dx,self.position[1]+dy)
         if target == ENTRANCE and self.finished:
             hint = "Enter cave · Enter / Cross"
@@ -237,7 +281,8 @@ class OpeningTrail:
             hint = "Light lamp · Enter / Cross"
         else:
             hint = ""
-        c.itemconfigure(self.prompt,text=hint)
+        self.canvas.itemconfigure(self.prompt,text=hint)
+        return False
 
     def face_branto(self):
         turn = facing(self.BRANTO,self.position,"right")
@@ -271,8 +316,7 @@ class OpeningTrail:
         a,c = self.app,self.canvas
         if elapsed >= .25 and not self.rubble:
             a._play_sfx(self.rumble,volume=.58)
-            self.rubble = [c.create_rectangle(0,0,0,0,fill=color,outline="")
-                           for color in ("#7e7488","#625963","#827283","#48414c","#998582")]
+            self.rubble = [c.create_image(0, 0, image=image, state="hidden") for image in self.shale_images]
         c.itemconfigure(self.prompt,text="")
         gain = .37 + .63*max(0,1-elapsed/.25, min(1,(elapsed-1.25)/.55))
         a._set_music_gain(self.music_gain*gain)
@@ -282,15 +326,17 @@ class OpeningTrail:
         c.itemconfigure(self.startle,state="normal" if .25 <= elapsed < .68 else "hidden")
         shake = round(math.sin(elapsed*51)*2) if .46 <= elapsed < 1.6 else 0
         c.move(self.mouth,shake-self.shake,0)
+        c.move(self.portal_front,shake-self.shake,0)
         self.shake = shake
         for i,item in enumerate(self.rubble):
             age = max(0,elapsed-.54-i*.075)
-            dy = min(37+i%2*4, age**2*150)
+            dy = min(72+i%2*9, age**2*190)   # down past the lintel to the mouth's floor
             px = x-17+i*8 + min(8,age*4)*(i-2)
-            c.coords(item,px,y-16+dy,px+5,y-11+dy)
+            c.coords(item,px+3,y-13+dy)
             c.itemconfigure(item,state="normal" if age else "hidden")
         if elapsed >= 1.82:
             c.move(self.mouth,-self.shake,0)
+            c.move(self.portal_front,-self.shake,0)
             self.rumble_at=None
             self.finished=True
             self.dialogue([DialogueLine("Retri", "Temur! Can you hear me?"),

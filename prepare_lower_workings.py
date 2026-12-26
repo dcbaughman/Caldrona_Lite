@@ -470,6 +470,30 @@ def selvar_door():
     pygame.draw.line(s, SLATE[0], (5, 31), (26, 31))
     return s
 
+def selvar_door_open():
+    """The same door once its prayer is read: the slab halves ground back into the pillars,
+    the seal's blue seam broken, and the passage open into the dark beyond."""
+    s = selvar_door()
+    # The passage between the slab halves, dark under the lintel and lighter where the floor runs out.
+    for y in range(4, 32):
+        for x in range(8, 24):
+            depth = (y - 4) / 27
+            tone = ramp_at(STONE, .1 + depth * 2.1 + ((x * 7 + y * 13) % 11 == 0) * .45)
+            s.set_at((x, y), mix(INK, tone, min(1, .15 + depth * 1.05)))
+    pygame.draw.line(s, INK, (8, 4), (23, 4))
+    pygame.draw.line(s, mix(INK, STONE[0], .5), (8, 5), (23, 5))
+    # The halves, slid back until only their edges show, each with a broken end of the blue seam.
+    for edge, lit in ((7, SLATE[4]), (24, SLATE[2])):
+        for y in range(4, 32):
+            s.set_at((edge, y), lit if y % 6 else SLATE[1])
+        for y in range(6, 30, 4):
+            s.set_at((edge, y), BLUE[0] if y % 8 else mix(BLUE[1], SLATE[2], .5))
+    # Chips of the broken seal on the threshold, and a worn sill.
+    for x, y in ((11, 29), (19, 30), (21, 28)):
+        s.set_at((x, y), mix(BLUE[1], STONE[2], .55))
+    pygame.draw.line(s, STONE[4], (8, 31), (23, 31))
+    return s
+
 
 def floor_crack():
     """Floor plates heaved up from below, with cracks running out from the middle."""
@@ -882,6 +906,7 @@ def main():
         "ledger-post": ledger_post(True),
         "ledger-post-bare": ledger_post(False),
         "selvar-door": selvar_door(),
+        "selvar-door-open": selvar_door_open(),
         "floor-crack": floor_crack(),
         "knocker-burrow": knocker_burrow(),
         "charcoal": charcoal(),

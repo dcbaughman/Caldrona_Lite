@@ -19,6 +19,9 @@ and the woods, runs from the road to the tree line, and that every chest can be 
 - The chests (`C`) and what each holds are in `OLD_CITY_CHESTS`. Opened chests are saved by key in
   the story's `field_chests`; a new chest needs a new key.
 
+- `chapel-stair.png`: the way down to the sunken city in the floor of the fallen chapel, once it has been
+  opened from below. Painted by `prepare_city.py`; `city.ChapelStair` says where it lies.
+
 ## Building on it later
 
 - **More city:** add `P`, `M` or `p` to the map and run `python prepare_old_city.py`. Keep it off

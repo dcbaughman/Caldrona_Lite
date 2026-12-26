@@ -4,7 +4,7 @@ from dialogue import DialogueLine
 from old_city import OLD_CITY_CHESTS
 from river import BLOCKED as DEEP_WATER, RIVER
 from ruins import BLOCKED as RUINS
-from woods import BLOCKED as WOODS_BLOCKED, WOODS
+from woods import BLOCKED as WOODS_BLOCKED, TRAIL_INSIDE, WOODS
 
 
 ENTRANCE = (32, 2)
@@ -29,6 +29,7 @@ class GrasslandInstance:
         self.floor = {(x, y) for y in range(3, self.height - 1)
                       for x in range(1, self.width - 1)} - FENCE - RIDGE - RUINS - DEEP_WATER - WOODS_BLOCKED
         self.floor -= {KORWARD} | set(OLD_CITY_CHESTS)
+        self.floor |= set(TRAIL_INSIDE)          # through the watch's fence: sentry.py says when
 
     def walkable(self, px, py):
         return (int(px // 16), int(py // 16)) in self.floor
@@ -62,6 +63,8 @@ class Cordon:
     def talk(self):
         a = self.app
         if a.cordon_open:
+            if a.letter.talk():
+                return
             a.dialogue.show([DialogueLine("Korward", "West below the ridge, then north for Windehus.")],
                             on_complete=self.show_map)
             return
@@ -69,8 +72,11 @@ class Cordon:
         if not a.route_map:
             lines.extend([
                 DialogueLine("Korward", "Hold there. What brought you to the quarry?"),
-                DialogueLine("Retri", "I was carrying mill bearings to Windehus. Then I heard someone call from inside the cave."),
-                DialogueLine("Retri", "I went in to help. The roof came down behind me. I can't get back the way I came."),
+                *((DialogueLine("Retri", "I was carrying mill bearings to Windehus. A friend went into the cave ahead of me, and then the roof came down."),
+                   DialogueLine("Retri", "I went in after him. I can't get back the way I came."))
+                  if a.cave_story.get("trail_search") else
+                  (DialogueLine("Retri", "I was carrying mill bearings to Windehus. Then I heard someone call from inside the cave."),
+                   DialogueLine("Retri", "I went in to help. The roof came down behind me. I can't get back the way I came."))),
                 DialogueLine("Korward", "Then take my map. Follow the road west below the ridge. Turn north once you're around the mountain."),
                 DialogueLine("", "Received the Windehus route map. Press M to view it."),
                 DialogueLine("Korward", "Past this gate, watch the long grass. Stock up on Potions and a Remedy from Merren. If a ram lowers its head, guard."),

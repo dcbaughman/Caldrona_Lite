@@ -1,9 +1,9 @@
 """Restoratives shared by the field menu, merchant, and battle."""
 from equipment import stat_value
-from stats import POTION_HEAL
+from stats import POTION_HEAL, POTION_SHARE
 
 SUPPLIES = {
-    "Potion": (10, "Restores up to 30 HP."),
+    "Potion": (10, "Restores 30 HP, or a fifth of the maximum if that is more."),
     "Ether": (18, "Restores up to 8 MP."),
     "Ember Feather": (30, "Revives a fainted ally at 25% HP."),
     "Remedy": (12, "Cures Poison, Frozen, Darkness, Silence, and Webbed."),
@@ -43,7 +43,7 @@ def apply_supply(name, member, ailments=None):
         return False, "The torch is for the silk on the den gate."
     if name not in ("Potion", "Ether"):
         return False, "That supply cannot be used."
-    key, amount = ("mp", 8) if name == "Ether" else ("hp", POTION_HEAL)
+    key, amount = ("mp", 8) if name == "Ether" else ("hp", max(POTION_HEAL, stat_value(member, "max_hp") // POTION_SHARE))
     current = member.get(key, 0)
     restored = min(amount, stat_value(member, f"max_{key}") - current)
     if restored <= 0:

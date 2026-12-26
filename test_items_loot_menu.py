@@ -53,6 +53,19 @@ class ItemsLootMenuTests(unittest.TestCase):
         self.menu.change_equipment_member(-1)
         self.assertEqual(self.menu.item_tab, "supplies")
 
+    def test_merrens_lists_stay_clear_of_the_words_under_them(self):
+        app = self.app
+        self.menu.close()
+        app._open_merren_shop()
+        for tab in range(3):
+            app.shop_tab, app.shop_feedback = tab, "Sold."
+            for app.shop_selection in range(len(app._shop_stock())):
+                app._draw_merren_shop()
+                texts = [item for item in app.canvas.find_withtag("merren_shop") if app.canvas.type(item) == "text"]
+                *_, last, detail, feedback, keys = [app.canvas.bbox(item) for item in texts if app.canvas.itemcget(item, "text") != "▶"]
+                for above, under in ((last, detail), (detail, feedback), (feedback, keys)):
+                    self.assertLessEqual(above[3], under[1] + 8, (tab, app.shop_selection))     # the fonts' own leading
+
     def test_loot_tab_shows_materials_and_analects_without_using_them(self):
         self.app.materials.update({
             "Spider Silk": 2, "Brood Silk": 1, "Echo Wing": 3, "Shale Chip": 4, "Toadstone": 1,

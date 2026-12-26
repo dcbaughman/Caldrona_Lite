@@ -547,8 +547,217 @@ HEADS["crew"] = """
 ...kkhhhhhhkk...
 .....kkkkkk.....
 """
+HEADS["shopkeeper_m"] = """
+.....kkkkkk.....
+...kkLLWWLLkk...
+..kLLWLLLLWLHk..
+..kLWLLLLHLHHk..
+.kLLLHLLHLLHHhk.
+..kLHfffffLHHk..
+..kHhfsfffshHk..
+..khskkffkkshk..
+..khfwuffuwfhk..
+..kksfuffufskk..
+..kkLHHttHHLkk..
+...kLLHHHLLHk...
+"""
+HEADS["shopkeeper_f"] = """
+.....kkkkkk.....
+...kkyyGGyykk...
+..kyGyyyyyyGyk..
+.kLLLHLLLLHLHHk.
+.kLWLLHLLHLLHhk.
+.kLHLLffffLHHhk.
+.kHhfffLLfffhHk.
+.kHhskkffkkshHk.
+.kHhfwuffuwfhHk.
+.kHHffuffufsHHk.
+.kLHksffffskHLk.
+..kk.kkttkk.kk..
+"""
+HEADS["bartender"] = """
+.....kkkkkk.....
+...kkWLLLLWkk...
+..kWLWLLLLWLHk..
+..kLWLLHLLLLHHk.
+..kLHLLHLLHLHHk.
+..kHffffffffHHk.
+..khhffffffshhk.
+..khskkffkkshk..
+..khfwuffuwfhk..
+..kksfuffufskk..
+..kHLHHffHHHLk..
+...kHLLttLLHk...
+"""
+HEADS["innkeep"] = """
+.....kkkkkk.....
+...kkwwwwwwkk...
+..kwCwwCCwwCwk..
+..kCwwwwwwwwCk..
+.kkHHLLWWLLHHkk.
+.kHLHLLHHLLHLHk.
+.kHhfffLLfffhHk.
+.kHhskkffkkshHk.
+.kHhfwuffuwfhHk.
+.kHHffuffufsHHk.
+.kkhksffffskhkk.
+..kk.kkttkk.kk..
+"""
+HEADS["quest_giver"] = """
+......kkkkk.....
+....kkBlBBbk....
+...kBlBBBBbbk...
+..kBlBBGGYbbdk..
+.kkkyyyyyyyykkk.
+kBlBBBBBBBBBBbdk
+.kkddddddddddkk.
+..kHfffffLhhhk..
+..kHskkffkkshk..
+..kLfwuffuwfHk..
+..kLsfuffufshk..
+...k.sffffs.k...
+...k..kttk..k...
+"""
+# Add side (left) and back (up) views for the five new townsfolk.
+HEADS["shopkeeper_m"] += """=
+......kkkkk.....
+....kkLLWWLkk...
+...kLLWLLLWLLk..
+...kLWLLHLLHHk..
+...kLLLHLLHHHk..
+...kLHfLLHLHHk..
+....kwffsHHLHk..
+....kskksHhHHk..
+....kfuwsfhkhk..
+....kfufsfhkkk..
+...kLLHHssskk...
+....kkHLttk.....
+=
+.....kkkkkk.....
+...kkLLWWLLkk...
+..kLLWLLLLWLHk..
+..kLWLLLLHLHHk..
+.kLLLHLLHLLHHhk.
+..kLHLLHLLHLHk..
+..kHLLHLLHLHHk..
+..kHLHHLHHLHhk..
+..khHHLHHLHHhk..
+..khHhHHhHhhhk..
+...kkhhHhHhkk...
+.....kkkkkk.....
+"""
+HEADS["shopkeeper_f"] += """=
+......kkkkk.....
+....kkyyGGykk...
+...kyGyyyyyGyk..
+...kLLLHLLHLHk..
+...kLWLLHLLHHhk.
+...kLHLLfLHHhHk.
+...khwffHHHLhHk.
+....kskksHhHhHk.
+....kfuwsfhkhHk.
+....kfufsfkHhHk.
+...kHksfssskHhk.
+....kk.kstk.kk..
+=
+.....kkkkkk.....
+...kkyyGGyykk...
+..kyGyyyyyyGyk..
+.kLLLHLLLLHLHHk.
+.kLWLLHLLHLLHhk.
+.kLHLLHLLHLHHhk.
+.kHLLHLLHLHHhHk.
+.kHLHHLHHLHHhHk.
+.kHHLHHLHHLHhHk.
+.khHHLHHLHHhHHk.
+.khHhHHhHHhHhHk.
+..kkkhhhhhhkkk..
+"""
+HEADS["bartender"] += """=
+......kkkkk.....
+....kkWLLLWkk...
+...kWLWLLLWLHk..
+...kLWLLHLLHHk..
+...kLHLLHLLHHk..
+...kHffLHLHHhk..
+....kwffsHLHhk..
+....kskksHhHhk..
+....kfuwsfhkhk..
+....kfufsfkhkk..
+...kHLHffsssk...
+....kkHLttk.....
+=
+.....kkkkkk.....
+...kkWLLLLWkk...
+..kWLWLLLLWLHk..
+..kLWLLHLLLLHHk.
+..kLHLLHLLHLHHk.
+..kHLLHLLHLHHk..
+..kHLHHLHHLHHk..
+..kHHLHHLHHHhk..
+..khHLHhHLHhHk..
+..khhHHhHHhhhk..
+...kkhHhhHhkk...
+.....kkkkkk.....
+"""
+HEADS["innkeep"] += """=
+......kkkkk.....
+....kkwwwwwkk...
+...kwCwwCwwCwk..
+...kCwwwwwwwCk..
+...kHLLWWLLHHk..
+...kHLHLLHLHhk..
+...khwffHHLhHk..
+....kskksHhHhk..
+....kfuwsfkhHk..
+....kfufsfkhHk..
+...kkksfssskhk..
+....kk.kstk.kk..
+=
+.....kkkkkk.....
+...kkwwwwwwkk...
+..kwCwwCCwwCwk..
+..kCwwwwwwwwCk..
+.kkHHLLWWLLHHkk.
+.kHLHLLHHLLHLHk.
+.kHLLHLLHLHHhHk.
+.kHLHHLHHLHHhHk.
+.kHHLHHLHHLHhHk.
+.khHHLHHLHHhHHk.
+.khHhHHhHHhHhHk.
+..kkkhhhhhhkkk..
+"""
+HEADS["quest_giver"] += """=
+.......kkkkk....
+.....kkBlBBbk...
+....kBlBBBBbbk..
+...kBlBBGGYbbdk.
+..kkkyyyyyyyykkk
+.kBlBBBBBBBBBBbk
+..kkddddddddddkk
+....kwffsHLLHk..
+....kskksHhHHk..
+....kfuwsfkHhk..
+....kfufsfkhhk..
+....kffssskkk...
+.....kkstk......
+=
+......kkkkk.....
+....kkBlBBbk....
+...kBlBBBBbbk...
+..kBlBBBBBBbdk..
+.kkkyyyyyyyykkk.
+kBlBBBBBBBBBBbdk
+.kkddddddddddkk.
+..kHLHLLHLHHhk..
+..kHHLHHLHHHhk..
+..kHhHLHHLHhhk..
+..khhHHhHHhhhk..
+...kkhHhhHhkk...
+....kkkkkkkk....
+"""
 HEADS.update(dregs.HEADS)
-TOPS = dict(theo=0, merren=0, crew=1, miller=1, **dict.fromkeys(dregs.HEADS, 0))
+TOPS = dict(theo=0, merren=0, crew=1, miller=1, quest_giver=0, **dict.fromkeys(dregs.HEADS, 0))
 
 # Clothes stamped over the shared torso, arms and legs: (front, side, back), each from row 12.
 WEAR = {}
@@ -698,7 +907,9 @@ def triple(text, top): return dict(zip(("down","left","up"), (part(top, t) for t
 
 BODY = dict(larvel="cloak", rando="cloak", hesk="scarf", branto="cloak", korward="scarf",
             miller="apron", theo="robe", merren="coat", crew0="coat", crew1="coat", crew2="coat",
-            vetch="coat", dreg0="scarf", dreg1="cloak", sentry="scarf")
+            vetch="coat", dreg0="scarf", dreg1="cloak", sentry="scarf",
+            shopkeeper_m="coat", shopkeeper_f="apron", bartender="apron",
+            innkeep="robe", quest_giver="cloak")
 OLIVE = "32232a 5a4323 898037 b8a34c c87b25 ffd268"
 HAIR = {
     "miller": "504248 998075 d8bea2 fff3d8", "korward": "38303d 61535c 92878a d6bb9c",
@@ -707,6 +918,11 @@ HAIR = {
     "theo": "554048 a28578 d8bfa0 fff5ce", "merren": "4d1e26 88341b bc5923 f5983b",
     "crew0": "221c28 3e3440 645660 90808a", "crew1": "49202a 7c3c24 b0602c d88c48",
     "crew2": "5a4030 94703c c8a050 ecd080", "sentry": "3a3f4c 6a7284 9aa4b4 dce4ee",
+    "shopkeeper_m": "321e1a 5e3626 925838 c48458",
+    "shopkeeper_f": "461c22 7c3228 b85634 e88e52",
+    "bartender": "201a24 3c303a 624c50 927672",
+    "innkeep": "4a241a 7d4026 b2653c dea06e",
+    "quest_giver": "3c3a4c 6e6b82 a8a4bc e2e0f0",
     **dregs.HAIR}
 WEAR_INK = {
     "branto": "4a1420 7a1e22 ac3024 d8523a e3911f ffe074", "miller": "142d38 23515a 358484 95cbb4 b45127 f89c43",
@@ -715,14 +931,24 @@ WEAR_INK = {
     "hesk": "25312d 455035 758040 b5b35b ed9729 ffdb69", "crew0": "251f35 493555 745779 a987a0 e08834 ffdb68",
     **dregs.CLOTH,
     "crew1": "3b2230 754334 a16235 cc9153 d47920 ffda64", "crew2": "1f253b 304454 446971 73a0a0 d07933 ffce72",
-    "sentry": "24243f 414968 7984a1 bccde0 f0a030 ffd868"}
+    "sentry": "24243f 414968 7984a1 bccde0 f0a030 ffd868",
+    "shopkeeper_m": "142d26 204e3d 347c5c 68b88e c88424 ffd25c",
+    "shopkeeper_f": "34162b 5c2448 923c66 d47c9a d89226 ffe074",
+    "bartender": "24181a 422826 6e423a a87864 d0c4aa f6eedc",
+    "innkeep": "1a2f36 2c5258 467e82 8cbcb8 d88e28 ffe278",
+    "quest_giver": "141c38 223262 385696 7ca4de e09018 ffe65e"}
 # Trousers: light, mid, shade. The same shades carry through to the side view.
 LEGS = {"branto": "d8a060 b07840 7a4a30", "miller": "8a6a58 6a4a44 483038", "korward": "6c7488 505870 343850",
         "larvel": "a8794c 7c5438 543428", "rando": "a8794c 7c5438 543428", "hesk": "c8b080 98805c 685444",
         "theo": "544365 342743 221933", "merren": "6a4238 4c2c30 341e28",
         "vetch": "5c4c54 40343e 2a222c", "dreg0": "5c6a74 38424e 1c2028", "dreg1": "6a5a4c 4c4038 302a28",
         "crew0": "9a8478 74605c 4c3e44", "crew1": "7c8088 5c6070 3e4254", "crew2": "9a7a58 745844 4c3a38",
-        "sentry": "6c7488 505870 343850"}
+        "sentry": "6c7488 505870 343850",
+        "shopkeeper_m": "7c6a58 5c4e42 3c322e",
+        "shopkeeper_f": "6e4c58 4e3440 34222c",
+        "bartender": "5c5c6c 404252 282a38",
+        "innkeep": "70584c 523e38 382828",
+        "quest_giver": "48567c 303a5a 1e243a"}
 PLAIN = {"W": "l", "y": "B"}
 CAST = {}
 for who, kind in BODY.items():
@@ -792,6 +1018,8 @@ EYES = {
     "branto": "673019", "hesk": "50401e", "korward": "334052",
     "larvel": "563217", "rando": "563217", "merren": "793713", "miller": "33475a",
     "crew0": "37232a", "crew1": "563217", "crew2": "434326", "sentry": "3a2a1e",
+    "shopkeeper_m": "3c542e", "shopkeeper_f": "6e3622", "bartender": "3a261c",
+    "innkeep": "30526c", "quest_giver": "b87a1c",
     **dregs.EYES,
 }
 

@@ -19,8 +19,8 @@ class MillTests(unittest.TestCase):
         self.town.walk_in()
 
     def finish(self):
-        for _ in range(30):
-            if not self.a.dialogue.active:
+        for _ in range(60):
+            if not self.a.dialogue.active and not self.town.case.staged():
                 return
             self.a._activate()
         self.fail("Dialogue did not finish")
@@ -35,15 +35,18 @@ class MillTests(unittest.TestCase):
         a = self.a
         self.assertIn("windmill", a.windehus.objective())
         self.approach()
+        self.assertEqual(a.screen, "level_scene")                       # they go up to him first
+        self.town.case.staged()
         self.assertTrue(a.dialogue.active)
-        self.assertEqual(len(a.canvas.find_withtag("mill_reunion")), 2)
+        self.assertEqual({name: a.stage._tile(x, y) for name, x, y, _ in a.stage._line()},
+                         {"Retri": (MILLER[0] - 2, MILLER[1]), "Temur": (MILLER[0] - 1, MILLER[1])})
         self.assertFalse(a.cave_story.get("mill_reunion"))
         self.assertTrue(any("rubbing" in line.text for line in a.dialogue.lines))
         self.assertTrue(all(line.portrait for line in a.dialogue.lines if line.speaker))
         self.finish()
         self.assertTrue(a.cave_story["mill_reunion"])
-        self.assertFalse(a.canvas.find_withtag("mill_reunion"))
-        self.assertEqual(a.canvas.itemcget(a.player_item, "state"), "normal")
+        self.assertIsNone(a.stage.camera)
+        self.assertNotEqual(a.canvas.itemcget(a.player_item, "state"), "hidden")
         a.windehus.exit_room()
         self.town.case.tick()
         self.assertNotIn(FATHER.casefold(), a.dialogue_actors)
@@ -51,7 +54,7 @@ class MillTests(unittest.TestCase):
         state = capture(a)
         a._load_journey(state)
         self.town.walk_in()
-        self.assertEqual(a.windehus.objective(), "")
+        self.assertEqual(a.windehus.objective(), "Unlock the drain arch, below the well")
         self.approach()
         self.assertFalse(a.dialogue.active)
         self.town.place(8, 9, "right")
@@ -83,6 +86,7 @@ class MillTests(unittest.TestCase):
         a.party.append(temur)
         a.temur_story = "joined"
         self.approach()
+        self.town.case.staged()
         self.assertTrue(a.dialogue.active)
         self.finish()
         self.assertTrue(a.cave_story["mill_reunion"])

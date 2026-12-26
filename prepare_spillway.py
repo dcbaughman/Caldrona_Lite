@@ -101,6 +101,9 @@ def distances(inside):
 
 # --- light -----------------------------------------------------------------------------------------
 LAMPS = [(x * TILE + 8, y * TILE - 14) for x, y in S.LANTERNS]
+# Daylight at the ways out: (x, y, how far it reaches, how bright). prepare_gates.py paints the culvert without its own.
+DAYLIGHT = {"drain": (S.DRAIN[0]*16+8, S.DRAIN[1]*16+14, 28, .55), "culvert": (S.CULVERT[0]*16+8, S.CULVERT[1]*16+14, 28, .55),
+            "lip": (CX, H + 12, 74, 1.15)}
 
 
 def light(x, y):
@@ -115,7 +118,7 @@ def light(x, y):
     if y < 330:                                             # the well shaft, spilling down the causeway
         day += .98 * exp(-(((x - CX) / 60) ** 2 + ((y - CY) / 56) ** 2) * .8) + .1 * exp(-((x - CX) / 130) ** 2 - ((y - CY) / 100) ** 2)
         day += .3 * exp(-(((x - CX) / 40) ** 2 + ((y - 210) / 60) ** 2))
-    for dx, dy, r, power in ((S.DRAIN[0]*16+8, S.DRAIN[1]*16+14, 28, .55), (S.CULVERT[0]*16+8, S.CULVERT[1]*16+14, 28, .55), (CX, H + 12, 74, 1.15)):
+    for dx, dy, r, power in DAYLIGHT.values():
         far = ((x - dx) ** 2 + (y - dy) ** 2) / (r * r)
         if far < 6:
             day += power * exp(-far)

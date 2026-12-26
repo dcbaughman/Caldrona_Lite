@@ -10,7 +10,7 @@ from classes import (BLUE_STONE, HOME_STONES, JOBS, NOKTAKORO, RIQIZAURKEIS, SEN
                      STONE_PATHS, bind_job, current_job)
 from crescendo import (LOADOUTS, MAX_CHARGE, UNLOCKS, equipped_crescendo, is_unlocked, progress,
                        unlocked_choices)
-from research import KITS, LESSONS, PURIFY_CURES, RINSE_CURES, kit_for, lessons_for
+from research import KITS, LESSONS, PURIFY_CURES, RINSE_CURES, kit_for, lessons_for, moves_for
 from save_game import read_slot, validate, write_slot, SaveError
 from statuses import AILMENTS, curable
 from stats import RETRI, TEMUR, member
@@ -37,20 +37,20 @@ SPEC_KITS = {
                ("Sentry's Call", 8), ("Vadimon", 10), ("Last Watch", 12)],
 }
 SPEC_CRESCENDOS = {
-    "Seer": ("Starbreak", "Clear Sky", "Starlit Shelter", "Constellation Sweep"),
-    "Tidecaller": ("Flood Tide", "Riptide", "Slack Water", "Return Tide"),
-    "Weaver": ("Onyx Sever", "Shadow Canopy", "Silken Reprieve", "Black Silk Storm"),
-    "Sollers": ("Gilded Strike", "Lucky Recovery", "Curtain Call", "Knife Rain"),
-    RIQIZAURKEIS: ("Lid Crack", "Mourning Bell", "Ashen Vespers", "Nox Sepulta"),
-    "Saint": ("Dawn Chorus", "Radiant Verdict", "Sanctuary Bell", "Last Light"),
-    "Corsair": ("Boarding Rush", "Powder Line", "Sea Chest", "Admiral's Gale"),
-    "Ensifer": ("Oath Cut", "Edge Rain", "Bearer's Vow", "Arsenal Sky"),
-    "Warden": ("Hold the Gate", "Sentry Beacon", "Unbroken Watch", "Last Reckoning"),
+    "Seer": ("Starbreak", "Clear Sky", "Constellation Sweep"),
+    "Tidecaller": ("Flood Tide", "Vortex Marble", "Return Tide"),
+    "Weaver": ("Onyx Sever", "Shadow Canopy", "Black Silk Storm"),
+    "Sollers": ("Gilded Strike", "Curtain Call", "Knife Rain"),
+    RIQIZAURKEIS: ("Lid Crack", "Mourning Bell", "Nox Sepulta"),
+    "Saint": ("Dawn Chorus", "Radiant Verdict", "Last Light"),
+    "Corsair": ("Boarding Rush", "Powder Line", "Sea Chest"),
+    "Ensifer": ("Oath Cut", "Bearer's Vow", "Arsenal Sky"),
+    "Warden": ("Sentry Beacon", "Unbroken Watch", "Last Reckoning"),
 }
-SPEC_THRESHOLDS = {"Seer": (10, 30, 60), "Tidecaller": (500, 1500, 3000),
-                   "Weaver": (10, 30, 60), "Sollers": (50, 150, 300), RIQIZAURKEIS: (400, 1200, 2400),
-                   "Saint": (5, 15, 30), "Corsair": (10, 30, 60), "Ensifer": (5, 15, 30),
-                   "Warden": (5, 15, 30)}
+SPEC_THRESHOLDS = {"Seer": (10, 30), "Tidecaller": (500, 1500),
+                   "Weaver": (10, 30), "Sollers": (50, 150), RIQIZAURKEIS: (400, 1200),
+                   "Saint": (5, 15), "Corsair": (10, 30), "Ensifer": (5, 15),
+                   "Warden": (5, 15)}
 
 
 class Sure:
@@ -100,10 +100,11 @@ class KitTests(unittest.TestCase):
         for job, spec in SPEC_KITS.items():
             with self.subTest(job=job):
                 pool = lessons_for({"job": job, "researched": []})
-                self.assertEqual(len(pool), 7)
-                self.assertEqual([(x.name, x.level) for x in pool], spec)
+                self.assertEqual([(x.name, x.level) for x in pool[:7]], spec)
+                self.assertEqual(pool[:7], kit_for(job))
                 self.assertEqual(len(KITS[job]), 7)
-                self.assertEqual(len({x.id for x in pool}), 7)
+                self.assertEqual(pool[7:], moves_for(job)[7:])           # its elemental spell, beside the seven
+                self.assertEqual(len({x.id for x in pool}), 8)
 
     def test_seer_drops_mist_ray_but_keeps_it_for_enemy_art(self):
         names = [x.name for x in lessons_for({"job": "Seer", "researched": []})]
@@ -132,13 +133,13 @@ class KitTests(unittest.TestCase):
 
 
 class CrescendoUnlockTests(unittest.TestCase):
-    def test_four_crescendos_per_class_in_unlock_order(self):
+    def test_three_crescendos_per_class_in_unlock_order(self):
         for job, names in SPEC_CRESCENDOS.items():
             self.assertEqual(tuple(move.name for move in LOADOUTS[job]), names)
             self.assertEqual(UNLOCKS[job][1], SPEC_THRESHOLDS[job])
 
-    def test_c1_free_then_counter_tiers_and_c4_needs_mastery(self):
-        for job, (c2, c3, c4) in SPEC_THRESHOLDS.items():
+    def test_c1_free_then_counter_tier_and_c3_needs_mastery(self):
+        for job, (c2, c3) in SPEC_THRESHOLDS.items():
             with self.subTest(job=job):
                 person = {"job": job, "researched": []}
                 moves = LOADOUTS[job]
@@ -147,11 +148,9 @@ class CrescendoUnlockTests(unittest.TestCase):
                 self.assertEqual(unlocked_choices(person), moves[:1])
                 person["crescendo_progress"] = c2
                 self.assertEqual(unlocked_choices(person), moves[:2])
-                person["crescendo_progress"] = c3
-                self.assertEqual(unlocked_choices(person), moves[:3])
-                person["crescendo_progress"] = c4 + 500
-                self.assertEqual(unlocked_choices(person), moves[:3])  # mastery missing
-                self.assertFalse(is_unlocked(person, moves[3]))
+                person["crescendo_progress"] = c3 + 500
+                self.assertEqual(unlocked_choices(person), moves[:2])  # mastery missing
+                self.assertFalse(is_unlocked(person, moves[2]))
                 person["researched"] = [UNLOCKS[job][2]]
                 self.assertEqual(unlocked_choices(person), moves)
 
@@ -160,7 +159,7 @@ class CrescendoUnlockTests(unittest.TestCase):
         self.assertEqual(equipped_crescendo(person).id, "starbreak")
         model = model_for([person])
         self.assertFalse(model.command("Crescendo", ability_id="constellation_sweep"))
-        person["crescendo_progress"] = 60
+        person["crescendo_progress"] = 30
         self.assertEqual(equipped_crescendo(person).id, "constellation_sweep")
 
     def test_counters_rise_from_their_own_feats(self):
@@ -230,7 +229,7 @@ class SaveCounterTests(unittest.TestCase):
 class RetributionTests(unittest.TestCase):
     def _open(self, twin=False):
         caster = hero(RIQIZAURKEIS, magic=0, hp=500, max_hp=500)
-        model = model_for([caster], [replace(foe, hp=400) for foe in ENEMIES])
+        model = model_for([caster], [replace(foe, hp=400, elements=()) for foe in ENEMIES])
         if twin:
             self.assertTrue(model.command("Ability", ability_id="reliquary_twin_reliquary"))
             model.pending_reply = False
@@ -303,7 +302,7 @@ class CalebNumbersTests(unittest.TestCase):
         self.assertEqual(text["sollers_knife_flick"], "0.8x attack thrown hit. Next turn comes sooner.")
         self.assertEqual(text["sollers_backstab"], "1.6x attack. A 1.5x crit on a delayed or marked foe.")
         self.assertEqual(text["sollers_venom_edge"], "1.5x attack. 85% chance to Poison until cured.")
-        self.assertEqual(text["saint_smite"], "1.3x attack with the weapon's element.")
+        self.assertEqual(text["saint_smite"], "1.5x attack with the weapon's element. Heavy.")
         self.assertIn("40%", text["weaver_black_thread"])
         self.assertIn("Lost if you fall first", text["reliquary_retribution"])
         self.assertIn("skips the cooldown", text["reliquary_twin_reliquary"])
@@ -379,7 +378,9 @@ class ScalingTests(unittest.TestCase):
     def test_attack_multiplier_moves_hold_their_ratio_at_every_level(self):
         from research import ATTACK_MULTIPLIERS
         moves = {"sollers_knife_flick": "Sollers", "sollers_backstab": "Sollers",
-                 "sollers_venom_edge": "Sollers", "saint_smite": "Saint"}
+                 "sollers_venom_edge": "Sollers", "saint_smite": "Saint", "saint_vigil_strike": "Saint",
+                 "corsair_cutlass_cut": "Corsair", "corsair_boarding_lunge": "Corsair", "corsair_rake": "Corsair",
+                 "corsair_admirals_cut": "Corsair"}
         self.assertEqual(set(moves), set(ATTACK_MULTIPLIERS))
         for move, job in moves.items():
             for level in (1, 10, 20, 30):

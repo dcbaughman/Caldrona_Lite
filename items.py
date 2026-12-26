@@ -26,6 +26,9 @@ MATERIAL_ICONS = {
     "Shale Chip": "goods/shale_chip.png",
     "Brood Silk": "goods/brood_silk.png",
     "Toadstone": "goods/toadstone.png",
+    "Silver Ore": "goods/silver_ore.png",
+    "Sunstone Shard": "goods/sunstone_shard.png",
+    "Gilded Ash": "goods/gilded_ash.png",
 }
 
 ANALECT_ICONS = {
@@ -54,9 +57,14 @@ def analect_icon(name: str) -> Path | None:
     return _icon_path(ANALECT_ICONS.get(name, ""))
 
 
+def story_icon(name: str) -> Path | None:
+    from story_items import ICONS
+    return _icon_path(ICONS.get(name, ""))
+
+
 def item_icon(name: str) -> Path | None:
-    """Supply picture, a loot-material picture, or an Analect picture."""
-    return supply_icon(name) or material_icon(name) or analect_icon(name)
+    """Supply picture, a loot-material picture, an Analect picture, or a Story item's."""
+    return supply_icon(name) or material_icon(name) or analect_icon(name) or story_icon(name)
 
 
 def gear_icon(item) -> Path | None:

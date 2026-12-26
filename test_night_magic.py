@@ -18,7 +18,7 @@ class NightMagicTests(unittest.TestCase):
                       researched=["reliquary_retribution"])
         ally = member("Temur", TEMUR)
         ally.update(hp=1000, max_hp=1000)
-        model = BattleModel([replace(foe, hp=400) for foe in ENEMIES], party=[caster, ally])
+        model = BattleModel([replace(foe, hp=400, elements=()) for foe in ENEMIES], party=[caster, ally])
         self.assertTrue(model.command("Ability", ability_id="reliquary_retribution"))
         self.assertEqual(caster["mp"], 20 - 6)  # Caleb: Retribution stays at his 6 MP
         model.pending_reply = False
@@ -63,7 +63,7 @@ class NightMagicTests(unittest.TestCase):
     def test_black_thread_only_echoes_one_single_target_spell(self):
         caster = member("Retri", RETRI)
         caster.update(job="Weaver", mp=12, researched=["weaver_black_thread", "weaver_silkbolt"])
-        model = BattleModel([replace(foe, hp=100) for foe in ENEMIES], party=[caster])
+        model = BattleModel([replace(foe, hp=100, elements=()) for foe in ENEMIES], party=[caster])
         self.assertFalse(model.command("Ability", target=(0, 0), ability_id="weaver_black_thread"))
         self.assertTrue(model.command("Ability", target=(0, 1), ability_id="weaver_black_thread"))
         model.pending_reply = False

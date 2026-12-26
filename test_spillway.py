@@ -8,7 +8,7 @@ from grassland import FROM_TOWN, GrasslandInstance
 from river import BLOCKED as DEEP_WATER
 from research import initialize_research
 from save_game import capture, validate
-from spillway import (CLIFF_ARCH, CLIFF_DOORSTEP, CULVERT, DOORWAY, DRAIN, FRAME_SECONDS, FRAMES, HEIGHT, LANTERNS,
+from spillway import (AHEAD, CLIFF_ARCH, CLIFF_DOORSTEP, CULVERT, DOORWAY, DRAIN, FRAME_SECONDS, FRAMES, HEIGHT, LANTERNS,
                       PILLARS, ROCK, SPOUTS, STONE, TAG, TILE, TOWN_ARCH, WATER, WEIR, WIDTH, at, floor, strips)
 from stats import TEMUR, member
 import stones
@@ -64,6 +64,7 @@ class SpillwayTests(unittest.TestCase):
         a = self.a = self.case.app
         a._play_music = Mock()
         a.grass_intro_seen = a.route_map = a.cordon_open = True
+        a.cave_story.update(gate_key=True, town_gate_open=True, culvert_gate_open=True)   # test_gates.py has them shut
         a._change_area(True)
         a.party.append(member("Temur", TEMUR))
         initialize_research(a.party[-1])
@@ -80,6 +81,7 @@ class SpillwayTests(unittest.TestCase):
         self.a.keys = {direction}
         self.a.next_step_at = 0
         self.case.tick()
+        self.a._finish_field_step()
         self.a.keys = set()
         self.case.tick()
 
@@ -145,6 +147,15 @@ class SpillwayTests(unittest.TestCase):
         shown = [item for _, item, _ in below.water if self.state(item) == "normal"]
         self.assertTrue(shown)
         self.assertTrue(any(pictures is None for _, _, pictures in below.water))    # the far end waits
+        ready = lambda: sum(picture is not None for _, _, pictures in below.water for picture in pictures or ())
+        first = ready()
+        below.animate(.01)
+        self.assertLessEqual(ready(), first + 1)                    # one picture at a time, so nobody has to wait
+        for _ in range(FRAMES * len(below.water)):
+            below.animate(.01)
+        for box, _, pictures in below.water:                        # and what is about to come into view is there first
+            if below._in_reach(box, AHEAD):
+                self.assertTrue(all(pictures))
         looks = set()
         for frame in range(FRAMES):
             below.animate((frame + .5) * FRAME_SECONDS)
@@ -159,6 +170,9 @@ class SpillwayTests(unittest.TestCase):
         water = [stack.index(item) for _, item, _ in below.water]
         self.assertLess(max(stack.index(item) for item in a.chunk_items.values()), min(water))
         self.assertLess(max(water), min(stack.index(item) for item in c.find_withtag("world_party")))
+        copies = {str(picture) for _, _, pictures in below.water for picture in pictures or () if picture}
+        below.leave()
+        self.assertFalse(copies & (set(c._images) | c._grid))       # nothing of it is kept once they have gone
 
     def test_the_water_stays_on_the_floor_when_the_camera_stops_between_pixels(self):
         a, c = self.a, self.a.canvas

@@ -1,11 +1,12 @@
 """Warden gear: 8 icons and catalog rows locked to a job that does not exist yet."""
 import hashlib
 import json
+from dataclasses import replace
 import unittest
 from pathlib import Path
 
 from classes import JOBS, OUTFIT_JOBS
-from equipment import CATALOG, SIGNATURE, WARDEN_GEAR, WARDEN_JOB, can_wear, class_kit, equip
+from equipment import CATALOG, LIVE_ARMS, SIGNATURE, WARDEN_GEAR, WARDEN_JOB, can_wear, class_kit, equip
 from items import gear_icon
 
 ROOT = Path(__file__).resolve().parent
@@ -39,7 +40,10 @@ class WardenGearTests(unittest.TestCase):
         for item_id in OFF_HANDS:
             self.assertEqual(CATALOG[item_id].slot, "shield", item_id)
         for item_id, item in WARDEN_GEAR.items():
-            self.assertIs(CATALOG[item_id], item)
+            if item_id in LIVE_ARMS:                 # the catalogue's copy has its live stats, and the rest is the pack's
+                self.assertEqual(replace(CATALOG[item_id], bonuses=item.bonuses, element=item.element), item)
+            else:
+                self.assertIs(CATALOG[item_id], item)
             self.assertEqual(item.jobs, (WARDEN_JOB,))
             self.assertEqual(item.characters, ())
         rungs = [CATALOG[item_id].rung for item_id in WEAPONS]
@@ -90,9 +94,9 @@ class WardenGearTests(unittest.TestCase):
                 self.assertEqual(WARDEN_GEAR[row["id"]].hook_parts, (), row["id"])
         self.assertEqual(sum("skipped_hook" in row for row in GEAR), 5)
 
-    def test_weapons_add_no_live_stats(self):
+    def test_weapons_have_only_the_stats_in_live_arms(self):
         for item_id in WEAPONS:
-            self.assertEqual(CATALOG[item_id].bonuses, {}, item_id)
+            self.assertEqual(CATALOG[item_id].bonuses, LIVE_ARMS.get(item_id, ({},))[0], item_id)
             self.assertGreater(CATALOG[item_id].atk, 0)
 
 

@@ -144,7 +144,9 @@ class DepthsLookTests(unittest.TestCase):
         a.x, a.y = ((coord + .5) * game.TILE for coord in game.DEN_APPROACH)
         a.chunk_cache.clear()
         a._update_world(force=True)
-        self.assertEqual(a.canvas.itemcget(a.den_light_item, "state"), "hidden")
+        self.assertEqual(a.canvas.itemcget(a.den_light_item, "state"), "normal")     # the mine is as dark
+        a._change_area(True)
+        self.assertEqual(a.canvas.itemcget(a.den_light_item, "state"), "hidden")     # and daylight isn't
 
     def test_the_silk_walls_stand_until_den_mother_falls(self):
         a = self.app

@@ -2,19 +2,20 @@
 
 Source: movesets.md (Caldrona Lite, 2026-11-24). BattleModel mixes this in so the
 original combat code stays where it was; battle.py only calls the hooks below.
-Numbers are the doc's suggestions. "Nx magic" is N x (Magic x 2 + 4) and
+Numbers began as the doc's suggestions. "Nx magic" is N x combat_math.magic_damage and
 "Nx attack" is N x Caleb's combat_math.physical_damage (the same curve as Attack),
 so they sit on the same scale as the existing lessons. Crits are 1.5x, like Attack. Buffs here are not ailments: cures never remove them.
 """
 import math
 
 from classes import RIQIZAURKEIS, current_job
-from combat_math import CRIT_MULTIPLIER, physical_damage
+from combat_math import CRIT_MULTIPLIER, magic_damage, physical_damage
 from crescendo import add_progress
 from ctb import recovery
 from equipment import stat_value
 from stats import RETRI
-from research import PURIFY_CURES, RINSE_CURES
+from elements import MOVE_ELEMENTS
+from research import EITHER_ARM, HEAL_SHARE, PURIFY_CURES, RINSE_CURES
 from statuses import AILMENTS, curable
 
 WAVE_MOVES = frozenset(("tidecaller_rolling_tide", "tidecaller_undertow", "tidecaller_ebb",
@@ -44,6 +45,8 @@ class KitMixin:
         self.thread_caster = None
         self.decoy = 0
         self.ward_sources = {}
+        self.plunder_outcome = None
+        self.plunder_hits = {}
         self._kit_current = None
         self._kit_supported = False
         self._kit_incoming_magic = False
@@ -87,7 +90,20 @@ class KitMixin:
 
     # ------------------------------------------------------------- formulas
     def _spell(self, member, mult, power=4):
-        return max(1, math.ceil(mult * (stat_value(member, "magic") * 2 + power)))
+        return max(1, math.ceil(mult * self._spell_base(member, power)))
+
+    def _spell_base(self, member, power=4, move=None):
+        """What one plain spell is worth. EITHER_ARM moves may use the caster's Strength instead."""
+        base = magic_damage(stat_value(member, "magic"), power)
+        return max(base, self._arm(member)) if move in EITHER_ARM else base
+
+    def _arm(self, member):
+        """A plain Attack on bare skin, at its middle roll."""
+        return physical_damage(stat_value(member, "strength", RETRI["strength"]), 0, 256)
+
+    def _mend_amount(self, move, power, member, ally):
+        """Flat, plus Magic, plus a share of the ally's own maximum for the healer's own moves."""
+        return power + stat_value(member, "magic") + stat_value(ally, "max_hp") * HEAL_SHARE.get(move, 0) // 100
 
     def _blow(self, member, mult, power=2, armor=None, index=None):
         """N x attack on Caleb's combat_math physical curve (same as Attack)."""
@@ -185,13 +201,14 @@ class KitMixin:
             bonus += strand["value"]
             self._drop(key, "strand")
         if lesson == "seer_lunar_drop" and self._has(key, "foretold"):
-            bonus += 25
+            bonus += 35
         if lesson and lesson.startswith("limotex_") and not physical and self.actor in self.potters_wake:
             bonus += 25
         crit = 0
         if physical:
             bonus += self._val(me, "oath") + self._val(me, "vow")
             crit = self._val(me, "oath_crit") + self._val(me, "vow_crit")
+        bonus += self._val(me, "heartened")
         damage = math.ceil(damage * bonus / 100)
         if lesson == "sollers_backstab" and (self.target in self.marks or self._has(key, "foretold")
                                              or any(self.statuses.has(key, s) for s in STUCK)
@@ -251,6 +268,8 @@ class KitMixin:
             self.intercepted[warden] = self.intercepted.get(warden, 0) + damage
             if self._has(("party", warden), "unbroken"):
                 damage = max(1, damage // 2)
+            elif self._has(("party", warden), "vigil"):   # set and ready for it
+                damage = max(1, damage * 3 // 4)
         elif single_target and self._has(("party", index), "veil"):
             others = [i for i in self._living_allies() if i != index and not self._has(("party", i), "veil")]
             if not others:
@@ -263,6 +282,9 @@ class KitMixin:
         if evade and self.status_rng.random() * 100 < evade:
             self._note(f"{ally['name']} evades!")
             return index, 0
+        if damage > 1 and self._drop(key, "shored"):
+            damage -= damage // 2
+            self._note(f"The props take half of it for {ally['name']}.")
         pct = self._val(key, "shield_pct")
         if attacker is not None:
             pct += self._val(("enemy", attacker), "weaken")
@@ -501,7 +523,7 @@ class KitMixin:
                 self._inflict(min(normal, key=lambda i: self.health[i]), "frozen")
         elif rider == "tide_again":
             for i in allies:
-                self._buff(("party", i), "regen", 1, move.power + magic, me)
+                self._buff(("party", i), "regen", 3, move.power + magic, me)
         elif rider in ("delay_all", "delay"):
             for i in foes:
                 self._delay(("enemy", i))
@@ -539,7 +561,7 @@ class KitMixin:
             self._buff(("party", me), "vow_crit", -1, 30, me)
         elif rider == "blade_rain":
             for i in self._living_enemies():
-                self._kit_hit(member, self._blow(member, .3, armor=0, index=i), physical=False, index=i)
+                self._kit_hit(member, self._blow(member, .3, armor=0, index=i), physical=False, index=i, element="ancient")
             self.target = targets[0] if targets and self.health[targets[0]] > 0 else self.target
         elif rider == "slow_all":
             for i in foes:
@@ -553,6 +575,39 @@ class KitMixin:
                 self._buff(("enemy", i), "mire", 3, magic + 4, me)
             for i in allies:
                 self._buff(("party", i), "evade", 3, 20, me)
+        elif rider == "plunder_deep":
+            self.plunder_hits = {}
+            prev_target = self.target
+            living_foes = self._living_enemies()
+            if not living_foes:
+                outcome = "doubloons"
+            else:
+                outcome = self.rng.choice(("doubloons", "compass", "kraken"))
+            self.plunder_outcome = outcome
+            if outcome == "doubloons":
+                for i in allies:
+                    ally = self.party[i]
+                    ally["mp"] = stat_value(ally, "max_mp")
+                    self._buff(("party", i), "vow_crit", 3, 30, me)
+                    self._buff(("party", i), "evade", 3, 15, me)
+                    self._hasten(("party", i), 0.35)
+                self._note("Gold Doubloons! Full MP, crit, and speed!")
+            elif outcome == "compass":
+                for i in living_foes:
+                    dmg = max(magic * 2 + 16, int(max(self._spell_base(member), self._arm(member)) * 1.6))
+                    dealt = self._kit_hit(member, dmg, physical=False, index=i, element="water")
+                    if dealt:
+                        self.plunder_hits[i] = dealt
+                self._note("Dead Man's Compass! Spectral mist sweeps the foe!")
+            else:
+                target = max(living_foes, key=lambda i: self.health[i])
+                dmg = max(self._player_physical_damage(24) * 2, magic * 3 + 32, int(self._player_physical_damage() * 3.4))
+                dealt = self._kit_hit(member, dmg, physical=False, index=target, element="water")
+                if dealt:
+                    self.plunder_hits[target] = dealt
+                self._note("Kraken's Tentacle! A colossal tentacle slams the foe!")
+            if 0 <= prev_target < len(self.health) and self.health[prev_target] > 0:
+                self.target = prev_target
 
     # --------------------------------------------------------- kit lessons
     def kit_validate(self, ability, member):
@@ -561,8 +616,6 @@ class KitMixin:
             return "Twin Reliquary works once per battle."
         if lid == "weaver_tether_pact" and len(self._living_allies()) < 2:
             return "Tether Pact needs two standing allies."
-        if lid == "weaver_closing_verse" and self.black_thread is None:
-            return "There are no threads to detonate."
         if lid == "warden_vadimon" and member["hp"] <= max(1, stat_value(member, "max_hp") * 15 // 100):
             return "Too wounded to pledge."
         if ability.target == "single enemy" and (not self.enemy_hp or getattr(self, "buried", False)):
@@ -586,19 +639,32 @@ class KitMixin:
 
         def spell(mult, index=None, echo=True, *, element=None):
             nonlocal hit_element
-            hit_element = element
-            dealt = self._kit_hit(member, self._spell(member, mult, ability.power or 4), index=index, element=element)
+            element = hit_element = element or MOVE_ELEMENTS.get(lid)
+            amount = max(1, math.ceil(mult * self._spell_base(member, ability.power or 4, lid)))
+            dealt = self._kit_hit(member, amount, index=index, element=element)
             if echo and dealt:
                 self._echo_spell()
             return dealt
 
-        if lid == "seer_foretell":
+        if lid == "rando_put_a_word_in":
+            if ally == me:
+                self.message = f"{member['name']} needs somebody else to talk to."
+                return False
+            self._buff(("party", ally), "heartened", 1, ability.power, me)
+            if self.ctb is not None:                             # ahead of anybody else who was due just now
+                self.ctb.ready[("party", ally)] = self.ctb.tick - 1
+            say = f"{member['name']} has a word with {self.party[ally]['name']}."
+        elif lid == "larvel_shore_up":
+            for a in self._living_allies():
+                self._buff(("party", a), "shored", 4, ability.power, me)
+            say = f"{member['name']} gets the props up. The next hit on everybody is halved."
+        elif lid == "seer_foretell":
             self._buff(ekey, "foretold", 3, 20, me)
             add_progress(member, "Seer", 1)
             weak = self.matchup_hint() or "No weakness."
             say = f"Foretell marks {foe}. {weak}"
         elif lid == "seer_starfall_omen":
-            say = f"{name} hits for {spell(2.2)}!"
+            say = f"{name} hits for {spell(2.0)}!"
         elif lid == "seer_forewarn":
             self._buff(("party", ally), "evade", 2, ability.power, me)
             if ally != me:
@@ -669,7 +735,7 @@ class KitMixin:
             self.swell[me] = min(2, self.swell.get(me, 0) + 1)
             say = f"{member['name']} gathers the swell (x{1 + .5 * self.swell[me]:g})."
         elif lid == "tidecaller_ebb":
-            amount = min(ability.power + magic, math.ceil(self.last_damage.get(ally, 0) * .6))
+            amount = min(ability.power + 2 * magic, math.ceil(self.last_damage.get(ally, 0) * .8))
             healed = self._heal(ally, math.ceil(amount * swell), me)
             say = f"{name} restores {healed} HP to {self.party[ally]['name']}."
         elif lid == "tidecaller_sea_mist":
@@ -693,7 +759,11 @@ class KitMixin:
         elif lid == "weaver_weft_snare":
             ends = [x for x in self.black_thread[:2] if self.health[x] > 0] if self._linked(i) else [i]
             for index in ends:
-                self._inflict(index, "webbed", ability.power / 100)
+                if self._inflict(index, "webbed", ability.power / 100):
+                    self._delay(("enemy", index))
+                    self._buff(("enemy", index), "delayed", 1)
+                    if self._val(("enemy", index), "weaken") <= 20:
+                        self._buff(("enemy", index), "weaken", 2, 20, me)
             say = f"{name} lashes silk."
         elif lid == "weaver_hush":
             self._inflict(i, "silence", 1 if self._linked(i) else ability.power / 100)
@@ -703,11 +773,15 @@ class KitMixin:
             self.tether = (a, b, 3, me)
             say = f"{name} binds {self.party[a]['name']} and {self.party[b]['name']}."
         elif lid == "weaver_closing_verse":
-            ends = [x for x in self.black_thread[:2] if self.health[x] > 0]
-            self.black_thread = None
-            total = sum(self._kit_hit(member, self._spell(member, 2.0, ability.power), index=x) for x in ends)
+            thread, self.black_thread = self.black_thread, None
+            if thread:
+                ends, mult = [x for x in thread[:2] if self.health[x] > 0], 2.0
+            else:                       # a boss alone gives the thread nothing to run to
+                ends, mult = [i if self.health[i] > 0 else self._living_enemies()[0]], 2.4
+            total = sum(self._kit_hit(member, self._spell(member, mult, ability.power), index=x,
+                                      element=MOVE_ELEMENTS[lid]) for x in ends)
             self.damage = total
-            say = f"{name} detonates the thread for {total}!"
+            say = f"{name} detonates the thread for {total}!" if thread else f"{name} hits for {total}!"
         elif lid == "sollers_smokescreen":
             self._buff(("party", me), "veil", source=me, until_turn=True)
             say = f"{member['name']} vanishes into the smoke."
@@ -740,9 +814,10 @@ class KitMixin:
             cured = sum(len(self._cure(a, PURIFY_CURES)) for a in self._living_allies())
             say = f"{name} cleanses the party." if cured else f"{name}: nothing to cleanse."
         elif lid == "saint_benediction":
-            total = sum(self._heal(a, ability.power + magic, me) for a in self._living_allies())
+            total = sum(self._heal(a, self._mend_amount(lid, ability.power, member, self.party[a]), me)
+                        for a in self._living_allies())
             for a in self._living_allies():
-                self._buff(("party", a), "regen", 3, 4, me)
+                self._buff(("party", a), "regen", 3, 4 + magic // 2, me)
             say = f"{name} restores {total} HP to the party."
         elif lid == "warden_challenge":
             self._buff(ekey, "taunt", 3, 0, me)
@@ -790,11 +865,11 @@ class KitMixin:
             self._buff(("party", me), "sheath", source=me)
             say = f"{member['name']} sheathes and steps in."
         elif lid in ("ensifer_sword_wheel", "ensifer_arsenal_fall", "ensifer_thousand_edges"):
-            plan = {"ensifer_sword_wheel": [(.6, i, None)] * 4,
-                    "ensifer_arsenal_fall": [(2.0, i, 0)] + [(.3, i, 0)] * 3}.get(lid)
+            plan = {"ensifer_sword_wheel": [(.5, i, None)] * 4,
+                    "ensifer_arsenal_fall": [(1.5, i, 0)] + [(.3, i, 0)] * 3}.get(lid)
             if plan is None:
                 living = self._living_enemies()
-                plan = [(.4, living[self.status_rng.randrange(len(living))], 0) for _ in range(10)] + [(2.0, i, 0)]
+                plan = [(.25, living[self.status_rng.randrange(len(living))], 0) for _ in range(10)] + [(1.8, i, 0)]
             total = 0
             physical = lid == "ensifer_sword_wheel"
             for mult, index, armor in plan:
@@ -804,7 +879,7 @@ class KitMixin:
                         break
                     index = living[0]
                 total += self._kit_hit(member, self._blow(member, mult, ability.power, armor, index),
-                                       physical=physical, index=index)
+                                       physical=physical, index=index, element=MOVE_ELEMENTS.get(lid))
             self.damage = total
             say = f"{name} deals {total} damage!"
         elif lid == "ensifer_edge_mirror":
@@ -861,6 +936,11 @@ class KitMixin:
                 self.ctb.ready[key] += recovery(self.ctb.agility[key], 1, self.ctb.status.get(key))
                 self._buff(key, "delayed", 1)
                 self._note("Turn delayed.")
+        elif lid == "saint_vigil_strike" and self.damage:
+            hurt = min(self._living_allies(), key=lambda a: self.party[a]["hp"] / stat_value(self.party[a], "max_hp"))
+            healed = self._heal(hurt, self.damage // 3)
+            if healed:
+                self._note(f"{self.party[hurt]['name']} recovers {healed} HP.")
         elif lid == "sollers_pilfer":
             chance = 50 + stat_value(member, "luck")
             if self.status_rng.random() * 100 < chance:

@@ -6,7 +6,7 @@
 python prepare_town_tiles.py
 ```
 
-The grass is not redrawn. Towns use the overworld's own `assets/grassland/meadow0-5.png`, picked the same way as the fields around Sunrest (`windehus.grass_index`), so a town sits in the same meadow.
+The grass is not redrawn. Towns are baked on the fields' own `assets/grassland/meadow.png` (`prepare_meadow.py`), so a town sits in the same meadow.
 
 ## Paving: `ground-<paving>.png`
 
@@ -58,7 +58,10 @@ How edges work:
 - `fence-l|m|r|solo`: a rail fence across a tile.
 - `fence-v`: a fence running north–south.
 - `fence-gate`: a gate in a fence.
-- `lowwall-l|m|r|solo`: a dry-stone garden wall.
+- `lowwall-l|m|r|solo`: a dry-stone garden wall, waist high, under flat coping stones. `lowwall-v` is the same wall running north–south, and `lowwall-corner-l|r` an end of the front wall with one running into the back of it.
+- `hedge-l|m|r|solo`: a clipped hedge, behind the south wall.
+- `gatepost`: one of the pair where the road leaves town.
+- `bed-beans|cabbage|herbs`: a tile of the bakery's kitchen garden. Beds side by side run together.
 
 **Buildings**
 - Two storeys, from the bottom up:
@@ -123,12 +126,13 @@ How edges work:
 
 ## The town
 
-`windehus.py` holds Windehus, a 40 × 36 town. In the Sunrest grasslands, the west road runs on north through a cut in the cliffs and comes into town at the south edge. Walking south off the end of the road leads back to the cut.
+`windehus.py` holds Windehus, a 40 × 38 town. In the Sunrest grasslands, the west road runs on north through a cut in the cliffs and comes into town at the south edge. Walking south off the end of the road leads back to the cut.
 
 It has three terraces:
 - **The mill ridge:** a wood along the top, the tower mill, and three houses on a dirt lane (two of them up stoops).
 - **The inn square:** the inn and brick yard, the flagstone market square with the well and two stalls, the shops, and a raised flower bed.
-- **The road field:** the road in from Sunrest, the bakery, the town stone and a fenced hay field with three sheep-birds.
+- **The road field:** the road in from Sunrest between its gateposts, the bakery and its kitchen garden, the town stone and a fenced hay field with three sheep-birds.
+- **The edges:** `WOODS` along the ridge and down both flanks, planted by `prepare_town_edges.py` with the fields' own pines, and a wall and hedge along the south. Nothing the party can stand on touches the edge of the map except the end of the road.
 
 `draw_ops()` turns the layout into ordered drawing steps that any renderer can follow:
 1. grass;
@@ -160,12 +164,14 @@ Steps 1–4 are `ground_ops()` and step 5 is `things()`. The script bakes the fl
 Walking up into the door of the inn, a shop or the mill goes inside. Stepping into the room's doorway goes back out onto the street, in front of the same door. The rooms are drawn the way the town is, from above and in front, lit from the top left:
 - **The back wall's face** fills the two rows under its coping, with its windows (daylight falls in a pale patch on the floor below each) and whatever hangs on it. The side walls show only their tops, and the doorway is a gap in the front wall with a mat and a stone sill.
 - **Each room matches its building outside:**
-  - **The inn** (`inn`): stone walls like its ground floor, a hearth under its chimney, a bar with shelves of bottles and a cask, four tables with stools, stairs up toward its upper floor, and three beds behind a partition.
-  - **The weaponsmith** (`shop-arms`, the sword sign): a flagstone floor, a brick forge under a stone hood at its chimney end, racks of swords and spears, crossed swords on the wall, an anvil, a grindstone, a barrel of blades and a counter.
-  - **The armourer** (`house-slate`, which now has a shield sign by its door): stands of mail and plate, a rack of shields, a shelf of helms, shields on the wall, a hearth at its chimney end, a chest and a counter.
+  - **The inn** (`inn`): stone walls like its ground floor, a hearth under its chimney, a bar with shelves of bottles and a cask, four tables with stools, a case of books, and one straight flight of stairs up through the back wall.
+  - **Upstairs at the inn** (`inn-upstairs`): plaster and timber walls, four beds with a stand and a candle between each pair, a wardrobe, and a table. Facing a bed rests the party. Its doorway is the head of the stairs.
+  - **The weaponsmith** (`shop-arms`, the sword sign): a flagstone floor, a brick forge under a stone hood at its chimney end, racks of axes, swords and spears, crossed swords on the wall, a bin of charcoal, the quenching trough and the anvil in a row before the forge, a grindstone, a barrel of blades and a counter with Harl behind it.
+  - **The armourer** (`house-slate`, which now has a shield sign by its door): stands of mail and plate, a rack of shields, a shelf of helms, shields on the wall, a hearth at its chimney end and a counter.
   - **General goods** (`shop-goods`, the flask sign): plaster and timber walls over a plank wainscot like its ground floor, shelves of jars and of potions, herbs drying on the wall, sacks, barrels, crates, gourds and a counter. It has no chimney, so no fire.
-  - **The mill** (`windmill`): a round room of rubble stone like the tower. The main shaft rises through the middle from its bearing on the floor, and the great spur wheel turns on it overhead. Its cogs meet the stone nut on the spindle of each pair of millstones. Each pair sits in a wooden tun under its hopper. There's a ladder up through the ceiling, the sack hoist's chain, flour sacks, a barrow and two lanterns on iron brackets.
-- **Furniture** stands in sorted order round the party like the town's things. It is packed into `rooms/furniture.png` (index `rooms/furniture.json`). The barrels, crates, sacks and gourds are the town's own sprites.
+  - **The mill** (`windmill`): a round room of rubble stone like the tower. The main shaft rises through the middle from its bearing on the floor, and the great spur wheel turns on it overhead. Its cogs meet the stone nut on the spindle of each pair of millstones. Each pair sits in a wooden tun under its hopper. There's the sack hoist's chain, flour sacks, a barrow and two lanterns on iron brackets.
+- **Furniture** stands in sorted order round the party like the town's things. It is packed into `rooms/furniture.png` (index `rooms/furniture.json`). The waterway borrows its barrels, crates, beds, table and stool.
+- **Scale:** everything is drawn to the people, who stand 15 px tall and 10 wide. A barrel, a crate or a sack comes to the hip, a counter to the waist, a mantel or a suit of mail on its stand to the top of the head, and shelves stand about half as tall again. A shield is 8 px across, a sword 14 long with its hilt. `test_windehus_rooms.py` measures the pieces.
 - **What blocks:** a piece stands on its bottom row, except beds, tables and millstones, which take two rows. The spur wheel stands only on its shaft's tile, so the party walks round the shaft and under the wheel.
 - **Animation:** hearth fires (`hearth-0..2`) and the forge's coals (`forge-0..2`) flicker. The spur wheel (`spurwheel-0..3`) turns a quarter cog a frame, in step with the sails outside. The mill's wall lanterns (`lantern-0..5`) flicker through the same six-frame flame loop as the square's lamps and the trail lanterns, with warm light spilling onto the wall that swells as the flame peaks, each lantern three frames behind the other.
 - **Room for people:** each room keeps open floor round its tables and in front of every counter. `npc_spots` marks where the innkeeper, the smith, the armourer, the shopkeeper and the miller will stand, for scenes to come.

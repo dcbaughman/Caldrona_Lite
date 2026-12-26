@@ -25,7 +25,7 @@ The in-game menu in `game_menu.py` opens with Escape or the controller Options b
 Choose **Equip** in the in-game menu. Up/down selects Armor, Weapon, Shield,
 or Accessory (the shared slot for artifacts, trinkets and accessories). Press
 Enter/Cross to browse a category, then choose an item to equip it or choose
-Remove Equipment. L1/R1 switches party members, including reserves;
+Remove Equipment. L1/R1 switches party members, resting or not;
 Escape/Circle goes back. The equipped slots and character sprite appear together.
 The stat panel below shows changes before you confirm an item. The list shows free
 versus total owned copies, so a single item
@@ -112,6 +112,9 @@ Enter and Escape. Press R to restart the current fight. Number keys jump to
 a fresh encounter at any time. Practice runs without saves, world progress,
 controller input or music.
 
+Run `city_walk.py` in PyCharm to walk the sunken city without farming its key. It is the real
+game, started in front of the river door in the tomb. Your journeys can't be touched from it.
+
 | Key | Fight | Party level |
 | --- | --- | --- |
 | 1 | Cave trio | 1 |
@@ -120,7 +123,7 @@ controller input or music.
 | 4 | Bilge Rat and Murkling | 12 |
 | 5 | Dreg Lookout and captive Drain Toad | 12 |
 | 6 | Vetch, Dreg Bruiser and Dreg Lookout | 13 |
-| 7 | Sumpmaw and its Sumplings | 15 |
+| 7 | Sumpmaw | 15 |
 
 The Spillway trials pair Seer Retri with Corsair Temur. Try Mind Flare to
 Silence a handler or disrupt Vetch. Temur brings the Embersteel Blade for the sump.
@@ -133,6 +136,16 @@ marked character to cancel the extra damage from Crush or the Darkness from
 Blindside. Silencing Vetch breaks a pending order. The crew still gets its
 regular turns.
 
+### Sumpmaw in the sump
+
+The Dregs fed Sumpmaw a chip of the red stone, and the chip still answers the
+Call Stone upriver. Every few turns Sumpmaw croaks the Red Call and the echo
+takes hold of one hero; its throat glows red while it lasts. That hero must
+Guard on their next turn to break the call, or Sumpmaw gulps them down for
+heavy damage and drinks back half of it. When it swallows a huge breath, Guard
+everyone against the Belly Flop, or deal 300 damage first to knock the wind
+out of it. Below half HP it drinks its own foul water twice.
+
 When one crew member falls, Vetch stops issuing orders. His Red Stone chip
 pulses and his attacks gain 25% power. He also takes 25% more direct damage.
 Alone, both bonuses reach 50%. Garnet Hook hunts the hero with the least
@@ -143,17 +156,17 @@ Victories also award experience equal to twice the enemy's gold reward. The
 next level requires 30 times the current level in XP; excess carries over.
 Each level adds 8 maximum HP for Retri or 10 for Temur, and 1 Strength.
 Every second level also adds 1 Defense, Magic, Magic Defense, Agility and maximum MP.
-After attunement, Seer gains extra Magic and MP, Sollers gains Agility and Accuracy,
+After attunement, Seer gains extra Magic and MP, Sollers gains Agility, Accuracy and Luck,
 and Saint gains HP and Defense. These bonuses apply to future levels only.
-Reserve members grow with the party; fainted members display their character's
+Only the three who fight earn experience; fainted members display their character's
 standard fainted pose across all classes and remain fainted after victory.
 Continuing after defeat restores the party.
 Level and XP persist during
 the current journey, including through defeat; saving remains a future feature.
 The results screen shows the fighters who took part and the party's shared XP and gold. A glowing LEVEL UP animation appears when he advances, while
 the supplied Caldrona Level Up track plays once for every victory. On a level-up,
-confirm to review the old and new values for each party member's changed stats,
-including reserves. Confirm through those pages to return to the cavern.
+confirm to review the old and new values for each fighter's changed stats.
+Confirm through those pages to return to the cavern.
 
 `battle.py` holds the encounter logic, combat model, battle UI, and transition.
 Retri and Temur have lower starting stats with their own strengths. Status shows HP,
@@ -164,6 +177,186 @@ Sprites load once and are reused; turns and transitions use the existing tick,
 without blocking waits. `prepare_battle_assets.py` is an offline asset-preparation
 tool, not a runtime dependency. Enemy generation details are in
 `assets/battle/ART_NOTES.md`.
+
+### Upriver: the East Woods and the Towpath
+
+Once the water runs clean, Temur's father sits Retri and Temur down over the
+rubbing of the seal: the Veskar cuts, the guardian the tablets keep asleep, and
+the red Call Stone Vetch's gang hauled upriver. He sends them to the watchman
+on the east trail. The sentry tells them what the watch has seen on the river,
+pulls the bar off the fence, and stands aside by the trail from then on.
+
+Past the fence the trail runs on under the trees into the East Woods, then out
+onto the towpath beside a river twelve tiles wide: a small port with two
+jetties, its steam launch and barge left without a valve wheel and its smaller
+boats without an oar, a flatboat sunk between them, an old barge lock beside a
+weir, two Selvar river-markers in the bank
+(Temur stops at the one freshly cut), the old ferry landing with a shrine to
+save at, and steps up the bluff to a carved door. The first time past the
+landing, the Dregs are loading their flatboat at the last posts; they see who
+it is and pole off upriver, the red glow under their tarp. The view holds still
+and lets them go, and the boat is gone for good.
+No monsters come this far yet. `towpath.py` holds the map and what happens there;
+`prepare_towpath.py` paints it, and `prepare_boats.py` the boats (`assets/towpath/ART.md`).
+
+### The Hushwood
+
+Past the tomb's steps the towpath climbs over the headland and goes back under
+the trees, between two old boundary stones: the Hushwood, the forest nobody
+from Windehus goes into. The Dregs went through it on the water, and the bank
+is the only road that follows them. Inside, the quiet comes down and Retri and
+Temur go on anyway. In a glade by the river they stop for breath: Temur on
+living in his father's shadow, Retri on the ridge village, Branto and Ena, and
+why he still won't turn back. At a scorched clearing further on they find
+Seren, an enchanter of the High Order, beside the ward-post she set across the
+river last night; the red Call Stone broke it. She can join the party there, or
+wait by the post until asked again. Black thorn grown across the path closes
+the way on, for now. No monsters come here yet. `hushwood.py` holds the map and
+the scenes; `prepare_hushwood.py` paints it (`assets/hushwood/ART.md`).
+
+With Seren along, the thorn turns out to be listening. Temur says the keepers'
+line to it and it starts to give; then the dead chip of the red Call Stone wakes
+in his satchel, in Ena's voice, and after it in Averil's. She keeps the High
+Order's vault, and she is the one who has been cutting the markers. The party
+keeps the chip or leaves it in the thorn, goes back to the glade, and hears from
+Seren whose breath is in the glass. In the night they see the lamps on Retri's
+ridge, and one that is going the wrong way. `thorn_song.py` has the words,
+`hushwood.py` stages them, `prepare_night_ridge.py` paints the ridge after dark.
+
+### The mine's look
+
+The excavation, Astral Hollow and the Lower Workings are dressed the way the lair
+is: the game lays the cave's tiles and `mine_look.py` lays light, a cart track,
+timbering and standing water over them. `prepare_mine.py` draws it in about 5 s
+(`assets/mine/ART.md`). The track leads from the cave mouth to the forecourt of
+Shalehorn's gate, and nothing in the dressing ever blocks a tile.
+
+### Windehus
+
+The ridge town is closed on every side by something you can see: the wood comes
+down behind the houses and along both flanks, and a garden wall and hedge run
+along the south, open only between the gateposts. `windehus.py` is the map,
+`prepare_town_tiles.py` draws and bakes it (about 3 s) and
+`prepare_town_edges.py` plants the wood for it.
+
+Ten townspeople have a place to stand and something to say that follows the well
+and the road (`townsfolk.py`), and are talked to over their counters too. Their
+pictures are made elsewhere: `assets/town/people/README.md` has a prompt for
+each and `python import_townsfolk.py` brings the results in at the game's size.
+Nobody appears until their sheet is there.
+
+Five doors open. The inn's stairs are one straight flight through its back wall:
+walk onto them and they come out upstairs, where facing a bed rests the party for
+nothing. Everything indoors is drawn to the size of the people who use it
+(`windehus_rooms.py` is the rooms, `prepare_town_rooms.py` draws them).
+
+### The gate key
+
+The old channel under Windehus is shut at both ends (`gates.py`). Temur's father
+has the only key and hands it over the first time the party calls at the mill.
+It opens the drain arch from the town; the culvert beside the falls has its lock
+on the inside, so it stays shut from the fields, and from within, until somebody
+walks down there and unlocks it. After that it is a way in and out. Journeys
+saved before the gates keep whatever they had already reached.
+`prepare_gates.py` draws the gates going up and makes their sounds.
+
+Things like the key are kept on the **Story** page of the Items menu, beside
+Supplies and Loot (`story_items.py`): the mill bearings, the route map, Temur's
+rubbing, the key, the red glass chip, Branto's letter, the foreman's last page.
+Each is there for as long as the story says the party has it. To add one, give it
+a name, an icon, a line and a condition there.
+
+### The story between the mill and the thorn
+
+Small scenes that carry it, each played once (their flags are `STORY_FLAGS` in
+`save_game.py`; a save from before them simply meets them when it gets there):
+
+- **Four Gold:** after the reunion, Temur's father pours water out of a barrel,
+  and says where the spring ought to come up. The well on the square can be
+  looked into, before and after.
+- **Rando,** Larvel's brother, by the hearth in Windehus Inn: he is trying to
+  raise a party for the crew under the side drift. Once they are out he has the
+  foreman's last page.
+- **Branto's letter:** Korward calls the party over below Sunrest's gate, once
+  the talk over the rubbing has sent them east. Sixty gold sends lamp oil home,
+  and it shows from the Hushwood at night. `letter.py`.
+- **The one Merren saw,** and what she was paid with.
+- **The freight tag** on the towpath's last post, where the Dregs were tied up.
+
+Seren joins at the party's level, already on the Seer's path with five of its
+lessons learned, in the Order's mantle with a starglass rod. She walks with the
+party and fights as a third member. Her art is placeholder, made from Retri's
+sheets by `prepare_seren.py`.
+
+Once Larvel's crew is out of the Lower Workings, his brother Rando asks to come
+along, by the hearth in Windehus Inn, and Larvel walks in wanting to ask the same
+thing. The party picks one on the spot; the other stays with the crew at the inn
+and will trade places whenever he's asked (`brothers.py`). Each has a battle move
+of his own on top of his path's, and something nobody else can do in the field:
+
+- Rando (Sollers) has Put a Word In: an ally acts next and hits 30% harder. With
+  him along Merren takes 15% off, and people in Windehus have things put by for him
+  (`townsfolk.FOR_RANDO`).
+- Larvel (Warden) has Shore Up: the next hit on each ally is halved. He digs the six
+  seams of ore in the old mine that nobody else dares to (`ore_seams.py`).
+
+Their battle sheets are made from Retri's by `prepare_brothers.py`. The crew is up to
+four: everybody aboard walks along and speaks in scenes, and three of them fight.
+The fourth rests; Formation, in the menu, changes who fights.
+
+### The Keepers' Tomb
+
+Up the steps from the towpath, the keepers of the Selvar song are buried in
+the bluff. Teaching stones by the walls each teach one glyph: take a rubbing
+and Retri can read it. The way on is shut by four seals, each a slab with a
+row of empty sockets. Turn the sockets through the glyphs you know and press
+the seal; every glyph that is right lights blue, and when they all do it
+parts down its seam. What to set is on the walls: the inscription, the great
+mural, the keepers' law, and the first keeper's own words on her niche.
+
+On the way: the keepers' niches, the scriptorium, the hall of the waking, the
+singers' ring, the niche of the keeper whose name was cut away (Veskar), and
+the Red Night in four panels. In the vault, Odra's testament says what
+Granina is, and what cutting the song does. Six chests hold new gear (the
+Keeper's Band, the Chisel Charm, the Lullaby Veil and Odra's Chime). The
+Servants of the Buried Sun walk it, everywhere but the stair down, at level 25
+and up (`TOMB_ENEMIES` in `battle.py`). `tomb_map.py` holds the map, the seals and every word
+on the walls; `tomb.py` runs the visit, `seal.py` the puzzle, and
+`prepare_tomb.py` paints it (`assets/tomb/ART.md`).
+
+The low door behind Odra takes the River Key. Only a fight won in the tomb can
+leave it, only once her vault is open, and only once. The first has a 2 in 100
+chance, and each one without it adds 2 to the next: eight or nine fights as a rule,
+50 at the very worst (`river_key.py`).
+
+### Velakanta, the sunken city
+
+Under the tomb. The paving, the statue and the dry fountain in the Sunrest fields
+are the top of it, and the rest went under on the Red Night. Three keepers' lamps
+hold the river back. Light one and it drops a terrace, and the next street comes up
+out of it:
+
+- **The avenue:** two teaching stones, river and lamp. The first lamp wants the two
+  glyphs on the key.
+- **The market:** the second lamp wants what is cut on the wall behind it.
+- **The songhouse:** the third has no sockets. It wants five bells rung in the order
+  of the verse on the walls. That verse is the start of the keepers' song, which
+  nobody had, and Temur can sing it to the black thorn in the Hushwood. The thorn
+  answers differently, and the story goes on the same with or without it.
+- **The low road:** the keepers' store, and a long stair up. It opens from below into
+  the floor of the fallen chapel in the fields, and after that it goes both ways.
+
+Every open doorway on the avenue and off the market can be walked in at: nine houses,
+from the river watch to the lampwrights. What is in them says who lived there and what they
+were doing when they stopped, and nobody explains it. SEARCH means there is something to
+find: potions, gold, a little RP, the Riverweave Sash and the Ferryman's Knot
+(`city_rooms.py`).
+
+Five chests hold new gear (the Lampwright's Lantern, the Songhouse Mantle, the
+Velakantan Mail and the Riverglass) and an arm for somebody in the party. A great door
+at the top of the city wants the shabti, and stays shut for now. Nothing attacks down
+there. `city_map.py` holds the map, the answers and every word on the walls; `city.py`
+runs the visit, and `prepare_city.py` paints it (`assets/city/ART.md`).
 
 ### Astral Hollow
 
@@ -181,9 +374,9 @@ Seer ignores armor, Sollers earns bonus victory gold, and Saint restores 3 HP on
 Retri and Temur appear in class-specific outfits during battles after attunement.
 The southern door returns to the quarry. Saving a journey is not yet implemented.
 
-In **Formation**, confirm a recruited member to switch between active and reserve.
-Highlight a standing, active member and press **Right** to set the field leader.
-The other active members follow one tile behind, including around corners. The
+In **Formation**, confirm a member to switch between fighting and resting.
+Highlight a standing member who fights and press **Right** to set the field leader.
+Everybody else follows one tile behind, including around corners. The
 leader choice travels with the save. Up to three members fight at once.
 
 Run the regression checks with:
@@ -244,6 +437,95 @@ Each Crescendo has its own two- to three-second animation. The cavern goes
 gray during the cast so the colored effects stay readable. Damage and recovery
 numbers appear at the move's impact, including green healing and blue MP gains.
 
+### Ability balance
+
+Strength and Magic both climb as a cube (`combat_math.py`), so a move is priced as
+a number of plain Attacks or plain spells and keeps that worth at every level:
+
+- **Weapon moves** are "N times an Attack" (`research.ATTACK_MULTIPLIERS`), and
+  **spells** are "N times twice Magic plus 4, plus the curve" (`magic_damage`).
+- **The spells of weapon classes** (Salt Spark, Smoke Spark, Hollow Tithe) use
+  Strength or Magic, whichever is higher.
+- **Saint's healing** adds a share of the ally's own maximum HP. A Potion restores
+  30 HP or a fifth of the maximum, whichever is more.
+- **Crescendos** are worth three Attacks, or nearly three spells, for a full meter.
+- **Set-up moves** (marks, links, guards) are quick, so using one costs less time
+  than a blow.
+
+`test_balance.py` holds these: no damaging move may fall below its price between
+levels 5 and 25, and no class may run away from the others.
+
+### Elements and icons
+
+There are eight elements: Fire, Water, Ice, Earth, Wind, Light, Dark and Ancient
+(yellow). `elements.py` is the one place that says which move carries which;
+battle and every menu read the same table, so an icon can't disagree with the
+damage. Change a move there and both follow.
+
+- The icon beside a move is its **element**. Weapon moves take the element of the
+  weapon in hand; a plain weapon shows a small grey ring.
+- The **sword** marks a physical attack and the **wand** a magical one. A move
+  that does no damage has neither, and shows the ailment it lays or what it is
+  for: healing, guard, strengthen, weaken or plunder.
+- Ailments have icons too, beside whoever has them, with the turns left when the
+  ailment is timed.
+- The foe's panel shows the elements it is weak to, and beside "Next:" the element
+  of the blow it is about to land, with a sword or a wand. No mark means no blow.
+- A hit a foe minds shows WEAK! over the number, and one it shrugs off RESIST.
+- Older gear words belong to the eight: holy is Light; nox and onyx are Dark;
+  starlight and topaz are Ancient.
+
+Every foe fears something and shrugs something off, mostly by its nature:
+
+| Nature | Fears | Shrugs off |
+| --- | --- | --- |
+| Spiders and silk | Fire, Light | Dark |
+| Ember beasts | Water | Fire |
+| Whatever flies | Wind | Earth |
+| Stone and shell | Water | Earth |
+| Touched by the red stone | Ancient | |
+
+A weakness is 150%, a boss's is 125%, and 175-200% gets through armor, which already
+gives any spell 150%. They live on each foe in `battle.py`: fire, water and ice in
+their own fields, the rest in `elements`. Retribution and Vetch follow the same chart.
+
+Elemental off-hands cut damage of their own element by 25%, and the Equip page shows
+the icon. Fire-resistant armor still adds to that.
+
+The pictures are drawn by `prepare_icons.py` into `assets/icons`: 9x9 drawings in a frame
+of their own colour, about as tall as the words. They are only ever enlarged by whole
+numbers (`ScaledCanvas.keep_whole`), so they stay crisp in any window. `test_elements.py`
+casts every move and checks its icon against the damage it really dealt.
+
+#### Elemental spells
+
+Every path can research one, beside its seven moves, for 3 RP. They cost 3 MP and are
+always under Magic. Whichever stone a hero is attuned to, one of its three paths has fire.
+
+| Stone | Spells |
+| --- | --- |
+| Ondastela | Seer: Gale (wind) · Tidecaller: Hoarfrost (ice) · Corsair: Powder Flash (fire) |
+| Noktakoro | Weaver: Winter Weft (ice) · Sollers: Fox Fire (fire) · Riqizaurkeis: Open Grave (earth) |
+| Senbranka | Saint: Votive Flame (fire) · Ensifer: Crosswind (wind) · Warden: Bedrock (earth) |
+
+Seer, Tidecaller and Weaver cast theirs from Magic; the others use the higher of Strength
+or Magic. `research.ELEMENTAL` names them. `prepare_element_fx.py` draws them into
+`assets/battle/fx/element_moves`, in the element's colours whatever stone the caster has.
+
+#### Elemental arms
+
+- **Harl's forge**, the weapon shop in Windehus: one elemental weapon for every path (120
+  gold), and the rest (240) once the river runs clean. The page shows what a piece would change
+  for whoever it's for, and ENTER again puts it in their hand. Harl has a stand-in's sprite
+  (`smith-stand-in.png`, Bram's in his colours) until `smith.png` comes in.
+- **Brisa's armour shop**: elemental off-hands, which take a quarter off their element.
+- **Four chests**, one each in the spider lair, the waterway, the tomb and the sunken city, also hold an
+  arm for somebody in the party who can use it.
+
+`arms.py` holds the stock, the prices and the shop; `equipment.LIVE_ARMS` what each does.
+`test_arms.py` checks that every path can buy an element and that nobody is sold a thing
+they can't hold.
+
 ### CTB battle order
 
 The slim right-edge queue shows the current combatant (muted gold pointer) and
@@ -263,7 +545,8 @@ effective equipment-adjusted Agility. Breakpoints are implemented in `ctb.py`:
 
 Attack, Flee, and Steal use rank 3. Items, Guard, marks, wards, Quick Cut,
 Knife Flick, Swell and Lid Shut use rank 2. Sheath Step uses rank 1.
-Healing/MP recovery lessons use rank 3. Other offensive lessons use rank 4,
+Healing/MP recovery lessons use rank 3. Moves that only set something up use
+rank 2 or 3 (`research.MOVE_RANKS`). Other offensive lessons use rank 4,
 or rank 6 when learned at level 12 or later. Guard and wards expire at the
 recipient's next turn; they can cover multiple intervening enemy actions.
 Shalehorn's telegraphed sequence advances on its own CTB turns.
@@ -479,6 +762,12 @@ sealed in normal play. The planned unlock is to burn the webbing with fire magic
 The lair beyond it contains the Den Mother encounter
 and the Black Stone, which can be picked up after victory. Save data records
 the gate, victory, and Black Stone progress.
+
+A dead soldier sits in the far corner of the Feeding Tunnels, off the way down; his
+shield, helm and spear are by the shrine. The figure in his ribs is a shabti, kept
+on the Story page (`shabti.py`). It is there for the mummy's dungeon, which isn't
+built yet: that is to open only for a party that has it, so its door should ask
+`shabti.carried(app.cave_story)`. Whoever misses it can come back for it.
 
 Flee starts at 75%, adds the fastest standing ally's Agility, then subtracts
 the largest Agility-plus-Pursuit value among living enemies. The result is

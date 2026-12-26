@@ -83,11 +83,10 @@ class FieldRiver:
         s = self.scale
         photo = tk.PhotoImage(master=self.app.root, width=(right-left)*TILE*s, height=(bottom-top)*TILE*s)
         water = self._picture(f"water-{frame}")
+        self.app.lay_fields(photo, left * TILE, top * TILE, right * TILE, bottom * TILE)
         for y in range(top, bottom):
             for x in range(left, right):
                 at = ((x - left) * TILE * s, (y - top) * TILE * s)
-                variation = ((x * 73856093) ^ (y * 19349663)) & 0xffffffff
-                photo.tk.call(photo, "copy", self.app._grassland_tile(x, y, variation), "-to", *at)
                 mask = water_mask(x, y) if (x, y) in RIVER else 0
                 if mask:
                     u, v = mask * TILE, (y % 4 * 4 + x % 4) * TILE
@@ -102,6 +101,8 @@ class FieldRiver:
             if x0 < x1 and y0 < y1:
                 photo.tk.call(photo, "copy", art, "-from", x0 - px, y0 - py, x1 - px, y1 - py, "-zoom", s,
                               "-to", (x0 - left * TILE) * s, (y0 - top * TILE) * s)
+        self.app.canvas.on_grid(photo)
+        self.app.canvas.prepare_image(photo)
         return photo
 
     def render(self, camera):
@@ -116,7 +117,9 @@ class FieldRiver:
                 c.itemconfigure(item, state="hidden")
                 continue
             if pictures is None:
-                pictures = strip[2] = [self._draw_strip(strip[0], frame) for frame in range(FRAMES)]
+                pictures = strip[2] = [None] * FRAMES
+            if pictures[self.frame] is None:
+                pictures[self.frame] = self._draw_strip(strip[0], self.frame)
             c.coords(item, (left * TILE - cx) * s, (top * TILE - cy) * s)
             c.itemconfigure(item, state="normal", image=pictures[self.frame])
             self.shown.append(strip)
@@ -126,4 +129,16 @@ class FieldRiver:
         if self.shown and frame != self.frame:
             self.frame = frame
             for _, item, pictures in self.shown:
-                self.app.canvas.itemconfigure(item, image=pictures[frame])
+                if pictures[frame]:         # one that isn't drawn yet keeps the picture it has for a moment
+                    self.app.canvas.itemconfigure(item, image=pictures[frame])
+        else:
+            self._draw_ahead()
+
+    def _draw_ahead(self):
+        """Draw one picture of what is in view, soonest needed first, so no step waits for all six."""
+        for step in range(FRAMES):
+            frame = (self.frame + step) % FRAMES
+            for bounds, _, pictures in self.shown:
+                if pictures[frame] is None:
+                    pictures[frame] = self._draw_strip(bounds, frame)
+                    return

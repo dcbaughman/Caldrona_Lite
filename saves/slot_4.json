@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "saved_at": "2026-12-21T20:43:59-06:00",
+  "saved_at": "2026-12-26T14:53:54-06:00",
   "state": {
-    "x": 760.0,
+    "x": 1176.0,
     "y": 120.0,
-    "direction": "up",
+    "direction": "down",
     "hp": 290,
-    "potions": 17,
-    "gold": 3828,
+    "potions": 21,
+    "gold": 3946,
     "level": 25,
-    "xp": 190,
+    "xp": 546,
     "party": [
       {
         "name": "Retri",
@@ -26,14 +26,14 @@
         "hp": 290,
         "mp": 28,
         "level": 25,
-        "xp": 190,
+        "xp": 546,
         "equipment": {
           "armor": "leather_vest",
           "weapon": "shalehorn_crook",
           "shield": "barrel_buckler",
           "accessory": "sluice_ring"
         },
-        "rp": 355,
+        "rp": 373,
         "researched": [
           "saint_vigil_strike",
           "saint_smite",
@@ -97,7 +97,7 @@
         ],
         "attuned_stone": "senbranka",
         "job": "Saint",
-        "crescendo_charge": 100
+        "crescendo_charge": 64
       },
       {
         "name": "Temur",
@@ -114,14 +114,14 @@
         "hp": 322,
         "mp": 39,
         "level": 23,
-        "xp": 300,
+        "xp": 656,
         "equipment": {
           "armor": "quarry_mantle",
           "weapon": "embersteel_blade",
           "shield": "field_guard",
           "accessory": "mossheart_charm"
         },
-        "rp": 287,
+        "rp": 305,
         "researched": [
           "seer_mind_flare",
           "seer_starfall_omen",
@@ -180,13 +180,53 @@
         "crescendo_charge": 100,
         "crescendo_choice": "clear_sky",
         "crescendo_progress": 14
+      },
+      {
+        "name": "Seren",
+        "max_hp": 196,
+        "max_mp": 50,
+        "strength": 30,
+        "defense": 14,
+        "magic": 43,
+        "magic_defense": 29,
+        "agility": 19,
+        "luck": 8,
+        "evasion": 5,
+        "accuracy": 7,
+        "hp": 196,
+        "mp": 50,
+        "level": 25,
+        "xp": 0,
+        "equipment": {
+          "weapon": "starglass_rod",
+          "armor": "order_mantle"
+        },
+        "job": "Seer",
+        "attuned_stone": "first_stone",
+        "rp": 4,
+        "researched": [
+          "seer_foretell",
+          "seer_mind_flare",
+          "seer_starfall_omen",
+          "seer_lunar_drop",
+          "seer_forewarn"
+        ],
+        "observations": [],
+        "abilities": [
+          "seer_foretell",
+          "seer_mind_flare",
+          "seer_starfall_omen",
+          "seer_lunar_drop",
+          "seer_forewarn"
+        ],
+        "active": true
       }
     ],
     "supplies": {
-      "Remedy": 23,
-      "Ether": 23,
+      "Remedy": 25,
+      "Ether": 25,
       "Pitch Torch": 0,
-      "Ember Feather": 22,
+      "Ember Feather": 23,
       "Ember Talisman": 2
     },
     "analects": {
@@ -212,7 +252,7 @@
       "training_sword": 1,
       "miner_blade": 1,
       "wood_shield": 1,
-      "lucky_charm": 2,
+      "lucky_charm": 3,
       "quartz_pendant": 1,
       "field_guard": 2,
       "shalehorn_crook": 1,
@@ -226,14 +266,16 @@
       "pickpocket_dirk": 1,
       "barrel_buckler": 1,
       "mossheart_charm": 1,
-      "sumpmaw_hide": 1
+      "sumpmaw_hide": 1,
+      "order_mantle": 1,
+      "starglass_rod": 1
     },
     "temur_story": "joined",
     "in_chamber": false,
     "boss_cleared": true,
     "astral_sync": true,
     "chest_open": true,
-    "outdoors": false,
+    "outdoors": true,
     "grass_intro_seen": true,
     "merren_hint_seen": true,
     "field_leader": "Retri",
@@ -245,7 +287,7 @@
       "pickpocket_dirk",
       "quarry_mantle"
     ],
-    "encounter_steps": 8,
+    "encounter_steps": 12,
     "cave_story": {
       "entrance_collapsed": false,
       "miner_warned": true,
@@ -261,6 +303,10 @@
         "hatchery_lockbox",
         "gallery_lockbox",
         "noktakoro_lockbox"
+      ],
+      "field_chests": [
+        "avenue_strongbox",
+        "chapel_reliquary"
       ],
       "trail_search": true,
       "workings": {
@@ -313,7 +359,35 @@
           "tally"
         ]
       },
-      "mill_reunion": true
-    }
+      "mill_reunion": true,
+      "call_stone_lead": true,
+      "east_trail_open": true,
+      "towpath_cut_marker": true,
+      "gate_key": true,
+      "town_gate_open": true,
+      "culvert_gate_open": true,
+      "towpath_dregs_fled": true,
+      "freight_tag": true,
+      "tomb": {
+        "entered": true,
+        "done": false,
+        "words": [],
+        "seals": [],
+        "chests": [],
+        "read": []
+      },
+      "hushwood": {
+        "entered": true,
+        "rested": true,
+        "met": true,
+        "seren": "joined"
+      },
+      "thorns_answered": true,
+      "red_chip_kept": true,
+      "glade_truth": true,
+      "ridge_letter": true,
+      "ridge_oil_sent": true
+    },
+    "below": "towpath"
   }
 }

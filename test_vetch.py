@@ -5,7 +5,7 @@ import tkinter as tk
 import unittest
 
 from battle import (BattleScene, DRAIN_TOAD, DREG_GANG, DREG_LOOKOUT, MURKLING,
-                    SumpmawBattle, VetchBattle, WATERWAY_BEASTS)
+                    SumpmawBattle, VetchBattle, WATERWAY_BEASTS, VETCH)
 from combat_trial import practice_battle
 from display_settings import ScaledCanvas
 from stats import member, RETRI, TEMUR
@@ -112,7 +112,7 @@ class VetchRulesTests(unittest.TestCase):
                 m.health[1+index] = 0
             m._hit_target(40, physical=True)
             self.assertEqual(m.damage, 40 + losses*10)
-            self.assertEqual(m.enemy_hp, 396 - m.damage)
+            self.assertEqual(m.enemy_hp, VETCH.hp - m.damage)
             if losses == 1:
                 self.assertNotEqual(m.enemy_intent(0), "Give orders")
                 act(m, 0)

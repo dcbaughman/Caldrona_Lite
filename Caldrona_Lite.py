@@ -10,22 +10,23 @@ import tempfile
 import time
 import tkinter as tk
 import tkinter.font as tkfont
-from collections import OrderedDict
 from contextlib import suppress
 from copy import deepcopy
 from pathlib import Path
 
-from animation_lab import AnimationLab, CrescendoLab, EnemyMoveLab, PlayerMoveLab
+from animation_lab import AnimationLab, CrescendoLab, EnemyMoveLab, PlayerMoveLab, RegularAbilityLab
+from cavern import CavernInstance, TILE
 from river import BLOCKED as DEEP_WATER, FieldRiver
 from ruins import BLOCKED as RUINS, FieldRuins
-from woods import BLOCKED as WOODS_BLOCKED, TRAIL_FENCE, WAYSTONE
+from woods import BLOCKED as WOODS_BLOCKED, TRAIL_EAST, TRAIL_FENCE, WAYSTONE
+import towpath
 from field_look import FieldLook
 from old_city import OLD_CITY_CHESTS
 from sentry import Sentry
-from side_drift import DRIFT_HALL, DRIFT_ROOM, SideDrift
+from side_drift import SideDrift
 from lower_workings import GREY_MASKS as WORKINGS_GREY, LowerWorkings, WORKINGS_FLOOR, WORKINGS_HEIGHT
 from cave_story import (CaveStory, fresh_story, old_story, load_world_strip,
-                        ENTRY, ENTRY_SHOULDERS, MINER, MINER_NAME)
+                        ENTRY, MINER, MINER_NAME)
 from player_motion import PlayerMotionArt
 import field_actors
 from classes import BLUE_STONE, NOKTAKORO, OUTFIT_JOBS, RIQIZAURKEIS, SENBRANKA, current_job
@@ -33,37 +34,49 @@ from den_art import den_gate
 from depths import (BROOD_CHAMBER, DEN_CHESTS, DEN_DOOR, DEN_APPROACH, DEN_DRAWN, DEN_ENTRY, DEN_FLOOR, DEN_HEIGHT,
                     DEN_HEART_GATE,
                     DEN_SILK_WALLS, DUG_BOX, SANCTUM,
-                    DEN_NEST, DEN_NEST_FOOTPRINT, DEN_SHRINE, DEN_STONE, DEN_STONE_TILES, EGG_SACS,
+                    DEN_NEST, DEN_NEST_FOOTPRINT, DEN_SHRINE, DEN_SOLDIER, DEN_STONE, DEN_STONE_TILES, EGG_SACS,
                     boss_footprint, den_danger, den_location)
 from grassland import (Cordon, GrasslandInstance, ENTRANCE as GRASS_ENTRY, FENCE, GATE, KORWARD, RIDGE,
                        ROAD, TOWN_ROAD)
 from spillway import CLIFF_ARCH, CULVERT, STONE as SENBRANKA_STAND
 from stones import FloatingStone, SIZE as STONE_SIZE
 from windehus_town import WindehusTown
+from letter import LETTER, RidgeLetter
+import gates
+from stage import Stage
+import story_items
 from save_menu import SaveMenu
 from save_game import FIELDS as SAVE_FIELDS, SaveError, validate as validate_save
 from abilities import attune, remember
 from research import ANALECTS, initialize_research, rename_researched
 from loot import BAZAAR, BAZAAR_MATERIALS, loot_name
 from tome import TomeScene
+from shabti import Soldier
 from depths_look import DepthsLook
+from mine_look import MineLook, dark_runs, floor_kind
+from ore_seams import OreSeams
+from recruits import own_what_is_worn
+import arms
+import brothers
 from web_art import gate_web
 from dialogue import DialogueBox, DialogueLine
 from astral_scene import AstralScene
-from display_settings import (DisplayConfig, ScaledCanvas, available_sizes,
-                              load_display, pixel_scale, save_display)
+from audio_settings import AudioSettings, load_audio_settings, save_audio_settings
+from display_settings import (DEFAULT_WINDOW, ChunkCache, DisplayConfig, ScaledCanvas, available_monitors,
+                              available_sizes, configure_display_window, load_display,
+                              pixel_scale, save_display)
 from game_menu import GameMenu
-from party_walk import DIRECTIONS, PartyTrail, facing, field_order
+from party_walk import DIRECTIONS, FIGHTERS, PartyTrail, facing, field_order
 from opening_trail import OpeningTrail
-from stats import RETRI, member, grow, restore_party
+from stats import PARTY_NAMES, RETRI, member, grow, restore_party
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
 from equipment import STARTING_GEAR, item_for, stat_value
 from battle import (BattleModel, BattleScene, BattleTransition, EncounterMeter,
-                    DenMotherBattle, EmberWyvernBattle, MAX_HP, MAX_POTIONS, gain_xp, SHALEHORN, ShalehornBattle,
-                    SumpmawBattle,
-                    cave_encounter, depths_encounter, grassland_encounter)
+                    DenMotherBattle, EmberWyvernBattle, MAX_HP, MAX_POTIONS, PallbearerBattle, gain_xp,
+                    SHALEHORN, ShalehornBattle, SumpmawBattle,
+                    cave_encounter, depths_encounter, grassland_encounter, tomb_encounter)
+from title_backdrop import MENU_GOLD, MENU_H, MENU_W, TitleBackdrop
 
-TILE = 16
 VIEW_W, VIEW_H = 320, 180
 SCALE = 3
 FRAME_MS = 16
@@ -73,10 +86,12 @@ DEN_INTRO_SECONDS = 1.12
 CHUNK_TILES = 8
 CHUNK_PIXELS = TILE * CHUNK_TILES
 CHUNK_SCREEN = CHUNK_PIXELS * SCALE
+AHEAD = 48                              # how far out of view (px) the map is painted before it is needed
 
 ROOT = Path(__file__).resolve().parent
 DISPLAY_FILE = ROOT / "display_settings.json"
 GAMEPLAY_FILE = ROOT / "gameplay_settings.json"
+AUDIO_FILE = ROOT / "audio_settings.json"
 SAVE_DIRECTORY = ROOT / "saves"
 ASSETS = ROOT / "assets"
 CAVERN_MUSIC = ASSETS / "audio" / "cavern-travel.mp3"
@@ -93,6 +108,11 @@ WORKINGS_MUSIC = ASSETS / "audio" / "lower-workings.mp3"
 WINDEHUS_MUSIC = ASSETS / "audio" / "windehus.mp3"
 # The Spillway, and the Old Waterway under it once its water runs clean again.
 SPILLWAY_MUSIC = ASSETS / "audio" / "spillway-of-light.mp3"
+# Upriver: a track of its own if one is dropped in here, else the fields' travelling theme.
+TOWPATH_MUSIC = ASSETS / "audio" / "towpath.mp3"
+TOMB_MUSIC = ASSETS / "audio" / "tomb.mp3"
+HUSHWOOD_MUSIC = ASSETS / "audio" / "hushwood.mp3"
+CITY_MUSIC = ASSETS / "audio" / "velakanta.mp3"           # until there is one, the Spillway's
 # The Old Waterway while its water is foul, from the scene at the foot of the stair on.
 DARK_SPILLWAY_MUSIC = ASSETS / "audio" / "dark-spillway-of-light.mp3"
 SUMPMAW_MUSIC = ASSETS / "audio" / "spillway-of-souls.mp3"
@@ -108,10 +128,12 @@ PORTRAITS = ASSETS / "portraits" / "cast"
 RETRI_PORTRAIT = PORTRAITS / "retri.png"
 RETRI_PORTRAIT_REGION = None
 TEMUR_PORTRAIT = PORTRAITS / "temur.png"
+SEREN_PORTRAIT = PORTRAITS / "seren.png"
 LARVEL_PORTRAIT = PORTRAITS / "larvel.png"
 RANDO_PORTRAIT = PORTRAITS / "rando.png"
 MERREN_PORTRAIT = PORTRAITS / "merren.png"
 KORWARD_PORTRAIT = PORTRAITS / "korward.png"
+BRANTO_PORTRAIT = PORTRAITS / "branto.png"
 THEO_PORTRAIT = PORTRAITS / "theo.png"
 INK = "#101722"
 GOLD = "#f0d28c"
@@ -119,10 +141,8 @@ MUTED = "#a7b2c2"
 CREAM = "#fff1cf"
 # Home-menu palette from the main game's MainMenu.
 MENU_INK = "#f6edcf"
-MENU_GOLD = "#d9b873"
 MENU_MUTED = "#96a1bd"
 CAVE_DARK = "#05040b"           # the cave past its walls
-MENU_W, MENU_H = 960, 540
 # Same panel metrics as the main home menu, shortened for Lite's three rows.
 MENU_PANEL_TOP = 216
 MENU_ROW_OFFSET = 38
@@ -191,120 +211,6 @@ def _load_random_encounters() -> bool:
     return not isinstance(settings, dict) or settings.get("random_encounters") is not False
 
 
-class TitleBackdrop:
-    """Animated Caldrona title landscape, ported from the main game's TitleScreen.
-
-    Artwork stays on the 960×540 logical canvas. Background frames are 384 wide,
-    so they are enlarged with Tk's integer nearest-neighbor zoom (ceil(960/384) = 3).
-    """
-
-    DURATION = 12.0
-    SIZES = (256, 384, 576, 768, 960)
-    WATER = ((181, 155), (191, 159), (194, 166), (199, 174), (209, 183), (217, 193), (220, 200))
-    STARS = ((47, 32), (118, 21), (156, 47), (242, 25), (303, 44))
-
-    def __init__(self, root: tk.Misc, art: Path) -> None:
-        self.root = root
-        self.art = art
-        self.menu_age = 0.0
-        self.last_tick = time.monotonic()
-        self.scaled: OrderedDict[tuple[str, int], tk.PhotoImage] = OrderedDict()
-        self.logos: OrderedDict[tuple[int, int], tk.PhotoImage] = OrderedDict()
-        self.scale: int | None = None
-
-    def advance(self, now: float) -> None:
-        dt = max(0.0, min(0.25, now - self.last_tick))
-        self.last_tick = now
-        self.menu_age += dt
-
-    def sky(self) -> tuple[str, int]:
-        # Home menu: hold each sky, then blend toward the next over the last 1.5s.
-        stage = (3 + int(self.menu_age / 10)) % 4
-        blend = round(max(0.0, (self.menu_age % 10 - 8.5) / 1.5) * 15)
-        return f"sky-{stage}-{min(15, blend)}", stage
-
-    def image(self, name: str, scale: int) -> tk.PhotoImage | None:
-        if self.scale != scale:
-            self.scaled.clear()
-            self.scale = scale
-        key = (name, scale)
-        if key not in self.scaled:
-            path = self.art / f"{name}.png"
-            if not path.is_file():
-                return None
-            source = tk.PhotoImage(master=self.root, file=str(path))
-            self.scaled[key] = source.zoom(scale, scale) if scale > 1 else source
-            if len(self.scaled) > 24:
-                self.scaled.popitem(last=False)
-        self.scaled.move_to_end(key)
-        return self.scaled[key]
-
-    def logo(self, width: int, alpha: int) -> tk.PhotoImage | None:
-        key = (width, alpha)
-        if key not in self.logos:
-            path = self.art / f"logo-{width}-{alpha}.png"
-            if not path.is_file():
-                return None
-            self.logos[key] = tk.PhotoImage(master=self.root, file=str(path))
-            if len(self.logos) > 24:
-                self.logos.popitem(last=False)
-        self.logos.move_to_end(key)
-        return self.logos[key]
-
-    def draw(self, canvas: tk.Canvas, full_logo: bool = True) -> None:
-        w, h = MENU_W, MENU_H
-        canvas.create_rectangle(0, 0, w, h, fill="#060b19", outline="")
-        scale = max(1, math.ceil(w / 384))
-        name, stage = self.sky()
-        image = self.image(name, scale)
-        age = self.DURATION + self.menu_age
-        left, top = 0, 0
-        if image is not None:
-            margin = max(0, (image.width() - w) / 2)
-            left = round(-margin + math.sin(age * 0.14) * min(margin, 8 * scale))
-            top = (h - image.height()) // 2
-            canvas.create_image(left, top, image=image, anchor="nw", tags="title_sky")
-            water_color = "#f6bd75" if stage == 3 else "#c0daf4"
-            for n, (x, y) in enumerate(self.WATER):
-                drift = math.sin(age * 1.3 + n) * 1.2
-                if math.sin(age * 2 + n) > 0.15:
-                    canvas.create_line(
-                        left + (x + drift) * scale, top + y * scale,
-                        left + (x + drift + 3) * scale, top + y * scale,
-                        fill=water_color, width=max(1, scale), tags="title_water",
-                    )
-            if stage >= 2:
-                for n, (x, y) in enumerate(self.STARS):
-                    light = (math.sin(age * 1.5 + n) + 1) / 2
-                    if light > 0.55:
-                        color = "#ffe0a8" if stage == 3 else "#d8e9ff"
-                        canvas.create_rectangle(
-                            left + x * scale, top + y * scale,
-                            left + (x + 1) * scale, top + (y + 1) * scale,
-                            fill=color, outline="", tags="title_star",
-                        )
-        if not full_logo:
-            return
-        cap = min(w - 52, h * 0.93)
-        width = max(n for n in self.SIZES if n <= cap)
-        # Settled home-menu wordmark (the main game uses alpha step 15 after the reveal).
-        logo = self.logo(width, 15)
-        y = h * 0.21
-        if logo is None:
-            canvas.create_text(w / 2, y, text="CALDRONA", fill=MENU_GOLD,
-                               font=("Press Start 2P", -16), tags="title_logo")
-            return
-        canvas.create_image(w / 2, y, image=logo, anchor="center", tags="title_logo")
-        for n, dx in enumerate((-0.29, -0.12, 0.08, 0.29)):
-            twinkle = max(0.0, math.sin(age * 2 + n * 1.7))
-            if twinkle > 0.8:
-                x = w / 2 + width * dx
-                sy = y + logo.height() * 0.36
-                r = 2 + twinkle * 2
-                canvas.create_line(x - r, sy, x + r, sy, fill="#fff2ba", width=1, tags="title_glint")
-                canvas.create_line(x, sy - r, x, sy + r, fill="#fff2ba", width=1, tags="title_glint")
-
-
 def _tall_cave_wall(root, wall, rock, neutral):
     """Extend the rock face between the original roof lip and the base details."""
     lip, foot = 5, 6
@@ -348,55 +254,18 @@ def _cave_side_cap(side, roof, rock, floor_on_left):
     return cap.zoom(SCALE)
 
 
-class CavernInstance:
-    """A fixed first-floor cave, built once and kept as a light tile map."""
-
-    width, height = 84, 36
-
-    def __init__(self) -> None:
-        rooms=((3,3,14,13),(22,2,36,15),(42,5,53,18),(5,21,23,32),(29,21,48,32),(64,9,77,21))
-        old_halls=(((13,8),(25,8)),((34,9),(45,11)),((10,12),(11,25)),((20,26),(33,26)),((40,16),(39,25)))
-        self.floor=set()
-        for room in rooms:self._room(*room)
-        for start,end in old_halls:self._hall(start,end,3)
-        self.legacy_floor=set(self.floor)
-        self.floor=set()
-        for room in rooms:self._room(*room)
-        # A single backbone: entry -> lower workings -> upper seam -> boss forecourt.
-        for start,end in (((10,12),(11,25)),((20,26),(33,26)),((34,22),(29,14)),((34,9),(45,11))):
-            self._hall(start,end,3)
-        self.floor.add((28, 24))  # Clear the rock spur where the two workings meet.
-        self._hall((47, 28), (55, 28), 3)
-        # Larvel's side drift, off the shaft down to the lower workings.
-        self._hall(*DRIFT_HALL, 1)
-        self._room(*DRIFT_ROOM)
-        self.floor.difference_update(ENTRY_SHOULDERS)
-        self.public_floor = self.floor.copy()
-        self.floor.update(DEN_FLOOR)
-        self.floor.update(WORKINGS_FLOOR)
-        self.blocked=set()
-        self.spawn = (8 * TILE + TILE / 2, 8 * TILE + TILE / 2)
-
-    def _room(self, left: int, top: int, right: int, bottom: int) -> None:
-        self.floor.update((x, y) for y in range(top, bottom) for x in range(left, right))
-
-    def _hall(self, start: tuple[int, int], end: tuple[int, int], width: int) -> None:
-        x, y = start
-        ex, ey = end
-        radius = width // 2
-        while True:
-            self.floor.update((x + dx, y + dy)
-                              for dy in range(-radius, radius + 1)
-                              for dx in range(-radius, radius + 1))
-            if (x, y) == (ex, ey):
-                return
-            if x != ex:
-                x += 1 if ex > x else -1
-            elif y != ey:
-                y += 1 if ey > y else -1
-
-    def walkable(self, px: float, py: float) -> bool:
-        return (int(px // TILE), int(py // TILE)) in self.floor and (int(px // TILE), int(py // TILE)) not in self.blocked
+def _cave_corner(side, south, floor_on_left):
+    """Where a side wall meets the wall along a room's south edge: the two mitred together, so the ledge
+    runs on round the corner."""
+    corner = tk.PhotoImage(master=side.tk, width=TILE, height=TILE)
+    for y in range(TILE):
+        row = []
+        for x in range(TILE):
+            from_room = x if floor_on_left else TILE - 1 - x
+            wall = side if y < from_room else south
+            row.append("#%02x%02x%02x" % wall.get(x * SCALE, y * SCALE))
+        corner.put("{" + " ".join(row) + "}", to=(0, y))
+    return corner.zoom(SCALE)
 
 
 class CaldronaLite:
@@ -408,35 +277,59 @@ class CaldronaLite:
         self.root.title("Caldrona Lite")
         self.root.resizable(False, False)
         self.root.configure(background="#08090c")
-        self.available_window_sizes = available_sizes(
+        screen_width, screen_height = (
             self.root.winfo_screenwidth(), self.root.winfo_screenheight(),
         )
-        self.active_display = load_display(DISPLAY_FILE, self.available_window_sizes)
+        self.monitors = available_monitors(screen_width, screen_height)
+        self.monitor_by_id = {monitor.identifier: monitor for monitor in self.monitors}
+        primary_monitor = next((monitor for monitor in self.monitors if monitor.primary),
+                               self.monitors[0])
+        self.available_window_sizes_by_monitor = {
+            monitor.identifier: available_sizes(monitor.width, monitor.height)
+            for monitor in self.monitors
+        }
+        loaded_display = load_display(
+            DISPLAY_FILE,
+            self.available_window_sizes_by_monitor[primary_monitor.identifier],
+            self.monitors,
+        )
+        monitor_id = (loaded_display.monitor_id if loaded_display.monitor_id in self.monitor_by_id
+                      else primary_monitor.identifier)
+        monitor_sizes = self.available_window_sizes_by_monitor[monitor_id]
+        size = (loaded_display.width, loaded_display.height)
+        if size not in monitor_sizes:
+            size = DEFAULT_WINDOW if DEFAULT_WINDOW in monitor_sizes else monitor_sizes[-1]
+        self.active_display = DisplayConfig(loaded_display.mode, *size, monitor_id)
         self.saved_display = self.active_display
         self.pending_display = self.saved_display
+        active_monitor = self.monitor_by_id[self.active_display.monitor_id]
         outer_width, outer_height = (
-            (self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+            (active_monitor.width, active_monitor.height)
             if self.active_display.mode == "fullscreen"
             else (self.active_display.width, self.active_display.height)
         )
-        self.root.geometry(f"{outer_width}x{outer_height}")
-        if self.active_display.mode == "fullscreen":
-            self.root.attributes("-fullscreen", True)
+        configure_display_window(
+            self.root, active_monitor, outer_width, outer_height,
+            fullscreen=self.active_display.mode == "fullscreen",
+        )
         self.canvas = ScaledCanvas(
             self.root, pixel_scale(outer_width, outer_height),
             background="#09090c", highlightthickness=0, borderwidth=0,
         )
         self.canvas.pack(expand=True)
         self._init_controller()
+        self.audio_settings = load_audio_settings(AUDIO_FILE)
         self.dialogue = DialogueBox(self.canvas, self.root, self._font)
         self.dialogue.on_speaker = self._face_dialogue_speaker
         self.dialogue.register_portrait("Retri", RETRI_PORTRAIT, RETRI_PORTRAIT_REGION)
         self.dialogue.register_portrait("Temur", TEMUR_PORTRAIT)
+        self.dialogue.register_portrait("Seren", SEREN_PORTRAIT)
         self.dialogue.register_portrait("Hesk", PORTRAITS / "hesk.png")
         self.dialogue.register_portrait("Larvel", LARVEL_PORTRAIT)
         self.dialogue.register_portrait("Rando", RANDO_PORTRAIT)
         self.dialogue.register_portrait("Merren", MERREN_PORTRAIT)
         self.dialogue.register_portrait("Korward", KORWARD_PORTRAIT)
+        self.dialogue.register_portrait(LETTER, BRANTO_PORTRAIT)
         self.dialogue.register_portrait(MINER_NAME, THEO_PORTRAIT)
         self.random_encounters = _load_random_encounters()
         self.game_menu = GameMenu(
@@ -444,11 +337,14 @@ class CaldronaLite:
             lambda: self.dialogue.portrait(RETRI_PORTRAIT, RETRI_PORTRAIT_REGION),
         )
         self.game_menu.roster = lambda: self.party
+        self.game_menu.whereabouts = lambda: (self.canvas.itemcget(self.location_label, "text"),
+                                              self.canvas.itemcget(self.cave_objective, "text"))
         self.game_menu.field_leader = lambda: self._field_party()[0]["name"]
         self.game_menu.set_field_leader = self._set_field_leader
         self.game_menu.formation_changed = lambda: self._place_player(self.world_camera)
         self.game_menu.inventory = self._supply_inventory
         self.game_menu.loot_inventory = self._loot_inventory
+        self.game_menu.story_inventory = lambda: story_items.carried(self)
         self.game_menu.use_item = self._use_menu_item
         self.game_menu.gear_inventory = lambda: self.gear_inventory
         self.game_menu.gear_changed = self._gear_changed
@@ -456,13 +352,11 @@ class CaldronaLite:
         self.game_menu.toggle_random_encounters = self._toggle_random_encounters
         self.game_menu.progress = lambda: (self.level, self.xp, 30*self.level)
         self.game_menu.sync_unlocked = lambda: self.astral_sync
-        self.game_menu.party_names = lambda: [member["name"] for member in getattr(self, "party", [{"name": "Retri"}]) if member.get("active", True)]
+        self.game_menu.party_names = lambda: [member["name"] for member in getattr(self, "party", [{"name": "Retri"}])]
         self.game_menu.party_portrait = lambda name: self.dialogue.portrait(
-            TEMUR_PORTRAIT if name == "Temur" else RETRI_PORTRAIT,
-            None if name == "Temur" else RETRI_PORTRAIT_REGION,
-        ) if name in ("Retri", "Temur") else None
+            *self.dialogue.speaker_portraits[name.casefold()]) if name in PARTY_NAMES else None
         self.game_menu.party_sprite = lambda name, job: self.battle.class_sprites.get(
-            (name, job), {"Retri": self.battle.hero, "Temur": self.battle.temur}.get(name))
+            (name, job), {"Retri": self.battle.hero, "Temur": self.battle.temur, "Seren": self.battle.seren}.get(name))
 
         self.screen = "menu"
         self.selection = 0
@@ -473,6 +367,7 @@ class CaldronaLite:
         self.animation_lab = None
         self.enemy_move_lab = None
         self.crescendo_lab = None
+        self.regular_ability_lab = None
         self.player_move_lab = None
         self.title_art = TitleBackdrop(self.root, ASSETS / "title")
         self.menu_anim_at = 0.0
@@ -489,6 +384,7 @@ class CaldronaLite:
         self.pad_buttons: set[str] = set()
         self.menu_nav_after = 0.0
         self.settings_selection = 0
+        self.settings_tab = "display"
         self.settings_notice = ""
         self.settings_direction: str | None = None
         self.settings_repeat_at = 0.0
@@ -611,6 +507,11 @@ class CaldronaLite:
 
     def _key_down(self, event: tk.Event) -> None:
         key = str(event.keysym).lower()
+        if self.screen == "settings" and key == "tab":
+            if key not in self.keys:
+                self.keys.add(key)
+                self._change_settings_tab()
+            return
         if key == "m" and self.screen in ("game", "route_map"):
             if key not in self.keys:
                 if self.screen == "route_map":
@@ -631,7 +532,7 @@ class CaldronaLite:
                 self._activate()
             elif key in ("left", "a", "right", "d", "up", "down"):
                 self._navigate_lab({"a": "left", "d": "right"}.get(key, key))
-            elif self.lab_tab == 3 and key in ("p", "b", "v", "h", "w", "s"):
+            elif self.lab_tab == 4 and key in ("p", "b", "v", "h", "w", "s"):
                 lab = self.player_move_lab
                 if key in ("w", "s"):
                     lab.cycle_weapon("Retri" if key == "w" else "Temur")
@@ -648,8 +549,10 @@ class CaldronaLite:
                 elif self.lab_tab == 0:
                     self.lab_compare = not self.lab_compare
                     self._draw_sprite_lab()
-                elif self.lab_tab == 3:
+                elif self.lab_tab == 4:
                     self._change_player_move_outfit()
+                elif self.lab_tab == 2:
+                    self.crescendo_lab.replay(time.monotonic())
             elif key == "r":
                 self._activate()
                 if self.lab_tab == 0:
@@ -786,25 +689,26 @@ class CaldronaLite:
                 self.lab_sprites.append((f"{name} · {label}", art.profile(slot, name)))
 
     def _draw_lab_tabs(self) -> None:
-        tabs = ("CHARACTER SKINS", "TEST ANIMATION", "CRESCENDOS", "PLAYER MOVES", "ENEMY MOVES")
+        tabs = ("SKINS", "TEST ANIM", "CRESCENDOS", "ABILITIES", "PLAYER", "ENEMY")
         for i, label in enumerate(tabs):
-            x = 128 + 176 * i
+            x = 80 + 160 * i
             active = i == self.lab_tab
             self.canvas.create_text(x, 67, text=label, fill=GOLD if active else MUTED,
-                                    font=self._font(22, active))
+                                    font=self._font(19, active))
             if active:
-                self.canvas.create_line(x-78, 85, x+78, 85, fill=GOLD, width=2)
+                self.canvas.create_line(x-64, 85, x+64, 85, fill=GOLD, width=2)
 
     def _change_lab_tab(self, step) -> None:
-        self.lab_tab = (self.lab_tab + step) % 5
+        self.lab_tab = (self.lab_tab + step) % 6
         self._draw_lab_page()
 
     def _draw_lab_page(self) -> None:
-        (self._draw_sprite_lab, self._draw_animation_lab,
-         self._draw_crescendo_lab, self._draw_player_move_lab, self._draw_enemy_move_lab)[self.lab_tab]()
+        (self._draw_sprite_lab, self._draw_animation_lab, self._draw_crescendo_lab,
+         self._draw_regular_ability_lab, self._draw_player_move_lab, self._draw_enemy_move_lab)[self.lab_tab]()
 
     def _active_animation_lab(self):
-        return (None, self.animation_lab, self.crescendo_lab, self.player_move_lab, self.enemy_move_lab)[self.lab_tab]
+        return (None, self.animation_lab, self.crescendo_lab,
+                self.regular_ability_lab, self.player_move_lab, self.enemy_move_lab)[self.lab_tab]
 
     def _navigate_lab(self, direction) -> None:
         lab = self._active_animation_lab()
@@ -834,6 +738,16 @@ class CaldronaLite:
         self._draw_frame(show_title=False)
         self._draw_lab_tabs()
         self.crescendo_lab.mount(time.monotonic(), self._font, CREAM, MUTED)
+        _, move = self.crescendo_lab.MOVES[self.crescendo_lab.index]
+        extra = "   C / ENTER: NEXT PAYOFF" if move.rider == "plunder_deep" else ""
+        self._draw_animation_controls(extra)
+
+    def _draw_regular_ability_lab(self) -> None:
+        if self.regular_ability_lab is None:
+            self.regular_ability_lab = RegularAbilityLab(self.canvas, self._font, ASSETS)
+        self._draw_frame(show_title=False)
+        self._draw_lab_tabs()
+        self.regular_ability_lab.mount(time.monotonic(), self._font, CREAM, MUTED)
         self._draw_animation_controls()
 
     def _draw_player_move_lab(self):
@@ -905,22 +819,46 @@ class CaldronaLite:
         self.settings_direction = None
         self._draw_settings()
 
+    def _change_settings_tab(self, tab: str | None = None) -> None:
+        tabs = ("display", "volume")
+        self.settings_tab = tab if tab in tabs else tabs[(tabs.index(self.settings_tab) + 1) % len(tabs)]
+        self.settings_selection = 0
+        self.settings_notice = ""
+        self.settings_direction = None
+        self.settings_repeating = False
+        self._draw_settings()
+
     def _draw_settings(self) -> None:
         self.screen = "settings"
         self._draw_title_scene(show_title=False)
-        rows = (
-            ("MODE", self.pending_display.mode.upper()),
-            ("WINDOW SIZE", f"{self.pending_display.width} x {self.pending_display.height}"
-             if self.pending_display.mode == "windowed" else "DESKTOP"),
-            ("APPLY", "PENDING" if self.pending_display != self.saved_display
-             else "RESTART REQUIRED" if self.saved_display != self.active_display
-             else "NO CHANGE"),
-        )
+        if self.settings_tab == "volume":
+            rows = (("MUSIC", self.audio_settings.music), ("SOUND FX", self.audio_settings.effects))
+        else:
+            rows = (
+                ("MODE", self.pending_display.mode.upper()),
+                ("WINDOW SIZE", f"{self.pending_display.width} x {self.pending_display.height}"
+                 if self.pending_display.mode == "windowed" else "DESKTOP"),
+                ("MONITOR", f"{self.monitor_by_id[self.pending_display.monitor_id].name} · "
+                 f"{self.monitor_by_id[self.pending_display.monitor_id].width} x "
+                 f"{self.monitor_by_id[self.pending_display.monitor_id].height}"),
+                ("APPLY", "PENDING" if self.pending_display != self.saved_display
+                 else "RESTART REQUIRED" if self.saved_display != self.active_display
+                 else "NO CHANGE"),
+            )
         top = SETTINGS_PANEL_TOP
         bottom = top + SETTINGS_ROW_OFFSET + (len(rows) - 1) * SETTINGS_ROW_STRIDE + 36
         self._menu_panel(MENU_W / 2 - 182, top, MENU_W / 2 + 182, bottom)
-        self.canvas.create_text(MENU_W / 2, top + 28, text="DISPLAY SETTINGS", fill=MENU_GOLD,
-                                font=self._pixel_font(8))
+        tabs = (("display", "DISPLAY SETTINGS"), ("volume", "VOLUME CONTROLS"))
+        for index, (tab, label) in enumerate(tabs):
+            center_x = MENU_W / 2 + (index * 166 - 83)
+            active = tab == self.settings_tab
+            self.canvas.create_rectangle(
+                center_x - 78, top + 15, center_x + 78, top + 42,
+                fill="#263153" if active else "#17203d", outline="",
+            )
+            self.canvas.create_text(center_x, top + 28, text=label,
+                                    fill=MENU_GOLD if active else MENU_INK,
+                                    font=self._pixel_font(7))
         for index, (label, value) in enumerate(rows):
             y = _settings_row_y(index)
             active = index == self.settings_selection
@@ -934,12 +872,25 @@ class CaldronaLite:
             self.canvas.create_text(MENU_W / 2 - 132, y, text=label, anchor="w",
                                     fill=MENU_GOLD if active else MENU_INK,
                                     font=self._pixel_font(20, "VT323"))
-            self.canvas.create_text(MENU_W / 2 + 143, y, text=value, anchor="e",
-                                    fill=MENU_GOLD if active else MENU_INK,
-                                    font=self._pixel_font(20, "VT323"))
+            if self.settings_tab == "volume":
+                percent = round(value * 100)
+                self.canvas.create_text(MENU_W / 2 + 143, y, text=f"{percent}%", anchor="e",
+                                        fill=MENU_GOLD if active else MENU_INK,
+                                        font=self._pixel_font(20, "VT323"))
+                for segment in range(10):
+                    x1 = MENU_W / 2 + 10 + segment * 10
+                    self.canvas.create_rectangle(
+                        x1, y - 5, x1 + 7, y + 5,
+                        fill=MENU_GOLD if percent >= (segment + 1) * 10 else "#586080",
+                        outline="",
+                    )
+            else:
+                self.canvas.create_text(MENU_W / 2 + 143, y, text=value, anchor="e",
+                                        fill=MENU_GOLD if active else MENU_INK,
+                                        font=self._pixel_font(20, "VT323"))
         self._menu_footer(
-            "ARROWS MOVE    LEFT RIGHT    PUSH ENTER",
-            self.settings_notice or "4:3 WINDOW    ESC BACK",
+            "ARROWS MOVE    LEFT RIGHT ADJUST    TAB SWITCH",
+            self.settings_notice or "ESC BACK",
             alert=bool(self.settings_notice),
         )
 
@@ -961,7 +912,8 @@ class CaldronaLite:
         if self.screen == "game":
             if self._departure and self._departure.skip():
                 return
-            self._finish_field_step()
+            if self._after_this_step(self._activate):
+                return
         if self.screen == "opening_trail":
             self.opening_trail.interact(time.monotonic())
             return
@@ -988,10 +940,23 @@ class CaldronaLite:
         if self.screen == "shop":
             self._buy_supply()
             return
+        if self.screen == "arms_shop":
+            self.arms_shop.buy()
+            return
         if self.screen in ("faint", "temur_rescue", "cave_walk", "entrance_collapse", "seal_pulse", "workings_rupture"):
             return
         if self.screen == "waterway_scene":
             self.windehus.deep.hurry_scene()
+            return
+        if self.screen == "level_scene":
+            if self._scene_host():
+                self._scene_host().hurry_scene()
+            return
+        if self.screen == "level_choice":
+            self._scene_host().choose()
+            return
+        if self.screen == "tomb_seal":
+            self.windehus.underground.puzzle.activate()
             return
         if self.screen == "astral":
             self._finish_astral(self.astral_scene.confirm())
@@ -1024,7 +989,9 @@ class CaldronaLite:
                     self.grass_intro_active = False
                     self.grass_camera = None
                     self.canvas.itemconfigure(self.grass_temur_item, state="hidden")
-                    self._update_world()
+                    if len(self.party) > 1:                       # Temur falls in from where he was standing
+                        self.stage.join("Temur", (33, 4), "left")
+                    self.stage.release()
                 if not self.dialogue.active and self.boss_intro:
                     self.boss_intro = False
                     self._begin_battle(time.monotonic())
@@ -1039,15 +1006,22 @@ class CaldronaLite:
             elif not self.game_menu.active:
                 self.canvas.itemconfigure(self.interaction_hint, state="hidden")
                 if self.in_town:
-                    if self.windehus.at_miller(self._facing_tile()):
-                        self.windehus.talk_to_miller()
-                    elif self.windehus.deep.inside:
+                    if self.windehus.deep.inside:
                         self.windehus.deep.interact()
-                    else:
+                    elif self.windehus.east.inside:
+                        self.windehus.east.interact()
+                    elif self.windehus.tomb.inside:
+                        self.windehus.tomb.interact()
+                    elif self.windehus.city.inside:
+                        self.windehus.city.interact()
+                    elif self.windehus.hushwood.inside:
+                        self.windehus.hushwood.interact()
+                    elif not self.windehus.interact():
                         self._interact_white_stone()
                     return
-                if not (self.lower_workings.interact() or self.mine_story.interact() or self.side_drift.interact() or self._interact_save_sphere() or self._interact_merren()
+                if not (self.lower_workings.interact() or self.ore_seams.interact() or self.mine_story.interact() or self.side_drift.interact() or self._interact_save_sphere() or self._interact_merren()
                         or self._interact_korward() or self._interact_sentry() or self._interact_woods()
+                        or self.windehus.gates.interact(self._facing_tile())
                         or self._interact_field_chest()
                         or self._interact_quarry()
                         or self._interact_den() or self._interact_temur()):
@@ -1061,14 +1035,21 @@ class CaldronaLite:
             else:
                 self._open_settings()
         elif self.screen == "settings":
+            if self.settings_tab == "volume":
+                channel = "music" if self.settings_selection == 0 else "effects"
+                self._adjust_audio_volume(channel, getattr(self.audio_settings, channel) + 0.05)
+                return
             if self.settings_selection == 0:
                 mode = "fullscreen" if self.pending_display.mode == "windowed" else "windowed"
                 self.pending_display = DisplayConfig(
                     mode, self.pending_display.width, self.pending_display.height,
+                    self.pending_display.monitor_id,
                 )
                 self.settings_notice = ""
             elif self.settings_selection == 1:
                 self._cycle_window_size(1)
+            elif self.settings_selection == 2:
+                self._cycle_monitor(1)
             else:
                 try:
                     save_display(DISPLAY_FILE, self.pending_display)
@@ -1083,13 +1064,57 @@ class CaldronaLite:
         else:
             self._draw_menu()
 
+    def _adjust_audio_volume(self, channel: str, amount: float) -> None:
+        previous = self.audio_settings
+        current = getattr(previous, channel)
+        value = round(min(1.0, max(0.0, amount)), 2)
+        if value == current:
+            return
+        self.audio_settings = AudioSettings(
+            music=value if channel == "music" else previous.music,
+            effects=value if channel == "effects" else previous.effects,
+        )
+        if channel == "music":
+            old_limit = MUSIC_VOLUME * previous.music
+            new_limit = MUSIC_VOLUME * value
+            if old_limit:
+                scale = new_limit / old_limit
+                self._music_gain *= scale
+                if self._music_ramp is not None:
+                    started, duration, source, target = self._music_ramp
+                    self._music_ramp = (started, duration, source * scale, target * scale)
+            elif self._music_busy():
+                self._music_gain = new_limit
+            self._set_music_gain(self._music_gain)
+        try:
+            save_audio_settings(AUDIO_FILE, self.audio_settings)
+            self.settings_notice = "AUDIO SETTINGS SAVED"
+        except OSError:
+            self.settings_notice = "CHANGED FOR THIS SESSION · COULD NOT SAVE"
+        self._draw_settings()
+
     def _cycle_window_size(self, step: int) -> None:
         if self.pending_display.mode != "windowed":
             return
-        sizes = self.available_window_sizes
+        sizes = self.available_window_sizes_by_monitor[self.pending_display.monitor_id]
         current = (self.pending_display.width, self.pending_display.height)
         index = (sizes.index(current) + step) % len(sizes)
-        self.pending_display = DisplayConfig("windowed", *sizes[index])
+        self.pending_display = DisplayConfig(
+            "windowed", *sizes[index], self.pending_display.monitor_id,
+        )
+        self.settings_notice = ""
+
+    def _cycle_monitor(self, step: int) -> None:
+        current = next((index for index, monitor in enumerate(self.monitors)
+                        if monitor.identifier == self.pending_display.monitor_id), 0)
+        monitor = self.monitors[(current + step) % len(self.monitors)]
+        width, height = self.pending_display.width, self.pending_display.height
+        sizes = self.available_window_sizes_by_monitor[monitor.identifier]
+        if (width, height) not in sizes:
+            width, height = (DEFAULT_WINDOW if DEFAULT_WINDOW in sizes else sizes[-1])
+        self.pending_display = DisplayConfig(
+            self.pending_display.mode, width, height, monitor.identifier,
+        )
         self.settings_notice = ""
 
     def _navigate_settings(self, direction: str | None, now: float) -> None:
@@ -1103,21 +1128,32 @@ class CaldronaLite:
             self.settings_repeating = False
         if now < self.settings_repeat_at:
             return
-        if (direction in ("left", "right") and self.settings_selection == 0
-                and self.settings_repeating):
-            return
+        row_count = 2 if self.settings_tab == "volume" else 4
         if direction in ("up", "down"):
             step = -1 if direction == "up" else 1
-            self.settings_selection = (self.settings_selection + step) % 3
+            self.settings_selection = (self.settings_selection + step) % row_count
+        elif self.settings_tab == "volume":
+            channel = "music" if self.settings_selection == 0 else "effects"
+            current = getattr(self.audio_settings, channel)
+            self._adjust_audio_volume(channel, current + (-0.05 if direction == "left" else 0.05))
+        elif (direction in ("left", "right") and self.settings_selection == 0
+              and self.settings_repeating):
+            return
         elif self.settings_selection == 0:
             self.pending_display = DisplayConfig(
                 "fullscreen" if self.pending_display.mode == "windowed" else "windowed",
                 self.pending_display.width, self.pending_display.height,
+                self.pending_display.monitor_id,
             )
         elif self.settings_selection == 1:
             self._cycle_window_size(-1 if direction == "left" else 1)
-        self.settings_notice = ""
-        self._draw_settings()
+        elif self.settings_selection == 2:
+            self._cycle_monitor(-1 if direction == "left" else 1)
+        if self.settings_tab == "display":
+            self.settings_notice = ""
+            self._draw_settings()
+        elif direction in ("up", "down"):
+            self._draw_settings()
         self.settings_repeat_at = now + (0.09 if self.settings_repeating else 0.24)
         self.settings_repeating = True
 
@@ -1128,7 +1164,8 @@ class CaldronaLite:
         if self.screen == "game":
             if self._departure and self._departure.skip():
                 return
-            self._finish_field_step()
+            if self._after_this_step(self._back):
+                return
         if self.screen == "opening_trail":
             if self.dialogue.active:
                 self._activate()
@@ -1148,14 +1185,20 @@ class CaldronaLite:
                 self.screen = "game"
                 self.game_menu.held_direction = None
             return
-        if self.screen == "shop":
+        if self.screen in ("shop", "arms_shop"):
             self.canvas.delete("merren_shop")
-            self.screen = "game"
+            self.arms_shop.close()
             self.held_direction = None
             self.next_step_at = time.monotonic() + STEP_INTERVAL
             return
         if self.screen in ("faint", "game_over", "temur_rescue", "cave_walk", "entrance_collapse", "temur_choice", "seal_pulse",
-                           "workings_rupture", "waterway_scene"):
+                           "workings_rupture", "waterway_scene", "level_scene"):
+            return
+        if self.screen == "tomb_seal":
+            self.windehus.underground.puzzle.back()
+            return
+        if self.screen == "level_choice":
+            self._scene_host().decline()
             return
         if self.screen == "astral":
             self._finish_astral(self.astral_scene.back())
@@ -1184,8 +1227,8 @@ class CaldronaLite:
             self._draw_menu()
 
     def _toggle_game_menu(self) -> None:
-        if self.screen == "game":
-            self._finish_field_step()
+        if self.screen == "game" and self._after_this_step(self._toggle_game_menu):
+            return
         if self.screen != "game" or self.dialogue.active:
             return
         if self.game_menu.active:
@@ -1220,6 +1263,14 @@ class CaldronaLite:
 
     def _area_music(self) -> Path:
         if getattr(self, "in_town", False):
+            if self.windehus.hushwood.inside:
+                return HUSHWOOD_MUSIC if HUSHWOOD_MUSIC.exists() else CAVERN_MUSIC
+            if self.windehus.city.inside:
+                return CITY_MUSIC if CITY_MUSIC.exists() else SPILLWAY_MUSIC
+            if self.windehus.tomb.inside:
+                return TOMB_MUSIC if TOMB_MUSIC.exists() else CAVERN_MUSIC
+            if self.windehus.east.inside:
+                return TOWPATH_MUSIC if TOWPATH_MUSIC.exists() else GRASSLAND_MUSIC
             if self.windehus.deep.dark():
                 return DARK_SPILLWAY_MUSIC
             if self.windehus.underground:
@@ -1235,6 +1286,27 @@ class CaldronaLite:
         if tile == GATE or self.grassland_map.sheltered(tile):
             return GRASSLAND_MUSIC
         return GOLDENLANDS_MUSIC
+
+    def _scene_host(self):
+        """Whoever runs the scene or the choice on screen: Korward's letter out in the fields, or the
+        level the party is on."""
+        if self.stage.play:
+            return self.stage
+        if self.windehus.gates.opening:
+            return self.windehus.gates
+        if self.sentry.pulled:
+            return self.sentry
+        if self.ore_seams.swing:
+            return self.ore_seams
+        if self.windehus.brothers.asking:
+            return self.windehus.brothers
+        return self.windehus.underground if self.in_town else self.letter
+
+    def _fade_music(self, seconds: float) -> None:
+        """Let the music die away and leave it silent, until something is played again."""
+        if self._music_busy():
+            self._pending_music = None
+            self._music_ramp = (time.monotonic(), seconds, self._music_gain, 0.0)
 
     def _start_area_music(self) -> None:
         self._play_music(self._area_music())
@@ -1284,6 +1356,9 @@ class CaldronaLite:
         if self.pygame is not None and self.pygame.mixer.get_init():
             self.pygame.mixer.music.set_volume(gain)
 
+    def _music_limit(self) -> float:
+        return MUSIC_VOLUME * getattr(getattr(self, "audio_settings", None), "music", 1.0)
+
     def _flush_pending_music(self, now: float) -> None:
         if self._music_ramp is not None:
             start, seconds, source, target = self._music_ramp
@@ -1305,9 +1380,9 @@ class CaldronaLite:
         busy = self._music_busy()
         if busy and path == self._music_track and not (restart or start):
             if (self._pending_music is not None or
-                    self._music_ramp is None and self._music_gain < MUSIC_VOLUME):
+                    self._music_ramp is None and self._music_gain < self._music_limit()):
                 self._pending_music = None
-                self._music_ramp = (now, .25, self._music_gain, MUSIC_VOLUME)
+                self._music_ramp = (now, .25, self._music_gain, self._music_limit())
             return
         if busy and self._music_gain > 0 and out_ms:
             if self._pending_music is None:
@@ -1324,7 +1399,7 @@ class CaldronaLite:
             if not self.pygame.mixer.get_init():
                 self.pygame.mixer.init()
             self.pygame.mixer.music.load(str(path))
-            self._set_music_gain(0.0 if fade_ms else MUSIC_VOLUME)
+            self._set_music_gain(0.0 if fade_ms else self._music_limit())
             if start:
                 try:
                     self.pygame.mixer.music.play(loops, start=start)
@@ -1336,7 +1411,7 @@ class CaldronaLite:
             self._music_track = path
             self._music_start = start
             if fade_ms:
-                self._music_ramp = (now, fade_ms / 1000, 0.0, MUSIC_VOLUME)
+                self._music_ramp = (now, fade_ms / 1000, 0.0, self._music_limit())
         except (self.pygame.error, OSError):
             self._music_track = None
             self.notice = f"Music could not start: {path.name}"
@@ -1345,7 +1420,7 @@ class CaldronaLite:
         if self.pygame is None:return
         try:
             if not self.pygame.mixer.get_init():self.pygame.mixer.init()
-            sound=self.pygame.mixer.Sound(str(path));sound.set_volume(volume)
+            sound=self.pygame.mixer.Sound(str(path));sound.set_volume(volume * self.audio_settings.effects)
             self._last_sfx=sound
             sound.play()
         except (self.pygame.error,OSError):
@@ -1388,8 +1463,24 @@ class CaldronaLite:
         if self.screen == "save_slots":
             self.save_scene.click(x, y)
             return
+        if self.screen == "level_choice":
+            host = self._scene_host()
+            choice = (host.pick_at(x, y) if hasattr(host, "pick_at") else
+                      min(1, int((y - 410) // 42)) if 288 <= x <= 672 and 410 <= y < 495 else None)
+            if choice is not None:
+                host.select(choice)
+                host.choose()
+            return
+        if self.screen == "tomb_seal":
+            self.windehus.underground.puzzle.click(x, y)
+            return
+        if self.screen == "level_scene":
+            return
         if self.screen == "tome":
             self.tome.click(int(x), int(y))
+            return
+        if self.screen == "arms_shop":
+            self.arms_shop.click(x, y)
             return
         if self.screen == "shop":
             if 155 <= x < 805 and 149 <= y <= 176:
@@ -1427,11 +1518,28 @@ class CaldronaLite:
                 self._open_tome()
             return
         if self.screen == "settings":
-            for index in range(3):
+            tab_y = SETTINGS_PANEL_TOP + 15
+            if tab_y <= y <= SETTINGS_PANEL_TOP + 42:
+                if MENU_W / 2 - 160 <= x <= MENU_W / 2 - 6:
+                    self._change_settings_tab("display")
+                elif MENU_W / 2 + 6 <= x <= MENU_W / 2 + 160:
+                    self._change_settings_tab("volume")
+                return
+            row_count = 2 if self.settings_tab == "volume" else 4
+            for index in range(row_count):
                 row = _settings_row_y(index)
                 if MENU_W / 2 - 159 <= x <= MENU_W / 2 + 159 and abs(y - row) <= 16:
                     self.settings_selection = index
-                    self._activate()
+                    if self.settings_tab == "volume":
+                        slider_start = MENU_W / 2 + 10
+                        slider_end = slider_start + 97
+                        if slider_start <= x <= slider_end:
+                            channel = "music" if index == 0 else "effects"
+                            self._adjust_audio_volume(channel, round((x - slider_start) / (slider_end - slider_start), 2))
+                        else:
+                            self._draw_settings()
+                    else:
+                        self._activate()
                     return
         if self.screen != "menu":
             return
@@ -1475,7 +1583,7 @@ class CaldronaLite:
             self.x, self.y = (ENTRY[0] + .5) * TILE, (ENTRY[1] + 1.5) * TILE
         self.direction = "down"
         self.walk_frame = 0
-        self.field_step = None
+        self.field_step = self.pressed_mid_step = None
         cavern_art = ASSETS / "crystal_cavern"
         self.floor_tiles = [tk.PhotoImage(master=self.root, file=str(cavern_art / f"floor_{i}.png")).zoom(SCALE) for i in range(4)]
         source_walls = [tk.PhotoImage(master=self.root, file=str(cavern_art / f"wall_{i}.png")) for i in range(4)]
@@ -1508,24 +1616,23 @@ class CaldronaLite:
             for direction, variants in enumerate(self.side_wall_tiles)
         ]
         self.wall_end_tiles = {}
+        self.wall_corner_tiles = [_cave_corner(self.side_wall_tiles[side][0], self.wall_tiles[0], bool(side)) for side in (0, 1)]
         self.crystal_tiles = [tk.PhotoImage(master=self.root, file=str(cavern_art / f"crystal_lit_{i}.png")).zoom(SCALE) for i in range(4)]
         grass_art = ASSETS / "grassland"
         def grass_image(name):
             return tk.PhotoImage(master=self.root, file=str(grass_art / f"{name}.png")).zoom(SCALE)
-        self.grass_tiles = [grass_image(f"meadow{i}") for i in range(6)]
-        self.path_tiles = [grass_image(f"road{i}") for i in range(2)]
-        self.mountain_tiles = [grass_image(f"cliff{i}") for i in range(2)]
-        self.path_edges = {(side, shift, i): grass_image(f"road-edge-{side}-{shift}-{i}")
-                           for side in (-1, 1) for shift in range(4) for i in range(2)}
+        self.fields_ground = tk.PhotoImage(master=self.root, file=str(grass_art / "fields.png"))   # prepare_meadow.py
         self.merren_image = self._load_player("Merren")["down"][0]
         entrance = tk.PhotoImage(master=self.root, file=str(grass_art / "cliff0.png"))
         entrance.put("#20252b", to=(3, 5, 13, 16))
         entrance.put("#20252b", to=(5, 3, 11, 5))
         self.entrance_tile = entrance.zoom(SCALE)
         self.player_frames = self._load_player()
-        self.world_frames = {"Retri": self.player_frames, "Temur": self._load_player("Temur")}
+        self.world_frames = {"Retri": self.player_frames, "Temur": self._load_player("Temur"),
+                             **{name: self._load_player(name) for name in ("Seren", "Rando", "Larvel")}}
         self.world_outfits = {}
         self.party_trail = PartyTrail(TILE)
+        self.stage = Stage(self)
         self.field_leader = "Retri"
         self.encounters = EncounterMeter()
         self.hp, self.potions, self.gold = MAX_HP, MAX_POTIONS, 0
@@ -1551,6 +1658,8 @@ class CaldronaLite:
         self.outer_door, self.inner_door, self.stone_tile = (47, 4), (70, 21), (70, 14)
         self.shalehorn_footprint = boss_footprint(self.stone_tile)
         self.depths_look = DepthsLook(self.root, SCALE)
+        self.mine_look = MineLook(self, SCALE)
+        self.ore_seams = OreSeams(self, SCALE)
         self.cave_exit_image = self.depths_look.nothing      # the way out is painted into the Depths
         forecourt_gate = tk.PhotoImage(
             master=self.root, file=str(ASSETS / "mine-polish" / "forecourt-gate.png")
@@ -1586,11 +1695,13 @@ class CaldronaLite:
         self.den_gate_web = gate_web(self.root, SCALE)
         self.den_egg_art = [frames[0] for frames in self.depths_look.eggs]
         self.den_light_item = self.canvas.create_image(0, 0, image=self.depths_look.lights[0], state="hidden")
+        self.dark_for, self.dark_runs, self.dark_items = None, [], []       # see _keep_the_dark
         self.den_light_shown, self.den_egg_shown = None, {}
         self.den_egg_items = {
             tile: self.canvas.create_image(0, 0, image=self.den_egg_art[pattern], anchor="s", state="hidden")
             for tile, pattern in EGG_SACS.items()
         }
+        self.den_soldier = Soldier(self, SCALE)
         den_atlas = tk.PhotoImage(master=self.root, file=str(boss_art / "den-mother.png"))
         self.den_gaze_frames = []
         for frame in range(3):
@@ -1624,7 +1735,7 @@ class CaldronaLite:
             self.battle.level_roster = lambda: self.party
             self.battle_transition = BattleTransition(self.canvas)
             self.feather_image = tk.PhotoImage(master=self.root, file=str(ASSETS / "battle" / "feather-v2.png")).zoom(3)
-        self.chunk_cache: dict[tuple[int, int], tk.PhotoImage] = {}
+        self.chunk_cache: dict[tuple[int, int], tk.PhotoImage] = ChunkCache(self.canvas)
         self.chunk_items: dict[tuple[int, int], int] = {}
         self._departure = None
         self.world_camera = (0.0, 0.0)
@@ -1650,6 +1761,7 @@ class CaldronaLite:
         self.side_drift = SideDrift(self, ASSETS, SCALE)
         self.lower_workings = LowerWorkings(self, ASSETS, SCALE)
         self.windehus = WindehusTown(self, ASSETS, SCALE)
+        self.arms_shop = arms.ArmsShop(self)
         # A visible speaker turns when its first dialogue page appears.
         self.dialogue_actors = {
             MINER_NAME.casefold(): (self.mine_story.items["miner"], MINER,
@@ -1663,6 +1775,7 @@ class CaldronaLite:
         self.korward_faces = {direction: poses[0] for direction, poses in self._load_player("Korward").items()}
         self.cordon_art = {name: grass_image(f"cordon-{name}") for name in ("rail", "side", "gate")}
         self.cordon = Cordon(self, self.cordon_art, SCALE, self.korward_faces)
+        self.letter = RidgeLetter(self)
         self.river = FieldRiver(self, ASSETS, SCALE)
         self.ruins = FieldRuins(self, ASSETS, SCALE, lambda path: tk.PhotoImage(
             master=self.root, file=str(path)).zoom(SCALE))
@@ -1703,7 +1816,7 @@ class CaldronaLite:
         saved_tile = (int(state["x"] // TILE), int(state["y"] // TILE))
         if not state["outdoors"] and saved_tile in DEN_FLOOR and (state["in_chamber"] or not story.get("den_unsealed")):
             raise SaveError("This save has an invalid den location.")
-        den_rock = (set(EGG_SACS) | set(DEN_CHESTS) | {DEN_SHRINE} | DEN_STONE_TILES | DEN_NEST_FOOTPRINT
+        den_rock = (set(EGG_SACS) | set(DEN_CHESTS) | set(DEN_SOLDIER) | {DEN_SHRINE} | DEN_STONE_TILES | DEN_NEST_FOOTPRINT
                     | set(DEN_SILK_WALLS) | (set() if story.get("den_cleared") else SANCTUM))
         dug = (not state["outdoors"]
                and DUG_BOX[0] <= saved_tile[0] < DUG_BOX[2] and DUG_BOX[1] <= saved_tile[1] < DUG_BOX[3]
@@ -1713,7 +1826,7 @@ class CaldronaLite:
             # Saved where the Depths were dug differently: wake by the lair's shrine.
             state = dict(state, x=(DEN_SHRINE[0] + .5) * TILE, y=(DEN_SHRINE[1] + 1.5) * TILE)
         if not state["outdoors"] and story["entrance_collapsed"]:area.blocked.add(ENTRY)
-        below = state.get("below") == "waterway"
+        below = state.get("below") in ("waterway", "towpath", "tomb", "hushwood", "city")
         if below:
             # Load as if from the fields; the town takes the party down once everything is in place.
             state = dict(state, x=32.5*TILE, y=3.5*TILE)
@@ -1746,6 +1859,7 @@ class CaldronaLite:
                 self.cave_story["entrance_collapsed"] = False
         if "waterway" in story:
             self.cave_story["waterway"] = deepcopy(story["waterway"])
+        gates.catch_up(self.cave_story)
         for key in SAVE_FIELDS:
             setattr(self, key, state[key])
         if self.temur_story == "waiting" and self.cave_story["trail_search"] and self.boss_cleared:
@@ -1753,7 +1867,8 @@ class CaldronaLite:
         self.field_leader = state.get("field_leader", "Retri")
         self.route_map = state.get("route_map", False)
         self.cordon_open = state.get("cordon_open", False)
-        for person in self.party:
+        home = self.cave_story.get("brother_home")
+        for person in (*self.party, *((home,) if home else ())):
             if current_job(person) == RIQIZAURKEIS:
                 person["job"] = RIQIZAURKEIS
             rename_researched(person)
@@ -1762,6 +1877,7 @@ class CaldronaLite:
             if person["hp"] <= 0:
                 person.pop("ailments", None)
                 person.pop("crescendo_charge", None)
+        own_what_is_worn(self.party, self.gear_inventory)
         self.bazaar_bought = set(state["bazaar_bought"])
         self.encounters.steps_left = state["encounter_steps"]
         self.cave = self.grassland_map if self.outdoors else self.cavern_map
@@ -1774,7 +1890,15 @@ class CaldronaLite:
         self.next_step_at = time.monotonic() + .25
         self._update_world(force=True)
         self.mine_story.rescue_temur()
-        if below:
+        if state.get("below") == "towpath":
+            self.windehus.resume_east(saved_tile, self.direction)
+        elif state.get("below") == "tomb":
+            self.windehus.resume_tomb(saved_tile, self.direction)
+        elif state.get("below") == "hushwood":
+            self.windehus.resume_hushwood(saved_tile, self.direction)
+        elif state.get("below") == "city":
+            self.windehus.resume_city(saved_tile, self.direction)
+        elif below:
             self.windehus.resume_below(saved_tile, self.direction)
         elif self.outdoors or self._in_den():
             self._start_area_music()
@@ -1822,7 +1946,7 @@ class CaldronaLite:
             member.setdefault("level", 1)
             member.setdefault("xp", 0)
             initialize_research(member)
-            member["active"] = sum(p.get("active", True) for p in self.party) < 3
+            member["active"] = sum(p.get("active", True) for p in self.party) < FIGHTERS
             self.party.append(member)
 
     def _field_party(self):
@@ -1978,6 +2102,7 @@ class CaldronaLite:
             if key in opened:
                 message = "The chest is empty."
             else:
+                rewards = arms.with_find(self, key, rewards)
                 for item, count in rewards:
                     self._receive_loot(item, count)
                 opened.append(key)
@@ -1987,7 +2112,7 @@ class CaldronaLite:
         elif target in EGG_SACS:
             self.dialogue.show([DialogueLine("Retri", "The silk is warm. Something's moving inside.")])
         else:
-            return False
+            return self.den_soldier.interact(target)
         return True
 
     def _npc_faces(self, name, front):
@@ -1998,8 +2123,6 @@ class CaldronaLite:
 
     def _face_dialogue_speaker(self, speaker):
         if not hasattr(self, "dialogue_actors"):
-            return
-        if self.in_town and self.canvas.find_withtag("mill_reunion"):
             return
         key = speaker.casefold()
         follower = self.field_followers.get(key)
@@ -2028,6 +2151,30 @@ class CaldronaLite:
         if self._facing_tile() != self.merren_tile:
             return False
         self.merren_shop_pending = True
+        if self.cave_story.get("call_stone_lead") and not self.cave_story.get("merren_stranger"):
+            # Whoever she saw going in, the day the cave came down, it wasn't Retri or Temur.
+            self.cave_story["merren_stranger"] = True
+            lines = [("Merren", "I've been thinking. That day, I said I saw somebody go into the cave."),
+                     ("Merren", "But you two came from the ridge side. So that wasn't either of you."),
+                     ("Retri", "No. It wasn't."),
+                     ("Merren", "Tall. Grey hood. Bought a can of lamp oil and a bun, and thanked me by name. I never gave my name."),
+                     ("Merren", "Then up the hill, calm as you like, with the whole thing shaking. And paid with this."),
+                     ("", "Merren holds up a Sunrest silver. Somebody has scored one clean slash across the face of it."),
+                     ("Merren", "I keep meaning to spend it. I don't like to.")]
+            if any(p["name"] == "Seren" for p in self.party):
+                lines.append(("Seren", "A bun. That's her."))
+            self.dialogue.show([DialogueLine(*line) for line in lines])
+            return True
+        if brothers.along(self, "Rando") and not self.cave_story.get("merren_haggled"):
+            self.cave_story["merren_haggled"] = True
+            self.dialogue.show([DialogueLine(*line) for line in (
+                ("Merren", "Rando. No."),
+                ("Rando", "I haven't said anything."),
+                ("Merren", "You've got the face on."),
+                ("Rando", "It's a hard road, Merren, and these are the people who dug my brother's crew out. I'd hate to think what they paid you for a potion."),
+                ("Merren", f"...{brothers.DISCOUNT} off. Everything. And if Korward asks, it was twenty more."),
+                ("Rando", "You're a saint. I tell everybody."))])
+            return True
         if not self.merren_hint_seen:
             self.merren_hint_seen = True
             text = ("Your companion doesn't talk much. Usually means he knows more than he says."
@@ -2081,9 +2228,10 @@ class CaldronaLite:
         if not self.outdoors or self.in_town:
             return False
         target = self._facing_tile()
-        if TRAIL_FENCE and target == TRAIL_FENCE:
+        if TRAIL_FENCE and target == TRAIL_FENCE and not self.sentry.open:
             lines = [DialogueLine("", "A notice is nailed to the fence: EAST TRAIL CLOSED BY ORDER OF THE WINDEHUS WATCH."),
-                     DialogueLine("Retri", "Not our road, then. Windehus is back west along the road.")]
+                     DialogueLine("Retri", "The watchman can pull the bar. Let's find him." if self.cave_story.get("call_stone_lead")
+                                  else "Not our road, then. Windehus is back west along the road.")]
         elif WAYSTONE and target == WAYSTONE:
             lines = [DialogueLine("", "The waystone reads: WINDEHUS, west along the road, then north."),
                      DialogueLine("", "Scratched in underneath: EAST TRAIL SHUT.")]
@@ -2123,7 +2271,7 @@ class CaldronaLite:
 
     @staticmethod
     def _shop_row_spacing(stock):
-        return 32 if len(stock) > 4 else 39
+        return 20 if len(stock) > 6 else 25 if len(stock) > 5 else 32 if len(stock) > 4 else 39
 
     def _change_shop_tab(self, step):
         self.shop_tab = (self.shop_tab + step) % 3
@@ -2162,6 +2310,9 @@ class CaldronaLite:
                       font=self._font(25, True), tags=tag)
         c.create_text(801, 117, text=f"{self.gold} GOLD", anchor="e", fill=GOLD,
                       font=self._font(22), tags=tag)
+        if brothers.along(self, "Rando") and self.shop_tab != 1:
+            c.create_text(600, 118, text=f"RANDO'S PRICE: {brothers.DISCOUNT}% OFF", anchor="e", fill="#80eaf5",
+                          font=self._font(15), tags=tag)
         for i, label in enumerate(("SUPPLIES", "SELL LOOT", "BAZAAR")):
             x = 155 + 217*i
             active = i == self.shop_tab
@@ -2173,26 +2324,27 @@ class CaldronaLite:
             c.create_text(x, 187, text=title, anchor="e", fill=MUTED, font=self._font(14), tags=tag)
         stock = self._shop_stock()
         spacing = self._shop_row_spacing(stock)
+        small = 4 if len(stock) > 6 else 0
         for i, (key, offer) in enumerate(stock.items()):
             y = 214 + i * spacing
             selected = self.shop_selection == i
             if selected:
-                c.create_rectangle(155, y-spacing//2+1, 805, y+spacing//2-1,
+                c.create_rectangle(155, y-spacing//2+1+small//2, 805, y+spacing//2-1+small//2,
                                    fill="#242181", outline="#83b7d5", tags=tag)
                 c.create_text(175, y, text="▶", fill=CREAM, font=self._font(18), tags=tag)
             c.create_text(198, y, text=loot_name(key), anchor="w", fill=GOLD if selected else CREAM,
-                          font=self._font(22), tags=tag)
+                          font=self._font(22 - small), tags=tag)
             if self.shop_tab == 1:
                 price, owned = str(offer), self.materials.get(key, 0)
             elif self.shop_tab == 2:
-                price = "SOLD" if key in self.bazaar_bought else str(offer[0]) if self._bazaar_unlocked(key) else "LOCKED"
+                price = "SOLD" if key in self.bazaar_bought else str(brothers.asking_price(self, offer[0])) if self._bazaar_unlocked(key) else "LOCKED"
                 owned = self.gear_inventory.get(key, 0)
             else:
-                price, owned = str(offer[0]), self._supply_inventory()[key]
+                price, owned = str(brothers.asking_price(self, offer[0])), self._supply_inventory()[key]
             c.create_text(689, y, text=price, anchor="e", fill=CREAM,
-                          font=self._font(20), tags=tag)
+                          font=self._font(20 - small // 2), tags=tag)
             c.create_text(796, y, text=str(owned), anchor="e", fill=CREAM,
-                          font=self._font(20), tags=tag)
+                          font=self._font(20 - small // 2), tags=tag)
         key = tuple(stock)[self.shop_selection]
         if self.shop_tab == 1:
             detail = f"Sold to Merren: {self.materials_sold.get(key, 0)}. Material sales unlock Bazaar gear."
@@ -2205,9 +2357,10 @@ class CaldronaLite:
             detail = item_for(key).description
         else:
             detail = SUPPLIES[key][1]
-        c.create_text(159, 367, text=detail, anchor="w", width=625, fill=CREAM,
+        below = 12 if len(stock) > 6 else 0                  # a long list takes a little of the room under it
+        c.create_text(159, 367 + below, text=detail, anchor="w", width=625, fill=CREAM,
                       font=self._font(17), tags=tag)
-        c.create_text(159, 398, text=self.shop_feedback, anchor="w", fill=GOLD,
+        c.create_text(159, 398 + below // 2, text=self.shop_feedback, anchor="w", fill=GOLD,
                       font=self._font(18), tags=tag)
         c.create_text(159, 435, text="LEFT / RIGHT TAB   UP / DOWN MOVE   ENTER / CROSS TRADE   ESC / CIRCLE BACK",
                       anchor="w", fill=MUTED, font=self._font(13), tags=tag)
@@ -2229,7 +2382,7 @@ class CaldronaLite:
             self.shop_feedback = "Already purchased." if key in self.bazaar_bought else "Sell the listed materials first."
             self._draw_merren_shop()
             return
-        price = stock[key][0]
+        price = brothers.asking_price(self, stock[key][0])
         if self.gold < price:
             self.shop_feedback = "You don't have enough gold."
         else:
@@ -2405,6 +2558,8 @@ class CaldronaLite:
         self.lower_workings.finish_battle(model, outcome)
         if self.in_town:
             self.windehus.deep.finish_battle(model, outcome)
+            if self.windehus.tomb.inside and outcome == "victory":
+                self.windehus.tomb.won()                     # which may have left the River Key behind
         self.encounters.reset()
         self.screen = "battle_out"
         self.keys.clear()
@@ -2418,14 +2573,18 @@ class CaldronaLite:
         if self.screen == "battle_in":
             self._bookmark_area_music()
             self.party[0]["hp"] = self.hp
-            active = [p for p in self.party if p.get("active", True)][:3]
+            active = [p for p in self.party if p.get("active", True)][:FIGHTERS]
             battle_args = dict(hp=active[0]["hp"], potions=self.potions, level=self.level,
                                xp=self.xp, party=active, supplies=self.supplies)
             in_depths = self._in_den()
             backdrop = None
             if self.in_town:
-                model = self.windehus.deep.battle(len(active), battle_args)
-                backdrop = "waterway" if self.windehus.deep.foul() else "waterway-clear"
+                if self.windehus.tomb.inside:
+                    model = BattleModel(tomb_encounter(self.encounters.rng, len(active)), **battle_args)
+                    backdrop = "tomb"
+                else:
+                    model = self.windehus.deep.battle(len(active), battle_args)
+                    backdrop = "waterway" if self.windehus.deep.foul() else "waterway-clear"
             elif self.outdoors:
                 model = BattleModel(grassland_encounter(self.encounters.rng, len(active)), **battle_args)
             elif self.den_boss_pending:
@@ -2447,7 +2606,7 @@ class CaldronaLite:
                 music = WYVERN_MUSIC
             elif isinstance(model, SumpmawBattle):
                 music = SUMPMAW_MUSIC
-            elif isinstance(model, (DenMotherBattle, ShalehornBattle, EmberWyvernBattle)):
+            elif isinstance(model, (DenMotherBattle, ShalehornBattle, EmberWyvernBattle, PallbearerBattle)):
                 music = BOSS_MUSIC
             else:
                 music = BATTLE_MUSIC
@@ -2463,6 +2622,8 @@ class CaldronaLite:
             self._resume_area_music()
             if self.in_town:
                 self.windehus.deep.after_battle()
+                if self.windehus.tomb.inside:
+                    self.windehus.tomb.after_battle()
             if self.stone_reveal:
                 self.stone_reveal = False
                 if not self.mine_story.rescue_temur():
@@ -2508,13 +2669,23 @@ class CaldronaLite:
         return min(max(x - VIEW_W / 2, 0), max_x), min(max(y - VIEW_H / 2, 0), max_y)
 
     def _camera(self) -> tuple[float, float]:
+        if self.stage.camera is not None:
+            return self.stage.camera
         if self.grass_camera is not None:
             return self.grass_camera
         if self.den_intro_camera is not None:
             return self.den_intro_camera
         if self.in_town and self.windehus.deep.camera is not None:
             return self.windehus.deep.camera
-        x, y = (self.x, self.y)
+        if self.in_town and self.windehus.east.camera is not None:
+            return self.windehus.east.camera
+        if self.in_town and self.windehus.city.camera is not None:
+            return tuple(p + shake for p, shake in zip(self.windehus.city.camera, self.shalehorn_shake))
+        x, y = self._drawn_at()
+        if self.in_town and self.windehus.east.inside:
+            x, y = self.windehus.east.focus(x, y)
+        elif self.in_town and self.windehus.hushwood.inside:
+            x, y = self.windehus.hushwood.focus(x, y)
         cx, cy = self._center_camera(x, y)
         if not self.outdoors and not self.in_chamber:
             # Frame the whole north wall in the entry room, then blend back to follow.
@@ -2522,6 +2693,9 @@ class CaldronaLite:
             weight = max(0, 1 - edge_distance / 3)
             cy -= max(0, cy - TILE) * weight
         dx, dy = self.shalehorn_shake
+        if self.field_step:
+            unit = self._screen_unit()
+            cx, cy = round(cx * unit) / unit, round(cy * unit) / unit
         return cx + dx, cy + dy
 
     def _build_chunk(self, key: tuple[int, int]) -> tk.PhotoImage:
@@ -2532,24 +2706,25 @@ class CaldronaLite:
         gx, gy = key
         in_den = not self.outdoors and self._in_den()
         in_workings = not self.outdoors and not in_den and self.lower_workings.here()
-        floor = (self.cave.floor if self.outdoors else DEN_DRAWN if in_den
-                 else self.lower_workings.floor() if in_workings else self.cavern_map.public_floor)
+        if self.outdoors:
+            left, top = gx * CHUNK_PIXELS, gy * CHUNK_PIXELS
+            self.lay_fields(photo, left, top, left + CHUNK_PIXELS, top + CHUNK_PIXELS)
+            self.field_look.cover(photo, key, CHUNK_TILES)
+            self.chunk_cache[key] = photo
+            return photo
+        floor = self._cave_floor()
         for oy in range(CHUNK_TILES):
             for ox in range(CHUNK_TILES):
                 tx, ty = gx*CHUNK_TILES + ox, gy*CHUNK_TILES + oy
                 dest = (ox*TILE*SCALE, oy*TILE*SCALE)
                 # Stable variation keeps cached chunks identical when revisited.
                 variation = ((tx * 73856093) ^ (ty * 19349663)) & 0xffffffff
-                if self.outdoors:
-                    tile = self._grassland_tile(tx, ty, variation)
-                    photo.tk.call(photo, "copy", tile, "-to", *dest)
-                    continue
                 if self.boss_cleared and not in_den and (tx, ty) == (70, 8):
                     photo.tk.call(photo, "copy", self.entrance_tile, "-to", *dest)
                     continue
                 if (tx, ty) in floor:
                     roll = variation % 100
-                    index = 0 if roll < 70 else 2 if roll < 85 else 1 if roll < 97 else 3
+                    index = (0 if roll < 70 else 2 if roll < 85 else 1 if roll < 97 else 3) if in_den else floor_kind((tx, ty), floor)
                     photo.tk.call(photo, "copy", self.floor_tiles[index], "-to", *dest)
                     if in_workings and (grey := WORKINGS_GREY.get((tx, ty))):
                         photo.tk.call(photo, "copy", self.lower_workings.grey_tiles[index][grey], "-to", *dest,
@@ -2574,8 +2749,12 @@ class CaldronaLite:
                 elif north_wall or (tx, ty-1) in floor:
                     wall = self.wall_tiles[index]
                     face = 1 if north_wall else -1
+                elif (corner := self._cave_corner_side(floor, tx, ty)) is not None:
+                    wall = self.wall_corner_tiles[corner]
                 else:
                     wall = self.cave_dark_tile
+                if in_den and ty == DEN_APPROACH[1] + 1 and abs(tx - DEN_APPROACH[0]) <= 1:
+                    wall, face = self.cave_dark_tile, 0              # the way out runs on into the dark
                 if face:
                     ends = tuple(self._cave_wall_end(floor, tx + step, ty, face, step) for step in (-1, 1))
                     if any(ends):
@@ -2586,10 +2765,16 @@ class CaldronaLite:
                     photo.tk.call(photo, "copy", crystal, "-to", *dest, "-compositingrule", "overlay")
         if in_den:
             self.depths_look.cover(photo, key, CHUNK_TILES)
-        if self.outdoors:
-            self.field_look.cover(photo, key, CHUNK_TILES)
+        else:
+            self.mine_look.cover(photo, key, CHUNK_TILES, in_workings)
         self.chunk_cache[key] = photo
         return photo
+
+    def _cave_corner_side(self, floor, x, y):
+        """0 or 1 if only the tile up and to the right, or up and to the left, is floor: a room's south corner."""
+        if (x, y - 1) in floor or (x, y) in floor:
+            return None
+        return next((side for side, step in ((0, 1), (1, -1)) if (x + step, y - 1) in floor and (x + step, y) not in floor), None)
 
     def _cave_side_wall(self, floor, x, y, variation):
         # Follow the side of the room up through both wall rows, stopping at other floor.
@@ -2614,6 +2799,8 @@ class CaldronaLite:
             return self.side_wall_tiles[0 if side > 0 else 1][variation % 2]
         if (x, y + face) in floor and (face != 2 or (x, y + 1) not in floor):
             return None
+        if face == -1 and self._cave_side_wall(floor, x, y, variation) is None and self._cave_corner_side(floor, x, y) is not None:
+            return None                                              # the ledge runs on round the corner
         return self._cave_side_wall(floor, x, y, variation) or self.cave_dark_tile
 
     def _bevel_cave_wall(self, wall, ends, face):
@@ -2637,68 +2824,104 @@ class CaldronaLite:
         self.wall_end_tiles[key] = tile.zoom(SCALE)
         return self.wall_end_tiles[key]
 
-    def _grassland_tile(self, tx, ty, variation):
-        tile = tx, ty
-        if tile == GRASS_ENTRY:
-            return self.entrance_tile
-        roll = (variation ^ (variation >> 13) ^ (variation >> 23)) & 255
-        if tile in TOWN_ROAD:
-            return self.path_tiles[int(roll >= 128)]
-        if ty < 3 or tile in RIDGE:
-            return self.mountain_tiles[int(roll >= 176)]
-        road_variant = int(roll >= 128)
-        if tile in ROAD:
-            return self.path_tiles[road_variant]
-        for side in (-1, 1):
-            if (tx-side, ty) in ROAD:
-                return self.path_edges[side, 0, road_variant]
-        # Large warm patches with a few scattered clumps give the field a readable shape.
-        warm_patch = math.sin(tx * 0.43 + ty * 0.24) + math.cos(ty * 0.48 - tx * 0.21)
-        if warm_patch > 0.8:
-            return self.grass_tiles[3 if roll < 100 else 4 if roll < 205 else 5]
-        return self.grass_tiles[0 if roll < 110 else 1 if roll < 195 else 2 if roll < 225 else 5]
+    def lay_fields(self, photo, left, top, right, bottom):
+        """Lay the fields' own ground, meadow and roads, over a photo that holds the field pixels
+        left..right, top..bottom (native px) at screen scale."""
+        x0, y0 = max(left, 0), max(top, 0)
+        x1, y1 = min(right, self.fields_ground.width()), min(bottom, self.fields_ground.height())
+        if x0 < x1 and y0 < y1:
+            photo.tk.call(photo, "copy", self.fields_ground, "-from", x0, y0, x1, y1,
+                          "-to", (x0 - left) * SCALE, (y0 - top) * SCALE, "-zoom", SCALE)
 
-    def _show_field_pose(self, column):
-        """Only change the images between tile steps. Leave the map and actors in place."""
-        self.walk_frame = column
-        leader = self._field_costume(self._field_party()[0]) or self.player_frames
-        self.drawn_player_frame = leader[self.direction][column]
-        self.canvas.itemconfigure(self.player_item, image=self.drawn_player_frame)
-        for item, member, (_, _, direction) in self.field_followers.values():
-            self.canvas.itemconfigure(item, image=self._field_costume(member)[direction][column])
+    # --- a step from one tile to the next ----------------------------------------------------------
+    # The party counts as on the new tile as soon as it sets off, so nothing else can walk there. What is
+    # drawn glides across over STEP_SECONDS, and whatever the tile sets off waits until they arrive.
+    def _screen_unit(self):
+        """How many of the screen's own pixels one map pixel takes."""
+        return SCALE * self.canvas.scale_units / 12
+
+    def _drawn_at(self, place=0, goal=None):
+        """Where somebody is drawn right now, counting back from the leader; goal is the tile they are on."""
+        goal = (self.x, self.y) if goal is None else goal
+        return self.field_step.between(place, goal, TILE, self._screen_unit()) if self.field_step else goal
+
+    def _set_off(self, x, y, started, first_beat, now):
+        """Take a step to (x, y), everybody behind the leader moving up."""
+        line = [spot[:2] for spot in self.party_trail.positions]
+        self.field_step = field_actors.Stride(started, first_beat, line if line[:1] == [(self.x, self.y)] else ((self.x, self.y),))
+        self.x, self.y = x, y
+        self.field_step.advance(now)
+        self.walk_frame = self.field_step.frame
+        self._update_world()
 
     def _finish_field_step(self):
-        if self.field_step:
-            self.field_step = None
-            self._show_field_pose(0)
+        """Put the party on the tile it was walking to. True if something there took over."""
+        if self.field_step is None:
+            return False
+        self.field_step = None
+        self.walk_frame = 0
+        self._update_world()
+        self._reach_tile(self._world_tile(), time.monotonic())
+        return self.screen != "game" or self.dialogue.active
+
+    def _after_this_step(self, press):
+        """A button pressed between two tiles is answered on the tile they are walking to."""
+        if self.field_step is None:
+            return False
+        self.pressed_mid_step = press
+        return True
 
     def _advance_field_step(self, now):
+        """Draw the step in hand. None while it lasts; then the beat the next one goes on from, and when that begins."""
         step = self.field_step
         if step is None:
-            return 0
-        previous = step.beat
+            return 0, now
         step.advance(now)
-        if now >= self.next_step_at or step.beat == field_actors.STEP_BEATS:
-            self._finish_field_step()
-            return step.next_beat
-        if step.beat != previous:
-            self._show_field_pose(step.frame)
-        return 0
+        if now < self.next_step_at and step.progress < 1:
+            self.walk_frame = step.frame
+            self._update_world()
+            return None
+        press, self.pressed_mid_step = self.pressed_mid_step, None
+        if not self._finish_field_step() and press is not None:
+            press()
+        return step.next_beat, step.next_start(now)
+
+    def _reach_tile(self, tile, now):
+        """Resolve a tile's events once, with the party standing on it."""
+        if self.in_town:
+            if not self.windehus.on_step(tile) and self._roll_field_encounter(tile):
+                self._begin_battle(now)
+        elif (not self._start_den_intro(tile, now) and not self.lower_workings.on_step(tile, now)
+                and not self.mine_story.maybe_warn() and not self.letter.on_step(tile)
+                and self._roll_field_encounter(tile)):
+            self._begin_battle(now)
+
+    def _view_chunks(self, camera, reach=0):
+        """The blocks of map in view from here, and those up to `reach` px outside it."""
+        cx, cy = camera
+        left, top = max(0, int((cx - reach) // CHUNK_PIXELS)), max(0, int((cy - reach) // CHUNK_PIXELS))
+        right = min((self.cave.width*TILE-1)//CHUNK_PIXELS, int((cx+VIEW_W+reach-1)//CHUNK_PIXELS))
+        bottom = min((self._world_height()*TILE-1)//CHUNK_PIXELS, int((cy+VIEW_H+reach-1)//CHUNK_PIXELS))
+        return {(x, y) for y in range(top, bottom+1) for x in range(left, right+1)}
+
+    def _paint_ahead(self):
+        """Paint one block of map just out of view, so walking on never waits for a row of them at once."""
+        cx, cy = self.world_camera
+        waiting = [key for key in self._view_chunks(self.world_camera, AHEAD) if key not in self.chunk_cache]
+        if waiting:
+            x, y = cx + VIEW_W / 2, cy + VIEW_H / 2
+            nearest = min(waiting, key=lambda key: max(abs((key[0] + .5) * CHUNK_PIXELS - x) / VIEW_W,
+                                                       abs((key[1] + .5) * CHUNK_PIXELS - y) / VIEW_H))
+            self.canvas.prepare_image(self._build_chunk(nearest))
 
     def _update_world(self, force: bool = False) -> None:
         if force and self.field_step:
-            self.field_step = None
+            self.field_step = self.pressed_mid_step = None
             self.walk_frame = 0
         camera = self._camera()
         cx, cy = camera
         in_den = self._in_den()
-        left, top = int(cx // CHUNK_PIXELS), int(cy // CHUNK_PIXELS)
-        right = min((self.cave.width*TILE-1)//CHUNK_PIXELS,
-                    int((cx+VIEW_W-1)//CHUNK_PIXELS))
-        bottom = min((self._world_height()*TILE-1)//CHUNK_PIXELS,
-                     int((cy+VIEW_H-1)//CHUNK_PIXELS))
-        visible = {(x, y) for y in range(top, bottom+1)
-                   for x in range(left, right+1)}
+        visible = self._view_chunks(camera)
         if force or visible != set(self.chunk_items):
             self.canvas.delete("world")
             self.chunk_items.clear()
@@ -2742,7 +2965,8 @@ class CaldronaLite:
                     else "Astral Hollow" if self.in_chamber else "Sunrest Excavation")
         self.canvas.itemconfigure(self.location_label, text=location)
         searching = self.temur_story == "searching" and not self.outdoors and not in_den
-        objective = ("Find Temur" if searching else "")
+        objective = ("Find Temur" if searching else
+                     towpath.upriver_objective(self.cave_story) if self.outdoors and self.cave_story.get("call_stone_lead") else "")
         if self.in_town:
             objective = self.windehus.objective()
         elif self.lower_workings.here():
@@ -2762,13 +2986,19 @@ class CaldronaLite:
         for stone in self.stones.values():
             stone.cover_walkers()
         self._stack_actors()
+        self.mine_look.render(camera)
+        self.ore_seams.render(camera)
 
     def _stack_actors(self):
         """Everyone standing in the field, the party and the people they meet, back to front."""
         workings = self.lower_workings
-        field_actors.stack(self.canvas, (
-            self.player_item, *self.follower_items, self.grass_temur_item, workings.larvel_item, workings.hesk_item,
-            *workings.crew_items, *(actor[0] for actor in getattr(self, "dialogue_actors", {}).values())))
+        people = (self.player_item, *self.follower_items, *(extra.item for extra in self.stage.extras.values()), self.grass_temur_item, workings.larvel_item, workings.hesk_item,
+                  *workings.crew_items, *(actor[0] for actor in getattr(self, "dialogue_actors", {}).values()))
+        if self.outdoors:
+            field_actors.stack(self.canvas, people)
+        else:
+            field_actors.stand_behind(self.canvas, people, (*self.mine_story.standing(), *self.den_egg_items.values(), self.den_soldier.item,
+                                                            *workings.page_items.values()))
 
     def _position_overworld_boss(self, item, base, camera):
         x, y = base
@@ -2782,19 +3012,25 @@ class CaldronaLite:
         inside = self._in_den()
         cleared = self.cave_story["den_cleared"]
         c.itemconfigure(self.den_spider_item, state="normal" if inside and not cleared else "hidden")
-        c.itemconfigure(self.den_light_item, state="normal" if inside else "hidden")
+        c.itemconfigure(self.den_light_item, state="hidden" if self.outdoors else "normal")
         props = (*self.den_egg_items.items(), (DEN_SHRINE, self.den_shrine_item))
         for _, item in props:
             c.itemconfigure(item, state="normal" if inside else "hidden")
         for item in self.den_chest_items.values():
             c.itemconfigure(item, state="normal" if inside else "hidden")
+        self.den_soldier.render(camera, inside)
         if self.outdoors:
+            c.itemconfigure("cave_dark", state="hidden")
             return
         cx, cy = camera
 
         def center(tile):
             return (((tile[0] + .5) * TILE - cx) * SCALE, ((tile[1] + .5) * TILE - cy) * SCALE)
 
+        x, y = self._drawn_at()
+        c.coords(self.den_light_item, (x - cx) * SCALE, (y - cy - 3) * SCALE)     # the party's own light
+        c.tag_raise(self.den_light_item, "world")
+        self._keep_the_dark(cx, cy)
         x, y = center(DEN_DOOR)
         unsealed = self.cave_story["den_unsealed"]
         # Mount the portal into the rock on the side the camera can see.
@@ -2805,8 +3041,6 @@ class CaldronaLite:
         if not unsealed:
             c.create_image(x, edge - 10 * SCALE, image=self.den_gate_web, tags="den_decor")
         if inside:
-            c.coords(self.den_light_item, (self.x - cx) * SCALE, (self.y - cy - 3) * SCALE)
-            c.tag_raise(self.den_light_item, "world")
             self._position_overworld_boss(self.den_spider_item, DEN_NEST, camera)
             for tile, item in props:
                 x, y = center(tile)
@@ -2823,14 +3057,37 @@ class CaldronaLite:
         c.tag_lower("den_decor", "world_party")
 
     def _animate_den(self, now):
-        """The embers in the egg sacs breathe, and the party's light flickers."""
+        """The embers in the egg sacs breathe."""
+        self.den_soldier.animate(now)
         look = self.depths_look
         for tile, item in self.den_egg_items.items():
             frame = look.egg_frame(tile, EGG_SACS[tile], now)
             if self.den_egg_shown.get(tile) is not frame:
                 self.den_egg_shown[tile] = frame
                 self.canvas.itemconfigure(item, image=frame)
-        light = look.light_frame(now)
+
+    def _cave_floor(self):
+        """The floor of whichever part of the cave the party is in, as it is drawn."""
+        return (DEN_DRAWN if self._in_den() else self.lower_workings.floor() if self.lower_workings.here()
+                else self.cavern_map.public_floor)
+
+    def _keep_the_dark(self, cx, cy):
+        """Cover the party's light over wherever the cave has nothing: past the walls it stays black."""
+        c, tile, floor = self.canvas, self._world_tile(), self._cave_floor()
+        if self.dark_for != (tile, floor is self.cavern_map.public_floor, len(floor)):
+            self.dark_for = tile, floor is self.cavern_map.public_floor, len(floor)
+            self.dark_runs = dark_runs(tile, floor)
+        while len(self.dark_items) < len(self.dark_runs):
+            self.dark_items.append(c.create_rectangle(0, 0, 0, 0, fill=CAVE_DARK, outline="", state="hidden", tags="cave_dark"))
+        for n, item in enumerate(self.dark_items):
+            if n < len(self.dark_runs):
+                left, y, right = self.dark_runs[n]
+                c.coords(item, (left * TILE - cx) * SCALE, (y * TILE - cy) * SCALE, (right * TILE - cx) * SCALE, ((y + 1) * TILE - cy) * SCALE)
+            c.itemconfigure(item, state="normal" if n < len(self.dark_runs) else "hidden")
+        c.tag_raise("cave_dark", self.den_light_item)
+
+    def _animate_light(self, now):
+        light = self.depths_look.light_frame(now)
         if self.den_light_shown is not light:
             self.den_light_shown = light
             self.canvas.itemconfigure(self.den_light_item, image=light)
@@ -2854,7 +3111,7 @@ class CaldronaLite:
     def _place_player(self, camera: tuple[float, float]) -> None:
         cx, cy = camera
         party = self._field_party()
-        leader_x, leader_y = (self.x, self.y)
+        leader_x, leader_y = self._drawn_at()
         screen_x, screen_y = (leader_x-cx)*SCALE, (leader_y-cy)*SCALE
         frames = self._field_costume(party[0]) or self.player_frames
         frame = frames[self.direction][self.walk_frame]
@@ -2873,15 +3130,16 @@ class CaldronaLite:
         self.field_followers.clear()
         # Scenery sorts on the drawn feet. Dialogue and saves use the committed tiles.
         self.field_walkers = [(leader_x, leader_y, self.player_item)]
-        for item, member, pos in zip(self.follower_items, party[1:], trail):
+        for place, (item, member, pos) in enumerate(zip(self.follower_items, party[1:], trail), 1):
             x, y, direction = pos
             name = member["name"]
             frames = self._field_costume(member)
             if frames is None or (x, y) == (self.x, self.y):
                 self.canvas.itemconfigure(item, state="hidden")
                 continue
+            x, y = self._drawn_at(place, (x, y))
             self.canvas.coords(item, (x-cx)*SCALE, (y-cy)*SCALE)
-            self.canvas.itemconfigure(item, image=frames[direction][self.walk_frame], state="normal")
+            self.canvas.itemconfigure(item, image=frames[direction][self.stage.drawings.get(name, self.walk_frame)], state="normal")
             if y > leader_y:
                 self.canvas.tag_raise(item, self.player_item)
             else:
@@ -2890,6 +3148,7 @@ class CaldronaLite:
             self.field_followers[name.casefold()] = item, member, pos
         for item in self.follower_items[len(trail):]:
             self.canvas.itemconfigure(item, state="hidden")
+        self.stage.place(camera)
 
     def _follower_floor(self, x, y):
         tile = int(x // TILE), int(y // TILE)
@@ -2901,16 +3160,17 @@ class CaldronaLite:
             return False
         tile = int(x // TILE), int(y // TILE)
         if self.in_town:
-            return not (self.windehus.at_miller(tile) or self.windehus.deep.inside and self.windehus.deep.blocked(tile))
+            return not (self.windehus.at_person(tile) or self.windehus.deep.inside and self.windehus.deep.blocked(tile))
         if self.outdoors:
-            return ((self.cordon_open or tile != GATE) and not self.sentry.blocks(tile)
+            return ((self.cordon_open or tile != GATE) and not self.sentry.blocks(tile) and not self.sentry.fenced(tile)
+                    and not self.windehus.chapel.blocks(tile)
                     and tile not in (self.merren_tile, (self.merren_tile[0]+1, self.merren_tile[1])))
         if tile in WORKINGS_FLOOR:
             return self.lower_workings.walkable(tile)
         if self.lower_workings.here():
             return False
         if tile in DEN_FLOOR:
-            if not self._in_den() or tile in DEN_STONE_TILES or tile in EGG_SACS or tile in DEN_CHESTS or tile == DEN_SHRINE:
+            if not self._in_den() or tile in DEN_STONE_TILES or tile in EGG_SACS or tile in DEN_SOLDIER or tile in DEN_CHESTS or tile == DEN_SHRINE:
                 return False
             return self.cave_story["den_cleared"] or (tile not in DEN_NEST_FOOTPRINT and tile not in DEN_SILK_WALLS)
         if self._in_den():
@@ -2928,26 +3188,38 @@ class CaldronaLite:
         if not self.dialogue.active and not self.game_menu.active:
             tile = self._facing_tile()
             if self.in_town:
-                if self.windehus.at_miller(tile):
-                    label = "TALK"
+                if self.windehus.hint(tile):
+                    label = self.windehus.hint(tile)
                 elif self.windehus.below.at_stone(tile):
                     label = "ATTUNE"
                 elif self.windehus.deep.inside:
                     label = self.windehus.deep.hint(tile)
+                elif self.windehus.east.inside:
+                    label = self.windehus.east.hint(tile)
+                elif self.windehus.tomb.inside:
+                    label = self.windehus.tomb.hint(tile)
+                elif self.windehus.city.inside:
+                    label = self.windehus.city.hint(tile)
+                elif self.windehus.hushwood.inside:
+                    label = self.windehus.hushwood.hint(tile)
             elif self.outdoors:
                 if tile == KORWARD or (tile == GATE and not self.cordon_open):
                     label = "TALK"
+                elif self.windehus.gates.barred_outside(tile):
+                    label = "INSPECT"
             elif self.temur_story == "waiting" and tile == self.temur_tile:
                 label = "TALK"
             elif tile == self.save_sphere_tile and not self.in_chamber:
                 label = "SAVE"
             elif tile == DEN_SHRINE and self._in_den():
                 label = "SAVE"
+            elif self._in_den() and self.den_soldier.hint(tile):
+                label = self.den_soldier.hint(tile)
             elif tile in DEN_STONE_TILES and self._in_den() and self.cave_story["den_cleared"]:
                 label = "ATTUNE"
             elif tile == self.stone_tile and self.boss_cleared:
                 label = "ATTUNE"
-            elif workings_label := self.lower_workings.hint(tile):
+            elif workings_label := self.lower_workings.hint(tile) or self.ore_seams.hint(tile):
                 label = workings_label
             elif self.mine_story.is_alcove(tile) or self.side_drift.is_stairwell(tile):
                 label = "INSPECT"
@@ -2960,15 +3232,19 @@ class CaldronaLite:
         x, y = tile
         tall_front = not self.outdoors and (tile == self.outer_door or self.mine_story.is_alcove(tile)
                                            or (tile == DEN_DOOR and not self._in_den()))
-        lift = (STONE_SIZE[1] - TILE / 2) * SCALE if label == "ATTUNE" else 1.5 * TILE * SCALE + 12 if tall_front else 66 if label == "TALK" else 44
+        lift = -36 if label == "UNLOCK" and self.direction == "down" else (STONE_SIZE[1] - TILE / 2) * SCALE if label == "ATTUNE" else 1.5 * TILE * SCALE + 12 if tall_front else 74 if not self.outdoors and (self.ore_seams.hint(tile) or tile in DEN_SOLDIER) else 66 if label == "TALK" else 44
         self.canvas.coords(self.interaction_hint, ((x + .5) * TILE - cx) * SCALE,
                            ((y + .5) * TILE - cy) * SCALE - lift)
         self.canvas.itemconfigure(self.interaction_hint, text=f"{label} · ENTER / CROSS", state="normal")
+        self.canvas.tag_raise(self.interaction_hint)
 
     def _roll_field_encounter(self, tile):
         if not self.random_encounters:
             return False
         if self.in_town:
+            if self.windehus.tomb.inside:
+                safe_room = self.windehus.tomb.map.room(tile) == "The Keepers' Stair"
+                return not safe_room and self.encounters.step(chance=.10)
             odds = self.windehus.deep.odds(tile) if self.windehus.deep.inside else 0
             return odds > 0 and self.encounters.step(chance=odds)
         if self.outdoors:
@@ -3007,11 +3283,14 @@ class CaldronaLite:
         elif self.screen == "save_slots":
             self.save_scene.navigate(direction, now)
         elif self.screen == "settings":
-            self._navigate_settings(direction, now)
+            if shoulder_step:
+                self._change_settings_tab("volume" if shoulder_step > 0 else "display")
+            else:
+                self._navigate_settings(direction, now)
         elif self.screen == "sprite_lab":
             if shoulder_step:
                 self._change_lab_tab(shoulder_step)
-            elif self.lab_tab == 3 and "outfit" in tapped:
+            elif self.lab_tab == 4 and "outfit" in tapped:
                 self._change_player_move_outfit()
             lab_direction = next((key for key in ("up", "down", "left", "right") if key in self.pad_keys), None)
             if lab_direction and lab_direction != self.lab_pad_direction and not shoulder_step:
@@ -3024,6 +3303,10 @@ class CaldronaLite:
             if shoulder_step:
                 self.tome.change_category(shoulder_step)
             self.tome.navigate(direction, now)
+        elif self.screen == "arms_shop":
+            if shoulder_step:
+                self.arms_shop.change_tab(shoulder_step)
+            self.arms_shop.navigate(direction, now)
         elif self.screen == "shop":
             if direction is None:
                 self.shop_direction = None
@@ -3071,6 +3354,18 @@ class CaldronaLite:
             self._update_den_intro(now)
         elif self.screen == "waterway_scene":
             self.windehus.deep.update_scene(now)
+        elif self.screen == "level_scene":
+            if self._scene_host():
+                self._scene_host().update_scene(now)
+        elif self.screen == "tomb_seal":
+            if self.windehus.underground.puzzle is not None:
+                self.windehus.underground.puzzle.navigate(direction, now)
+        elif self.screen == "level_choice":
+            ways = ("up", "down", "left", "right") if getattr(self._scene_host(), "sideways", False) else ("up", "down")
+            if direction in ways and self._scene_host() is not None:
+                choice = int(direction in ("down", "right"))
+                if choice != self._scene_host().choice:
+                    self._scene_host().select(choice)
         elif self.screen == "battle":
             self.battle.navigate(direction, now)
             previous_phase = self.battle.phase
@@ -3097,9 +3392,12 @@ class CaldronaLite:
         elif self.screen == "game" and not self.dialogue.active:
             # One input step is one complete tile. Retri never rests across a
             # floor/wall edge, even when a direction is held.
-            first_beat = self._advance_field_step(now)
+            ready = self._advance_field_step(now)
             active = direction
-            if active:
+            if ready is None or self.screen != "game" or self.dialogue.active or self.game_menu.active:
+                pass                            # still between two tiles, or this tile has something to say
+            elif active:
+                first_beat, started = ready
                 if active != self.held_direction and self.field_step is None:
                     self.held_direction = active
                     self.next_step_at = now
@@ -3115,7 +3413,14 @@ class CaldronaLite:
                     elif self.outdoors and not self.in_town and next_tile in TOWN_ROAD:
                         if not self._area_step_latch:
                             self.windehus.enter()
-                    elif self.outdoors and not self.in_town and next_tile == CLIFF_ARCH:
+                    elif self.outdoors and not self.in_town and next_tile == TRAIL_EAST and self.sentry.open:
+                        if not self._area_step_latch:
+                            self.windehus.go_east()
+                    elif self.outdoors and not self.in_town and self.windehus.chapel.leads_down(next_tile):
+                        if not self._area_step_latch:
+                            self.windehus.go_down_chapel(next_tile)
+                    elif (self.outdoors and not self.in_town and next_tile == CLIFF_ARCH
+                          and not self.windehus.gates.barred_outside(next_tile)):
                         if not self._area_step_latch:
                             self.windehus.descend(CULVERT)
                     elif self.outdoors and not self.in_town and next_tile == GRASS_ENTRY:
@@ -3126,29 +3431,15 @@ class CaldronaLite:
                             self._change_area(True)
                     elif self._can_walk_world(nx, ny):
                         previous_music = self._area_music() if self.outdoors else None
-                        self.x, self.y = nx, ny
+                        self._set_off(nx, ny, started, first_beat, now)
                         if self.outdoors and self._area_music() != previous_music:
                             self._start_area_music()
                         self._area_step_latch = False
-                        # Resolve tile events once at the destination. A scene taking over
-                        # here needs the party standing at its marks immediately.
-                        self.walk_frame = 0
-                        self._update_world()
-                        if self.in_town:
-                            if not self.windehus.on_step(next_tile) and self._roll_field_encounter(next_tile):
-                                self._begin_battle(now)
-                        elif (not self._start_den_intro(next_tile, now) and not self.lower_workings.on_step(next_tile, now)
-                                and not self.mine_story.maybe_warn()
-                                and self._roll_field_encounter(next_tile)):
-                            self._begin_battle(now)
-                        if self.screen == "game" and not self.dialogue.active:
-                            self.field_step = field_actors.Stride(now, first_beat)
-                            self._show_field_pose(self.field_step.frame)
                     else:
                         self.walk_frame = 0
                         if (self.direction, self.walk_frame) != (old_direction, old_frame):
                             self._update_world()
-                    self.next_step_at = now + STEP_INTERVAL
+                    self.next_step_at = (self.field_step.started if self.field_step else now) + STEP_INTERVAL
             else:
                 self.held_direction = None
                 self._area_step_latch = False
@@ -3159,8 +3450,12 @@ class CaldronaLite:
             self._update_shalehorn_shake(now)
             self.canvas.itemconfigure("save_sphere", image=self.save_sphere_frames[int(now*2)%4])
             self.mine_story.animate_stair(now)
-            if not self.outdoors and self._in_den():
-                self._animate_den(now)
+            if not self.outdoors:
+                self._animate_light(now)
+                if self._in_den():
+                    self._animate_den(now)
+                else:
+                    self.mine_look.animate(now)
             self.windehus.animate(now)
             self.river.animate(now)
             self.sentry.update(now)
@@ -3173,6 +3468,7 @@ class CaldronaLite:
                     self.ondastela_frame = frame
                     self.canvas.itemconfigure(self.ondastela_item, image=self.ondastela_frames[frame])
             self._update_interaction_hint()
+            self._paint_ahead()
         if self.screen in ("menu", "settings", "notice"):
             self.title_art.advance(now)
             if now >= self.menu_anim_at:

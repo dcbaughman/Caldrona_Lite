@@ -123,6 +123,32 @@ MOTIONS = {
         "Drive Toad", 5, ((0, 0), (1, 0), (1, 0), (0, 0), (-1, 0), (-1, 0), (0, 0)),
         "dreg-thief-stride.png", (0, 1, 1, 0, 2, 2, 0), ticks_per_second=9, action_poses=DREG_STRIKE,
     ),
+    "cinder-scarab.png": EnemyMotion(
+        "Solar carapace flare", 6, ((0, 0), (1, 0), (1, -1), (2, -1), (1, 0), (0, 0)),
+        "cinder-scarab-stride.png", (0, 4, 0, 5, 0, 0), ticks_per_second=10,
+        action_poses=(1, 1, 2, 2, 2, 1, 3, 0),
+    ),
+    "votive.png": EnemyMotion(
+        "Rattle, falling dust & solar flare", 6,
+        ((0, 0), (-2, 0), (2, -1), (-1, 0), (0, 0), (0, -1), (1, -2), (0, -1), (-1, 0), (0, 0)),
+        "votive-stride.png", (0, 4, 5, 6, 7, 0, 1, 0, 3, 0), ticks_per_second=9,
+        action_poses=(1, 1, 2, 2, 2, 2, 1, 3, 0),
+    ),
+    "gravehand.png": EnemyMotion(
+        "Creeping finger-wave & slap", 5,
+        ((0, 0), (0, -1), (1, -1), (1, 0), (0, -1), (0, 0), (-1, 0), (0, 0), (0, 0)),
+        "gravehand-stride.png", (0, 4, 5, 6, 7, 6, 5, 4, 0), ticks_per_second=9,
+        action_poses=(1, 1, 2, 2, 2, 2, 1, 3, 0),
+    ),
+    "sepulcher-hound.png": EnemyMotion(
+        "Shadow jackal prowl & leap", 5, ((0, 0), (-1, 0), (1, -1), (3, -1), (1, 0), (0, 0)),
+        "sepulcher-hound-stride.png", (0, 4, 0, 5, 1, 0), ticks_per_second=10,
+        action_poses=(1, 1, 2, 2, 2, 2, 3, 0),
+    ),
+    "pallbearer.png": EnemyMotion(
+        "Sealed breathing and split solar core", 6, ((0, 0), (0, -1), (0, -2), (1, -1), (0, 0)),
+        "pallbearer-breath.png", (0, 1, 2, 1, 3), ticks_per_second=8,
+    ),
 }
 
 

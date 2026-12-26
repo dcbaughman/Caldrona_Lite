@@ -11,11 +11,13 @@ from typing import Callable
 from abilities import learned_abilities, lesson_variant
 from classes import BLUE_PATHS as JOBS, EMBLEMS, DESCRIPTIONS, STONE_NAMES, current_job
 from crescendo import MAX_CHARGE, charge, choices_for, equipped_crescendo, is_unlocked, unlock_text
+from elements import badge, draw_icon, draw_words, element, gear_words, ward_element
 from equipment import (SLOTS, SLOT_LABELS, STAT_LABELS, available_count, can_wear,
                        equip, item_for, owned_items, preview_value, stat_value, worn_id)
 from item_slots import SlotGlint, draw_item_slot
 from items import gear_icon, item_icon
 from loot import loot_inspect
+from party_walk import FIGHTERS
 from research import lessons_for
 
 ITEM_ROW_TOP = 150
@@ -23,7 +25,9 @@ ITEM_ROW_HEIGHT = 42
 VISIBLE_ITEM_ROWS = 6
 ITEM_TAB_Y = 96
 ITEM_TAB_SUPPLIES = (640, 748)
-ITEM_TAB_LOOT = (768, 860)
+ITEM_TAB_LOOT = (768, 818)
+ITEM_TAB_STORY = (838, 896)
+ITEM_TABS = ("supplies", "loot", "story")
 ITEM_SCROLL_X = 908
 ITEM_SCROLL_TRACK = (142, 362)
 ITEM_COUNT_X = 868
@@ -51,7 +55,7 @@ class GameMenu:
         ("Items", "Your pack is empty for now."),
         ("Tome", "Read analects and spend RP to research abilities."),
         ("Equip", "Manage weapons, armor, shields and accessories."),
-        ("Status", "Retri is a skirter exploring Sunrest's cavern."),
+        ("Status", "See how each of the party is getting on."),
         ("Formation", "Retri is the only party member right now."),
         ("Configuration", ""),
         ("Save", "Saving will be added in a later pass."),
@@ -74,6 +78,7 @@ class GameMenu:
         self.party_portrait = lambda name: self.portrait() if name == "Retri" else None
         self.party_sprite = lambda name, job: None
         self.roster = lambda: []
+        self.whereabouts = lambda: ("Sunrest Excavation", "")      # where the party is, and what it's doing
         self.field_leader = lambda: None
         self.set_field_leader = lambda name: None
         self.formation_changed = lambda: None
@@ -84,6 +89,7 @@ class GameMenu:
         self.sync_icons = {}
         self.inventory = lambda: {}
         self.loot_inventory = lambda: {}
+        self.story_inventory = lambda: {}                          # {name: what the menu says about it}
         self.use_item = lambda name, member: "Item unavailable."
         self.gear_inventory = lambda: {}
         self.gear_changed = lambda member: None
@@ -230,6 +236,10 @@ class GameMenu:
             return
         if self.detail == 0:
             entries = self._item_entries()
+            if self.item_tab == "story":
+                self.feedback = ("The story takes care of these. They're used where they're needed." if entries else
+                                 "Nothing to keep track of yet.")
+                return
             if self.item_tab == "loot":
                 if not entries:
                     self.feedback = "No loot collected yet."
@@ -258,11 +268,11 @@ class GameMenu:
         self.feedback = ""
         if member in active:
             if not any(p is not member and p["hp"] > 0 for p in active):
-                self.feedback = "Keep one standing fighter active."
+                self.feedback = "Somebody still standing has to fight."
                 return
             member["active"] = False
-        elif len(active) >= 3:
-            self.feedback = "Move a fighter to reserve first."
+        elif len(active) >= FIGHTERS:
+            self.feedback = "Three fight at a time. Rest somebody first."
             return
         else:
             member["active"] = True
@@ -277,7 +287,7 @@ class GameMenu:
             self.set_field_leader(member["name"])
             self.feedback = f"{member['name']} now leads in the field."
         else:
-            self.feedback = "Choose a standing, active party member to lead."
+            self.feedback = "Choose somebody standing, who fights, to lead."
         self.draw()
 
     def navigate(self, direction: str | None, now: float) -> None:
@@ -293,7 +303,7 @@ class GameMenu:
                 self.repeat_at = now
                 self.repeating = False
             if now >= self.repeat_at:
-                self._set_item_tab("loot" if direction == "right" else "supplies")
+                self._step_item_tab(1 if direction == "right" else -1)
                 self.repeat_at = now + (0.09 if self.repeating else 0.24)
                 self.repeating = True
             return
@@ -365,7 +375,7 @@ class GameMenu:
                 self.draw()
             elif self.roster() and 315 <= x <= 905:
                 row = round((y - CRESCENDO_ROW_TOP) / CRESCENDO_ROW_STEP)
-                if 0 <= row < 4 and abs(y - CRESCENDO_ROW_TOP - row * CRESCENDO_ROW_STEP) <= 22:
+                if 0 <= row < len(choices_for(member)) and abs(y - CRESCENDO_ROW_TOP - row * CRESCENDO_ROW_STEP) <= 22:
                     self.crescendo_index = row
                     self._choose_member()
                     self.draw()
@@ -385,6 +395,9 @@ class GameMenu:
                     return None
                 if ITEM_TAB_LOOT[0] <= x <= ITEM_TAB_LOOT[1]:
                     self._set_item_tab("loot")
+                    return None
+                if ITEM_TAB_STORY[0] <= x <= ITEM_TAB_STORY[1]:
+                    self._set_item_tab("story")
                     return None
             entries = self._item_entries()
             start = self._item_list_start(len(entries))
@@ -503,7 +516,7 @@ class GameMenu:
             self.draw()
             return
         if self.detail == 0 and not self.item_targeting:
-            self._set_item_tab("loot" if step > 0 else "supplies")
+            self._step_item_tab(step)
             return
         if self.detail == CRESCENDO_PAGE:
             self._change_crescendo_member(step)
@@ -599,6 +612,13 @@ class GameMenu:
                 self.feedback = ""
             self.draw()
 
+    @staticmethod
+    def _gear_element(item):
+        """The element a weapon deals or an off-hand turns aside."""
+        if item is None:
+            return None
+        return element(item.element) if item.slot == "weapon" else ward_element(item)
+
     def _draw_equipment(self):
         c, tag = self.canvas, self.TAG
         c.create_rectangle(0, 0, 960, 540, fill="#08090c", outline="", tags=tag)
@@ -618,7 +638,7 @@ class GameMenu:
         job = self._current_job(member)
         text(480, 55, member["name"].upper(), 26, gold)
         text(907, 55, f"LV {member.get('level', 1)}  ·  {job or 'Unbound'}" +
-             ("  ·  Reserve" if not member.get("active", True) else ""), 18, muted, anchor="e")
+             ("  ·  Resting" if not member.get("active", True) else ""), 18, muted, anchor="e")
         if len(self.roster()) > 1:
             for cx, label in zip(EQUIP_MEMBER_X, ("‹ L1", "R1 ›")):
                 c.create_rectangle(cx-32, 42, cx+32, 72, fill="#303762", outline="#7785ae", tags=tag)
@@ -643,6 +663,9 @@ class GameMenu:
             text(100, y-9, SLOT_LABELS[slot].upper(), 15, blue, anchor="w")
             text(100, y+8, self._short(equipped.name, 24) if equipped else "Empty", 19,
                  gold if chosen else muted if equipped is None else "#f8f4e8", anchor="w")
+            mark = self._gear_element(equipped)
+            if mark:
+                draw_icon(c, 342, y, mark, tag)
 
         slot = SLOTS[self.equip_slot]
         current = worn_id(member, slot)
@@ -673,6 +696,8 @@ class GameMenu:
                 if not can_wear(member, item):
                     value, color = "CANNOT", "#e9a7a7"
                 text(874, y, value, 16, color, anchor="e")
+                if self._gear_element(item):
+                    draw_icon(c, 812, y, self._gear_element(item), tag)
         if start:
             text(EQUIP_SCROLL_X, EQUIP_ITEM_TOP, "▲", 16, blue)
         if start + EQUIP_ROWS < len(entries):
@@ -691,7 +716,7 @@ class GameMenu:
             description = "All copies are equipped by other party members."
             preview = False
         else:
-            description = item.description or item.name
+            description = gear_words(item) + (item.description or item.name)
         if browsing and current is not None and selected == current:
             description = "Equipped. " + description
         description_item = text(513, 297, description, 16, muted, anchor="nw", width=396)
@@ -774,9 +799,9 @@ class GameMenu:
                     c.create_image(316 + side/2, top + side/2 + 5, image=image, tags=tag)
                 c.create_text(475, top + 20, text=name.upper(), anchor="w", fill="#ffffff",
                               font=self.font(30, True), tags=tag)
-                c.create_text(475, top + 64, text="Mountain Wanderer" if name == "Temur" else "Skirter",
+                c.create_text(475, top + 64, text={"Temur": "Mountain Wanderer", "Seren": "Enchanter of the Order", "Rando": "Talker of Sunrest", "Larvel": "Miner of Sunrest"}.get(name, "Skirter"),
                               anchor="w", fill="#80eaf5", font=self.font(23), tags=tag)
-            c.create_text(315, 425, text="SUNREST EXCAVATION · FLOOR 1", anchor="w",
+            c.create_text(315, 425, text=self.whereabouts()[0].upper(), anchor="w",
                           fill="#f5e29b", font=self.font(23), tags=tag)
         elif self.detail is None:
             image = self.portrait()
@@ -791,12 +816,10 @@ class GameMenu:
             c.create_text(475, 198, text="PARTY  " + " · ".join(self.party_names()), anchor="w",
                           fill="#80eaf5", font=self.font(26), tags=tag)
             c.create_line(311, 242, 905, 242, fill="#a9c2d1", width=3, tags=tag)
-            c.create_text(315, 274, text="SUNREST EXCAVATION", anchor="w",
+            c.create_text(315, 274, text=self.whereabouts()[0].upper(), anchor="w",
                           fill="#f5e29b", font=self.font(32, True), tags=tag)
-            c.create_text(315, 342, text="Following a strange sound...",
-                          anchor="w", fill="#ffffff", font=self.font(27), tags=tag)
-            c.create_text(315, 401, text="FLOOR  1", anchor="w",
-                          fill="#80eaf5", font=self.font(27), tags=tag)
+            c.create_text(315, 342, text=self.whereabouts()[1] or "Finding a way through the mountain.",
+                          anchor="w", fill="#ffffff", font=self.font(27), width=590, tags=tag)
         elif self.detail in (0, 3):
             self._draw_items_or_status()
         elif self.detail == CONFIGURATION_PAGE:
@@ -808,14 +831,14 @@ class GameMenu:
         elif self._roster_page():
             members = self.roster()
             count = sum(p.get("active", True) for p in members)
-            heading = f"FORMATION  {count}/3" if self.detail == 4 else "ASTRAL SYNC"
+            heading = f"FORMATION  {count} OF {FIGHTERS} FIGHT" if self.detail == 4 else "ASTRAL SYNC"
             c.create_text(315, 96, text=heading, anchor="w", fill="#ffe37e", font=self.font(30, True), tags=tag)
             start = max(0, self.member_index-3)
             for row, member in enumerate(members[start:start+4]):
                 selected = start+row == self.member_index
                 if self.detail == 4:
                     leader = member["name"] == self.field_leader()
-                    value = "Leader" if leader else "Active" if member.get("active", True) else "Reserve"
+                    value = "Leader" if leader else "Fighting" if member.get("active", True) else "Resting"
                     if not leader and member.get("active", True) and member["hp"] > 0:
                         c.create_text(892, 170+48*row, text="SET LEADER", anchor="e",
                                       fill="#9adbe8", font=self.font(17), tags=tag)
@@ -823,7 +846,7 @@ class GameMenu:
                     value = member.get("job", "Unbound")
                 c.create_text(320, 170+48*row, anchor="w", text=("▶  " if selected else "   ") + member["name"] + "    " + value,
                               fill="#ffe37e" if selected else "#ffffff", font=self.font(25), tags=tag)
-            help_text = ("Right sets the field leader. Confirm toggles Active or Reserve."
+            help_text = ("Everybody walks along; three fight. Confirm changes who fights, Right who leads."
                          if self.detail == 4 else "Confirm to change this member's path.")
             c.create_text(315, 390, text=self.feedback or help_text, width=570, anchor="w", fill="#9adbe8", font=self.font(22), tags=tag)
         else:
@@ -890,6 +913,7 @@ class GameMenu:
                 c.create_rectangle(313, y-16, 906, y+31, fill="#3d428b", outline="#7883bf", tags=tag)
             text(328, y, ("▶  " if selected else "    ") + move.name,
                  "#ffe37e" if selected else "#f4f5f3", anchor="w")
+            draw_words(c, 815, y-3, badge(move, member), self.font(16), tag)
             text(349, y+19, move.description, "#c5d4ec", 16, anchor="w")
             if move == equipped:
                 text(889, y, "EQUIPPED", "#80eaf5", 14, anchor="e")
@@ -923,11 +947,16 @@ class GameMenu:
         c.create_text(610, 423, text="UP / DOWN MEMBER    LEFT / RIGHT CLASS    CONFIRM TO SYNC", fill="#9adbe8", font=self.font(16), tags=tag)
 
     def _item_entries(self):
-        source = self.loot_inventory() if self.item_tab == "loot" else self.inventory()
-        return list(source.items())
+        source = {"loot": self.loot_inventory, "story": self.story_inventory}.get(self.item_tab, self.inventory)
+        return list(source().items())
+
+    def _step_item_tab(self, step):
+        """The tab to one side, stopping at the ends."""
+        place = ITEM_TABS.index(self.item_tab) + (1 if step > 0 else -1)
+        self._set_item_tab(ITEM_TABS[max(0, min(len(ITEM_TABS) - 1, place))])
 
     def _set_item_tab(self, tab):
-        if tab not in ("supplies", "loot"):
+        if tab not in ITEM_TABS:
             return
         if self.item_tab != tab:
             self.item_tab = tab
@@ -966,11 +995,10 @@ class GameMenu:
 
     def _draw_item_tabs(self):
         c, tag = self.canvas, self.TAG
-        supplies_on = self.item_tab == "supplies"
-        c.create_text(ITEM_TAB_SUPPLIES[1], ITEM_TAB_Y, text="SUPPLIES", anchor="e",
-                      fill="#ffe37e" if supplies_on else "#9adbe8", font=self.font(16), tags=tag)
-        c.create_text(ITEM_TAB_LOOT[0], ITEM_TAB_Y, text="LOOT", anchor="w",
-                      fill="#ffe37e" if not supplies_on else "#9adbe8", font=self.font(16), tags=tag)
+        for tab, x, anchor in (("supplies", ITEM_TAB_SUPPLIES[1], "e"), ("loot", ITEM_TAB_LOOT[0], "w"),
+                               ("story", ITEM_TAB_STORY[0], "w")):
+            c.create_text(x, ITEM_TAB_Y, text=tab.upper(), anchor=anchor,
+                          fill="#ffe37e" if tab == self.item_tab else "#9adbe8", font=self.font(16), tags=tag)
 
     def _draw_item_scroll_cues(self, start, count):
         if count <= VISIBLE_ITEM_ROWS:
@@ -1019,7 +1047,8 @@ class GameMenu:
                 if i == self.item_index:
                     self._slot_box = box
                 marker = "▶ " if i == self.item_index and not self.item_targeting else "   "
-                c.create_text(384, y, text=marker + f"{name}  x{count}", anchor="w", fill="#ffffff", font=self.font(23), tags=tag)
+                c.create_text(384, y, text=marker + (name if self.item_tab == "story" else f"{name}  x{count}"), anchor="w", fill="#ffffff",
+                              font=self.font(20 if self.item_tab == "story" else 23), tags=tag)
             self._draw_item_scroll_cues(first, len(items))
             hovered = next((box for index, box in self._slot_boxes if index == self.hover_index), None)
             if hovered is not None:
@@ -1028,7 +1057,18 @@ class GameMenu:
                 self.glint.play(self._slot_box)
             else:
                 self.glint.stop()
-            if self.item_tab == "loot":
+            if self.item_tab == "story":
+                if items:
+                    name, about = items[self.item_index]
+                    title = c.create_text(640, 134, text=name.upper(), anchor="nw", fill="#ffe37e", width=240,
+                                          font=self.font(20, True), tags=tag)
+                    c.create_text(640, c.bbox(title)[3] + 12, text=about, anchor="nw", width=240,
+                                  fill="#ffffff", font=self.font(18), tags=tag)
+                else:
+                    c.create_text(620, 180, text="Nothing to keep\ntrack of yet.", anchor="w",
+                                  fill="#ffffff", font=self.font(20), tags=tag)
+                hint = "LEFT/RIGHT tabs · what the journey has put in your hands"
+            elif self.item_tab == "loot":
                 if items:
                     name, count = items[self.item_index]
                     c.create_text(620, 150, text=name.upper(), anchor="w", fill="#ffe37e",
@@ -1184,6 +1224,7 @@ class GameMenu:
             draw_item_slot(c, 348, y, image, tag)
             c.create_text(384, y, text=ability.name, anchor="w",
                           fill="#ffe37e" if selected else "#ffffff", font=self.font(18), tags=tag)
+            draw_words(c, 892, y, badge(ability, member), self.font(16), tag)
         # Same width as the hint line below it; centred on y=366 so even two lines stay clear of it.
         c.create_text(320, 366, text=rows[self.ability_index].description, anchor="w", width=570,
                       fill="#c5d8e4", font=self.font(16), tags=tag)

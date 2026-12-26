@@ -1,6 +1,7 @@
 """Draw the woods round the Sunrest fields (woods.py) as one see-through picture laid over the field.
 
-    python prepare_woods.py                 writes assets/woods/cover.png
+    python prepare_woods.py                 writes assets/woods/cover.png, trail-fence.png and
+                                            trail-fence-open.png
 
 The field's own tiles stay underneath; the cover holds only what stands on them, at native size
 (64 x 40 tiles), and the game zooms it by SCALE:
@@ -11,8 +12,11 @@ The field's own tiles stay underneath; the cover holds only what stands on them,
     - the shade the trees throw on the grass beside them, to the lower right like everything else;
     - the old trail east: a faint track worn into the grass, starting a little way off the road so
       it never reads as the road itself, running on under the trees into the dark;
-    - the watch's fence across it where it meets the trees, a notice nailed to it, and the
-      waystone at the fork that points the way to Windehus.
+    - the waystone at the fork that points the way to Windehus.
+The watch's fence across the trail where it meets the trees, with its notice, is a picture of its
+own (trail-fence.png), so the sentry (sentry.py) can drag it aside once the trail is open: then it
+stands leaning against the trees beside the mouth (trail-fence-open.png) and the trail runs on
+under the trees past where it stood.
 The pines are Windehus's own (prepare_town_tiles.pine), in its three greens. Light comes from the
 top left. Nothing solid is drawn on a tile the party can walk (the track is ground, not solid).
 """
@@ -91,6 +95,26 @@ def needles(x, y):
     return 1.0 + blob * 1.6 + (.7 if spray else 0) - (.5 if T.noise(x, y, 9) > .86 else 0)
 
 
+def smooth(x, y, cell, seed):
+    """Value noise from 0 to 1 that changes smoothly over about `cell` px."""
+    gx, gy = x / cell, y / cell
+    x0, y0 = int(gx // 1), int(gy // 1)
+    fx, fy = gx - x0, gy - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b = T.noise(x0, y0, seed), T.noise(x0 + 1, y0, seed)
+    c, d = T.noise(x0, y0 + 1, seed), T.noise(x0 + 1, y0 + 1, seed)
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+
+
+def undergrowth(x, y, tone):
+    """The colour between the trunks: deep green, with bluer and mossier growth drifting through it in
+    patches a few tiles across that follow no grid."""
+    where = smooth(x, y, 34, 501) + (T.noise(x // 2, y // 2, 502) - .5) * .3
+    if where > .78:
+        return T.mix(T.ramp(DEEP, tone), T.ramp(FIR, tone), .4)          # only a little bluer: more reads as water
+    return T.ramp(MOSS if where < .2 else DEEP, tone)
+
+
 def roof(cover, far):
     """Fill every wood tile with the roof of needles, open at its edges into tips and skirts."""
     def bank(x, y, toward):
@@ -99,11 +123,11 @@ def roof(cover, far):
 
     for tx, ty in M.WOODS:
         # The roof runs on over a river bank beside it; its ragged edge is at the water instead.
-        open_up = not wooded(tx, ty - 1) and not bank(tx, ty - 1, (0, 1))
-        open_down = not wooded(tx, ty + 1)
+        # and right up to the old trail once it is under the trees, where the dark takes over.
+        open_up = not wooded(tx, ty - 1) and not bank(tx, ty - 1, (0, 1)) and (tx, ty - 1) not in M.TRAIL_UNDER_TREES
+        open_down = not wooded(tx, ty + 1) and (tx, ty + 1) not in M.TRAIL_UNDER_TREES
         open_left = not wooded(tx - 1, ty) and not bank(tx - 1, ty, (1, 0))
         open_right = not wooded(tx + 1, ty) and not bank(tx + 1, ty, (-1, 0))
-        greens = (DEEP, DEEP, FIR, DEEP, MOSS)[(tx * 7 + ty * 3) % 5]
         for v in range(TILE):
             for u in range(TILE):
                 x, y = tx * TILE + u, ty * TILE + v
@@ -123,7 +147,7 @@ def roof(cover, far):
                 if open_right and u > 9 or open_down and v > 6:
                     tone -= .6
                 tone -= min(1.0, max(0, far.get((tx, ty), 1) - 2) * .25)
-                cover.set_at((x, y), T.ramp(greens, tone))
+                cover.set_at((x, y), undergrowth(x, y, tone))
         if ty == CLIFF_ROWS:                # up against the cliffs, the needles end in tips on the rock
             for u in range(TILE):
                 x = tx * TILE + u
@@ -132,7 +156,7 @@ def roof(cover, far):
                 for v in range(int(tips)):
                     y = CLIFF_ROWS * TILE - 1 - v
                     if not cover.get_at((x, y))[3]:
-                        cover.set_at((x, y), T.ramp(greens, needles(x, y) + (1.0 if v > tips - 3 else .3)))
+                        cover.set_at((x, y), undergrowth(x, y, needles(x, y) + (1.0 if v > tips - 3 else .3)))
 
 
 def pine_pool():
@@ -261,7 +285,6 @@ def river_banks(cover):
         sides = bank_reach(tx, ty)
         if not sides:
             continue
-        greens = (DEEP, DEEP, FIR, DEEP, MOSS)[(tx * 7 + ty * 3) % 5]
         for v in range(TILE):
             for u in range(TILE):
                 x, y = tx * TILE + u, ty * TILE + v
@@ -273,7 +296,7 @@ def river_banks(cover):
                     limit = BANK - 5 + 5 * (1 - tip) + T.noise(along[side], ty, 61) * 1.5
                     if reach[side] < limit:
                         tone = needles(x, y) + (1.0 if reach[side] > limit - 3 else 0)   # lit tips at the water
-                        cover.set_at((x, y), T.ramp(greens, tone))
+                        cover.set_at((x, y), undergrowth(x, y, tone))
                         break
 
 
@@ -302,7 +325,7 @@ def track_mask():
 
 
 def track_colour(road, x, y, worn):
-    base = road[(x // TILE + y // TILE) % 2].get_at((x % TILE, y % TILE))[:3]
+    base = road[x % T.TEX, y % T.TEX]                            # the roads' own dirt
     return T.mix(base, (58, 66, 34), .35 * (1 - worn))           # its edges blend into the grass
 
 
@@ -316,11 +339,12 @@ def track(cover, road, worn):
 def trail_into_dark(cover, road, worn):
     """Past the fence the trail runs on under the trees, into the dark, boughs hanging over
     both its edges."""
+    under = M.TRAIL_UNDER_TREES | ({M.TRAIL_FENCE} if M.TRAIL_FENCE else set())
     if not M.TRAIL_UNDER_TREES:
         return
-    xs = [x for x, _ in M.TRAIL_UNDER_TREES]
+    xs = [x for x, _ in under]
     first, last = min(xs), max(xs)
-    for tx, ty in M.TRAIL_UNDER_TREES:
+    for tx, ty in under:
         for v in range(TILE):
             for u in range(TILE):
                 x, y = tx * TILE + u, ty * TILE + v
@@ -340,13 +364,13 @@ def trail_into_dark(cover, road, worn):
                     cover.set_at((x, y), (6, 10, 8, dark))
 
 
-def trail_fence(cover):
+def trail_fence():
     """The watch's fence across the old trail where it meets the trees: a panel of Korward's own
     cordon (the same posts and rails as the fence round the quarry), a post at either end, shut
-    across the gap between the pines, with a notice nailed to its rails facing the road."""
+    across the gap between the pines, with a notice nailed to its rails facing the road. Its shade
+    falls to the lower right, on the trail. None where the map has no fence."""
     if not M.TRAIL_FENCE:
-        return
-    tx, ty = M.TRAIL_FENCE
+        return None
     rail = pygame.image.load(str(FENCE_ART))
     s = T.surface(TILE, TILE)
     s.blit(rail, (-6, 0))                              # its post at the near end, against the trail
@@ -364,14 +388,30 @@ def trail_fence(cover):
         for u, mark in enumerate(row):
             s.set_at((5 + u, 2 + v), ink[mark])
     T.soft_outline(s)
-    ox, oy = tx * TILE, ty * TILE
+    out = T.surface(TILE + 2, TILE + 2)
     for y in range(TILE):                              # its shade on the trail, to the lower right
         for x in range(TILE):
             if s.get_at((x, y))[3]:
-                px, py = ox + x + 2, oy + y + 2
-                if solid_allowed(px // TILE, py // TILE) and not cover.get_at((px, py))[3]:
-                    cover.set_at((px, py), SHADE + (120,))
-    cover.blit(s, (ox, oy))
+                out.set_at((x + 2, y + 2), SHADE + (120,))
+    out.blit(s, (0, 0))
+    return out
+
+
+def trail_fence_open():
+    """The same panel once the sentry has dragged it clear: stood on end against the trees just
+    north and west of the trail's mouth, leaning a little, out of everyone's way."""
+    panel = trail_fence()
+    if panel is None:
+        return None
+    w, h = panel.get_size()
+    out = T.surface(w + 4, h)
+    for y in range(h):                                 # a lean back against the trunks
+        lean = (h - 1 - y) // 6
+        for x in range(w):
+            colour = panel.get_at((x, y))
+            if colour[3]:
+                out.set_at((x + lean, y), colour)
+    return out
 
 
 def waystone(cover):
@@ -420,7 +460,7 @@ def draw():
     pygame.init()
     cover = pygame.Surface((W, H), pygame.SRCALPHA)
     cover.fill((0, 0, 0, 0))
-    road = [pygame.image.load(str(ROOT / "assets" / "grassland" / f"road{i}.png")) for i in range(2)]
+    road = T.dirt_texture()[0]
     worn = track_mask()
     far = depth()
     track(cover, road, worn)
@@ -429,10 +469,7 @@ def draw():
     river_banks(cover)
     pool = pine_pool()
     placed = place_pines(pool)
-    fence_row = (M.TRAIL_FENCE[1] + 1) * TILE if M.TRAIL_FENCE else 0
-    draw_pines(cover, far, [p for p in placed if p[0] <= fence_row], pool)
-    trail_fence(cover)                                            # in front of the trees behind it,
-    draw_pines(cover, far, [p for p in placed if p[0] > fence_row], pool)   # behind those before it
+    draw_pines(cover, far, placed, pool)
     waystone(cover)
     cast_shade(cover)
     return cover
@@ -441,6 +478,9 @@ def draw():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     pygame.image.save(draw(), str(OUT / "cover.png"))
+    for name, picture in (("trail-fence", trail_fence()), ("trail-fence-open", trail_fence_open())):
+        if picture is not None:
+            pygame.image.save(picture, str(OUT / f"{name}.png"))
 
 
 if __name__ == "__main__":

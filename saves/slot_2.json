@@ -1,39 +1,39 @@
 {
   "version": 1,
-  "saved_at": "2026-12-21T20:41:07-06:00",
+  "saved_at": "2026-12-26T14:53:48-06:00",
   "state": {
-    "x": 824.0,
-    "y": 152.0,
-    "direction": "up",
-    "hp": 280,
-    "potions": 16,
-    "gold": 3410,
-    "level": 24,
-    "xp": 554,
+    "x": 1176.0,
+    "y": 120.0,
+    "direction": "down",
+    "hp": 290,
+    "potions": 21,
+    "gold": 3946,
+    "level": 25,
+    "xp": 546,
     "party": [
       {
         "name": "Retri",
-        "max_hp": 280,
+        "max_hp": 290,
         "max_mp": 20,
-        "strength": 31,
+        "strength": 32,
         "defense": 23,
         "magic": 15,
-        "magic_defense": 24,
+        "magic_defense": 25,
         "agility": 20,
         "luck": 8,
         "evasion": 5,
         "accuracy": 8,
-        "hp": 280,
+        "hp": 290,
         "mp": 28,
-        "level": 24,
-        "xp": 554,
+        "level": 25,
+        "xp": 546,
         "equipment": {
           "armor": "leather_vest",
           "weapon": "shalehorn_crook",
           "shield": "barrel_buckler",
           "accessory": "sluice_ring"
         },
-        "rp": 343,
+        "rp": 373,
         "researched": [
           "saint_vigil_strike",
           "saint_smite",
@@ -97,31 +97,31 @@
         ],
         "attuned_stone": "senbranka",
         "job": "Saint",
-        "crescendo_charge": 100
+        "crescendo_charge": 64
       },
       {
         "name": "Temur",
-        "max_hp": 292,
-        "max_mp": 38,
-        "strength": 32,
+        "max_hp": 302,
+        "max_mp": 39,
+        "strength": 33,
         "defense": 15,
-        "magic": 34,
+        "magic": 35,
         "magic_defense": 25,
         "agility": 16,
         "luck": 7,
         "evasion": 3,
         "accuracy": 7,
-        "hp": 312,
-        "mp": 38,
-        "level": 22,
-        "xp": 604,
+        "hp": 322,
+        "mp": 39,
+        "level": 23,
+        "xp": 656,
         "equipment": {
           "armor": "quarry_mantle",
           "weapon": "embersteel_blade",
           "shield": "field_guard",
           "accessory": "mossheart_charm"
         },
-        "rp": 275,
+        "rp": 305,
         "researched": [
           "seer_mind_flare",
           "seer_starfall_omen",
@@ -180,13 +180,53 @@
         "crescendo_charge": 100,
         "crescendo_choice": "clear_sky",
         "crescendo_progress": 14
+      },
+      {
+        "name": "Seren",
+        "max_hp": 196,
+        "max_mp": 50,
+        "strength": 30,
+        "defense": 14,
+        "magic": 43,
+        "magic_defense": 29,
+        "agility": 19,
+        "luck": 8,
+        "evasion": 5,
+        "accuracy": 7,
+        "hp": 196,
+        "mp": 50,
+        "level": 25,
+        "xp": 0,
+        "equipment": {
+          "weapon": "starglass_rod",
+          "armor": "order_mantle"
+        },
+        "job": "Seer",
+        "attuned_stone": "first_stone",
+        "rp": 4,
+        "researched": [
+          "seer_foretell",
+          "seer_mind_flare",
+          "seer_starfall_omen",
+          "seer_lunar_drop",
+          "seer_forewarn"
+        ],
+        "observations": [],
+        "abilities": [
+          "seer_foretell",
+          "seer_mind_flare",
+          "seer_starfall_omen",
+          "seer_lunar_drop",
+          "seer_forewarn"
+        ],
+        "active": true
       }
     ],
     "supplies": {
-      "Remedy": 23,
-      "Ether": 21,
+      "Remedy": 25,
+      "Ether": 25,
       "Pitch Torch": 0,
-      "Ember Feather": 22,
+      "Ember Feather": 23,
       "Ember Talisman": 2
     },
     "analects": {
@@ -194,10 +234,10 @@
     },
     "materials": {
       "Echo Wing": 0,
-      "Shale Chip": 0,
+      "Shale Chip": 1,
       "Spider Silk": 0,
       "Brood Silk": 0,
-      "Toadstone": 8
+      "Toadstone": 10
     },
     "materials_sold": {
       "Echo Wing": 9,
@@ -212,7 +252,7 @@
       "training_sword": 1,
       "miner_blade": 1,
       "wood_shield": 1,
-      "lucky_charm": 2,
+      "lucky_charm": 3,
       "quartz_pendant": 1,
       "field_guard": 2,
       "shalehorn_crook": 1,
@@ -226,7 +266,9 @@
       "pickpocket_dirk": 1,
       "barrel_buckler": 1,
       "mossheart_charm": 1,
-      "sumpmaw_hide": 1
+      "sumpmaw_hide": 1,
+      "order_mantle": 1,
+      "starglass_rod": 1
     },
     "temur_story": "joined",
     "in_chamber": false,
@@ -262,6 +304,10 @@
         "gallery_lockbox",
         "noktakoro_lockbox"
       ],
+      "field_chests": [
+        "avenue_strongbox",
+        "chapel_reliquary"
+      ],
       "trail_search": true,
       "workings": {
         "stage": "complete",
@@ -293,7 +339,7 @@
         "gang": true,
         "boss": true,
         "clear": true,
-        "thanked": false,
+        "thanked": true,
         "hatch": true,
         "wheels": [
           "east",
@@ -312,8 +358,36 @@
         "notes": [
           "tally"
         ]
-      }
+      },
+      "mill_reunion": true,
+      "call_stone_lead": true,
+      "east_trail_open": true,
+      "towpath_cut_marker": true,
+      "gate_key": true,
+      "town_gate_open": true,
+      "culvert_gate_open": true,
+      "towpath_dregs_fled": true,
+      "freight_tag": true,
+      "tomb": {
+        "entered": true,
+        "done": false,
+        "words": [],
+        "seals": [],
+        "chests": [],
+        "read": []
+      },
+      "hushwood": {
+        "entered": true,
+        "rested": true,
+        "met": true,
+        "seren": "joined"
+      },
+      "thorns_answered": true,
+      "red_chip_kept": true,
+      "glade_truth": true,
+      "ridge_letter": true,
+      "ridge_oil_sent": true
     },
-    "below": "waterway"
+    "below": "towpath"
   }
 }

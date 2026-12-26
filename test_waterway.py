@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import Caldrona_Lite as game
-from battle import (BattleModel, DREG_GANG, ENEMY_ROSTER, MURKLING, SUMPLING, SUMPMAW, SumpmawBattle,
+from battle import (BattleModel, DREG_GANG, ENEMY_ROSTER, MURKLING, SUMPMAW, SumpmawBattle,
                     WATERWAY_BEASTS, gain_xp, waterway_encounter)
 from equipment import item_for
 from loot import BAZAAR_MATERIALS, PROFILES
@@ -17,6 +17,7 @@ from stats import RETRI, TEMUR, member
 from test_spillway import reach
 import test_battle_ui
 import waterway_map as M
+import towpath
 
 
 def beside(tile, ground):
@@ -116,6 +117,7 @@ class WaterwayStoryTests(unittest.TestCase):
         self.a.keys = {direction}
         self.a.next_step_at = 0
         self.case.tick()
+        self.a._finish_field_step()
         self.a.keys = set()
         self.case.tick()
 
@@ -333,10 +335,11 @@ class WaterwayStoryTests(unittest.TestCase):
         self.assertIn("well", self.read())
         self.assertGreater(a.gold, gold)
         self.assertEqual(a.supplies.get("Ether"), 2)
-        self.assertEqual(self.town.objective(), "")
+        # Then the talk over Temur's rubbing (towpath.py) sends them east, once.
+        self.assertEqual(self.town.objective(), towpath.OBJECTIVE)
         gold = a.gold
         self.town.talk_to_miller()
-        self.assertIn("grain", self.read())
+        self.assertIn("watchman", self.read())
         self.assertEqual(a.gold, gold)
 
     # --- things to find and press ----------------------------------------------------------------
@@ -515,7 +518,6 @@ class WaterwayBattleTests(unittest.TestCase):
 
     def swollen(self):
         model = SumpmawBattle(party=self.party(), rng=random.Random(1), status_rng=random.Random(1))
-        model.croaks = {1, 2}
         model.beat = 1
         model._reply(0)
         self.assertIs(model.enemy_skill, model.SWELL)
@@ -546,30 +548,88 @@ class WaterwayBattleTests(unittest.TestCase):
         self.assertEqual(before, [person["hp"] for person in model.party])
         self.assertFalse(model.swollen)
 
-    def test_it_croaks_once_a_stage_and_drinks_twice(self):
+    def test_it_calls_every_few_turns_and_drinks_twice(self):
         model = SumpmawBattle(party=self.party(), rng=random.Random(2), status_rng=random.Random(2))
         used = []
         for turn in range(40):
             if turn == 12:
                 model.health[0] = SUMPMAW.hp // 2
-            model.health[1:] = [0, 0] if turn % 5 == 4 else model.health[1:]
             for person in model.party:
                 person["hp"] = 400
+            model.guarded = {0, 1}                       # everyone braced: every call is broken
             model._reply(0)
             used.append(model.enemy_skill)
-        self.assertEqual(used.count(model.CROAK), 2)
+        calls = [turn for turn, skill in enumerate(used) if skill is model.RED_CALL]
+        self.assertGreaterEqual(len(calls), 6)
+        self.assertTrue(all(b - a >= model.CALL_EVERY for a, b in zip(calls, calls[1:])))
+        self.assertTrue(all(used[turn + 1] is model.SHAKEN_OFF for turn in calls if turn + 1 < len(used)))
+        self.assertNotIn(model.GULP, used)
         self.assertEqual(used.count(model.DRINK), model.DRINKS)
         self.assertEqual(model.health[0], SUMPMAW.hp // 2 + model.DRINKS * (SUMPMAW.hp * 8 // 100))
-        self.assertNotIn(SUMPLING.name, PROFILES)            # nothing to be gained by letting it croak
+        self.assertEqual(len(model.enemies), 1)          # it fights alone: no brood
 
-    def test_beating_sumpmaw_ends_it_whoever_else_is_there(self):
-        for left in (0, 1):
-            model = SumpmawBattle(party=self.party())
-            model._summon()
-            model.health = [0, SUMPLING.hp * left, 0]
-            model._check_outcome()
-            self.assertEqual(model.outcome, None if left else "victory")
+    def called(self, seed=3):
+        model = SumpmawBattle(party=self.party(), rng=random.Random(seed), status_rng=random.Random(seed))
+        for person in model.party:
+            person.update(defense=0, hp=400, max_hp=400)
+        model.enemy_turns[0] = 1
+        model._reply(0)
+        self.assertIs(model.enemy_skill, model.RED_CALL)
+        self.assertIsNotNone(model.called)
+        name = model.party[model.called]["name"]
+        self.assertIn(name, model.message)
+        self.assertIn(f"{name}, Guard", model.tell())
+        self.assertIn("Gulp", model.enemy_intent(0))
+        return model
 
+    def test_guarding_breaks_the_red_call(self):
+        model = self.called()
+        who = model.called
+        model.guarded = {who}
+        before = [person["hp"] for person in model.party]
+        model._reply(0)
+        self.assertIs(model.enemy_skill, model.SHAKEN_OFF)
+        self.assertEqual(before, [person["hp"] for person in model.party])
+        self.assertIsNone(model.called)
+        self.assertIsNone(model.tell())
+
+    def test_not_guarding_gets_gulped_and_it_drinks_back_half(self):
+        model = self.called()
+        who = model.called
+        model.health[0] = 1000
+        model._reply(0)
+        self.assertIs(model.enemy_skill, model.GULP)
+        lost = 400 - model.party[who]["hp"]
+        self.assertEqual(lost, model.GULP_DAMAGE)
+        self.assertEqual(model.health[0], 1000 + lost // 2)
+        self.assertIsNone(model.called)
+
+    def test_the_gulp_waits_until_the_called_one_has_had_a_turn(self):
+        model = SumpmawBattle(party=self.party(), rng=random.Random(5), status_rng=random.Random(5))
+        model.begin_ctb()
+        model.enemy_turns[0] = 1
+        model._reply(0)
+        who = model.called
+        self.assertIsNotNone(who)
+        model._reply(0)                                  # it acts again before they could answer
+        self.assertIs(model.enemy_skill, model.TONGUE_LASH)
+        self.assertEqual(model.called, who)
+        model.ctb.current = ("party", who)
+        model._prepare_ctb_actor()
+        self.assertEqual(model.next_enemy_skill(0), model.GULP)
+
+    def test_the_call_lets_go_of_anyone_who_falls(self):
+        model = self.called()
+        model.party[model.called]["hp"] = 0
+        model._check_outcome()
+        self.assertIsNone(model.called)
+        self.assertIsNot(model.next_enemy_skill(0), model.GULP)
+
+    def test_beating_sumpmaw_ends_it(self):
+        model = SumpmawBattle(party=self.party())
+        model.health = [0]
+        model._check_outcome()
+        self.assertEqual(model.outcome, "victory")
 
 if __name__ == "__main__":
     unittest.main()

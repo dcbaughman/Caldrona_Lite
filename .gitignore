@@ -4,3 +4,4 @@ __pycache__/
 .idea/
 display_settings.json
 gameplay_settings.json
+audio_settings.json

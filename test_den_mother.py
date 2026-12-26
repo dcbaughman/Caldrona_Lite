@@ -233,6 +233,7 @@ class DenLairTests(unittest.TestCase):
         self.assertEqual(a.canvas.itemcget(a.den_spider_item, "image"), str(a.canvas._image(a.den_gaze_frames[0])))
         a.keys = {"down"}
         self.case.tick()
+        a._finish_field_step()
         self.assertEqual(a._world_tile(), BROOD_DOOR[1])
         self.assertEqual(a.screen, "den_intro")
         self.assertFalse(a.dialogue.active)
@@ -337,6 +338,7 @@ class DenLairTests(unittest.TestCase):
             a.next_step_at = 0
             with patch.object(a.encounters, "step", return_value=True) as roll:
                 self.case.tick()
+                a._finish_field_step()
                 roll.assert_called_once_with(chance=.16)
             a._update_battle_transition(time.monotonic() + 2)
             self.assertNotIsInstance(a.battle.model, DenMotherBattle)

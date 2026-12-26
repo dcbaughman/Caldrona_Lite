@@ -5,12 +5,14 @@ from pathlib import Path
 import tkinter as tk
 from types import SimpleNamespace
 
+from ability_fx import ABILITY_CUES
 from arrow_fx import TAG as BOW_SHOT_TAG, draw_shot
 from battle import (BattleModel, BattleScene, DEN_MOTHER, DRAIN_TOAD, DREG_LOOKOUT, EMBER_WYVERN, EMBERWRAITH, ENEMIES, ENEMY_ROSTER,
-                    SILK_SARCOPHAGUS, SPIDERLING, _center_y_on_ground)
+                    PALLBEARER, SILK_SARCOPHAGUS, SPIDERLING, SUMPMAW, _center_y_on_ground)
+from crescendo_textures import sumpmaw_holo_lighting
 from brood_fx import BROOD_DURATION, BroodSilk, brood_shade
 import dreg_lash
-from enemy_motion import load_garnet_frames
+from enemy_motion import load_enemy_sprite, load_garnet_frames
 import frog_motion
 from classes import OUTFIT_JOBS
 from equipment import item_for
@@ -107,6 +109,8 @@ class EnemyMoveLab(FramePlayer):
     WYVERN_RISE_AT = 1.55
     WYVERN_HEAT_AT = 4.10
     WYVERN_DURATION = 7.20
+    SUMPMAW_DURATION = 5.20
+    PALLBEARER_DURATION = 5.20
 
     def __init__(self, canvas, assets):
         self.canvas = canvas
@@ -116,6 +120,9 @@ class EnemyMoveLab(FramePlayer):
         self.brood_shades = None
         self.brood_silk = BroodSilk(canvas)
         self.wyvern_art = None
+        self.sumpmaw_specials = None
+        self.sumpmaw_holo_cache = {}
+        self.pallbearer_specials = None
 
     @property
     def foe(self):
@@ -127,6 +134,10 @@ class EnemyMoveLab(FramePlayer):
             return ceil((self.BROOD_PREVIEW_AT + BROOD_DURATION + .65) * self.FPS) - 1
         if self.foe is EMBER_WYVERN:
             return ceil(self.WYVERN_DURATION * self.FPS) - 1
+        if self.foe is SUMPMAW:
+            return ceil(self.SUMPMAW_DURATION * self.FPS) - 1
+        if self.foe is PALLBEARER:
+            return ceil(self.PALLBEARER_DURATION * self.FPS) - 1
         if self.foe is DRAIN_TOAD:
             return ceil((idle_duration(self.foe) + 2*(frog_motion.DURATION+.4)) * self.FPS) - 1
         if ENEMY_MOTIONS[self.foe.sprite].action_poses:
@@ -183,6 +194,12 @@ class EnemyMoveLab(FramePlayer):
         self.rendered = frame
         if self.foe is EMBER_WYVERN:
             self._draw_wyvern(elapsed, dx * self.zoom, dy * self.zoom)
+            return
+        if self.foe is SUMPMAW:
+            self._draw_sumpmaw(elapsed, dx * self.zoom, dy * self.zoom)
+            return
+        if self.foe is PALLBEARER:
+            self._draw_pallbearer(elapsed, dx * self.zoom, dy * self.zoom)
             return
         age = elapsed - idle_duration(self.foe)
         strike = age if age >= 0 and ENEMY_MOTIONS[self.foe.sprite].action_poses else None
@@ -243,6 +260,57 @@ class EnemyMoveLab(FramePlayer):
         if stage > 1 and age < TRANSITION_SECONDS[stage]:
             self.wyvern_art.transition_effect(stage, age, x, self.GROUND, tag)
         c.itemconfigure(self.move_label, text=f"{WYVERN_PHASE_NAMES[stage-1]}  ·  {self.index+1}/{len(self.MOVES)}")
+
+    def _draw_sumpmaw(self, elapsed, dx, dy):
+        c = self.canvas
+        c.delete("lab_sumpmaw_holo")
+        if self.sumpmaw_specials is None:
+            swollen = load_enemy_sprite(c, self.assets, replace(SUMPMAW, sprite="sumpmaw-swollen.png"))
+            call = load_enemy_sprite(c, self.assets, replace(SUMPMAW, sprite="sumpmaw-call.png"))
+            if self.zoom > 1:
+                swollen = swollen.zoom(self.zoom)
+                call = call.zoom(self.zoom)
+            self.sumpmaw_specials = (swollen, call)
+        swollen, call = self.sumpmaw_specials
+        if elapsed < 1.5:
+            label = "Breath & Blink"
+            sprite = self.frames[enemy_pose_frame(SUMPMAW, elapsed)]
+        elif elapsed < 3.0:
+            label = "Swell · Granina Spots"
+            sprite = swollen
+        else:
+            label = "Red Call · Holo Ultimate"
+            sprite = call
+            h_frame = int(elapsed * 12) % 4
+            holo = sumpmaw_holo_lighting(c, self.sumpmaw_holo_cache, h_frame, 514, 256, 257, 154)
+            c.create_image(480, 277, image=holo, tags=(self.TAG, "lab_sumpmaw_holo"))
+            c.tag_lower("lab_sumpmaw_holo", self.sprite_item)
+        c.itemconfigure(self.sprite_item, image=sprite)
+        c.coords(self.sprite_item, 480 + dx, self.base_y + dy)
+        c.itemconfigure(self.move_label, text=f"{label}  ·  {self.index+1}/{len(self.MOVES)}")
+
+    def _draw_pallbearer(self, elapsed, dx, dy):
+        c = self.canvas
+        if self.pallbearer_specials is None:
+            opened = load_enemy_sprite(c, self.assets, replace(PALLBEARER, sprite="pallbearer-open.png"))
+            flare = load_enemy_sprite(c, self.assets, replace(PALLBEARER, sprite="pallbearer-flare.png"))
+            if self.zoom > 1:
+                opened = opened.zoom(self.zoom)
+                flare = flare.zoom(self.zoom)
+            self.pallbearer_specials = (opened, flare)
+        opened, flare = self.pallbearer_specials
+        if elapsed < 1.7:
+            label = "Sealed · Seam Pulse"
+            sprite = self.frames[enemy_pose_frame(PALLBEARER, elapsed)]
+        elif elapsed < 3.4:
+            label = "Split Open · Detached Hands"
+            sprite = opened
+        else:
+            label = "Buried Sun · Solar Flare"
+            sprite = flare if int(elapsed * 10) % 2 == 0 else opened
+        c.itemconfigure(self.sprite_item, image=sprite)
+        c.coords(self.sprite_item, 480 + dx, self.base_y + dy)
+        c.itemconfigure(self.move_label, text=f"{label}  ·  {self.index+1}/{len(self.MOVES)}")
 
 
 class AnimationLab(FramePlayer):
@@ -329,10 +397,102 @@ class AnimationLab(FramePlayer):
         self.rendered = frame
 
 
+class _PlunderPreviewRng:
+    """Deterministic outcome selector so Sea Chest cycles all 3 payoffs in the lab."""
+
+    def __init__(self, outcome):
+        import random
+        self._rng = random.Random(7)
+        self._outcome = outcome
+
+    def choice(self, seq):
+        if self._outcome in seq:
+            return self._outcome
+        return self._rng.choice(seq)
+
+    def __getattr__(self, name):
+        return getattr(self._rng, name)
+
+
 class CrescendoLab(FramePlayer):
     """Play the battle effects on a disposable party and encounter."""
 
     MOVES = tuple((job, move) for job, moves in LOADOUTS.items() for move in moves)
+    TOP = AnimationLab.TOP
+    FPS = 40
+    PLUNDER_OUTCOMES = (
+        ("doubloons", "Gold Doubloons"),
+        ("compass", "Dead Man's Compass"),
+        ("kraken", "Kraken's Tentacle"),
+    )
+
+    def __init__(self, canvas, font, assets):
+        self.canvas = canvas
+        self.scene = BattleScene(canvas, font, assets)
+        self.index = 0
+        self.plunder_cycle = 0
+        self._mount_style = None
+
+    @property
+    def last_frame(self):
+        return ceil(self.scene.ability_duration_ms * self.FPS / 1000)
+
+    def mount(self, now, font, ink, muted):
+        self._mount_style = (font, ink, muted)
+        job, move = self.MOVES[self.index]
+        c = self.canvas
+        is_plunder = move.rider == "plunder_deep"
+        outcome_id, outcome_label = self.PLUNDER_OUTCOMES[self.plunder_cycle % len(self.PLUNDER_OUTCOMES)]
+        suffix = f" [{outcome_label}]" if is_plunder else ""
+        self.title = c.create_text(480, 109,
+                                   text=f"{job} · {move.name}{suffix}   {self.index + 1}/{len(self.MOVES)}",
+                                   fill=ink, font=font(22, True))
+        self.counter = c.create_text(480, 467, fill=muted, font=font(17))
+
+        hero, ally = member("Retri", RETRI), member("Temur", TEMUR)
+        hero.update(job=job, crescendo_charge=MAX_CHARGE, crescendo_choice=move.id, hp=24, mp=0)
+        # The lab previews every Crescendo, so it opens all four unlock tiers.
+        hero.update(crescendo_progress=10**6, researched=[UNLOCKS[job][2]] if job in UNLOCKS else [])
+        ally.update(hp=0 if move.effect == "revive" else 26, mp=0)
+        targets = ENEMIES[:2] if (move.target == "all enemies" or is_plunder) else ENEMIES[:1]
+        rng = _PlunderPreviewRng(outcome_id) if is_plunder else None
+        model = BattleModel([replace(enemy, hp=100) for enemy in targets], party=[hero, ally], rng=rng)
+
+        scene = self.scene
+        scene.crescendo_fx.clear(scene)
+        scene.model = model
+        scene._camera_offset = (0, 0)
+        scene._draw_battlefield(now)
+        if not scene._cast_ability(move, 0):
+            raise RuntimeError(f"Could not preview {move.name}: {model.message}")
+        c.move(scene.TAG, 0, self.TOP)
+        self._begin_playback(now)
+
+    def replay(self, now):
+        _, move = self.MOVES[self.index]
+        if move.rider == "plunder_deep" and self._mount_style is not None:
+            self.plunder_cycle = (self.plunder_cycle + 1) % len(self.PLUNDER_OUTCOMES)
+            self.canvas.delete(self.title, self.counter, self.scene.TAG)
+            self.mount(now, *self._mount_style)
+            return
+        super().replay(now)
+
+    def _draw(self, frame):
+        if frame == self.rendered:
+            return
+        c, scene = self.canvas, self.scene
+        c.move(scene.TAG, 0, -self.TOP)
+        scene._draw_ability_frame(frame * 1000 / self.FPS)
+        c.move(scene.TAG, 0, self.TOP)
+        c.tag_lower(scene.TAG, self.title)
+        c.itemconfigure(self.counter, text=f"Frame {frame + 1:02} / {self.last_frame + 1:02}")
+        self.rendered = frame
+
+
+class RegularAbilityLab(FramePlayer):
+    """Preview reworked regular abilities & magic on a live BattleScene."""
+
+    MOVES = tuple(ABILITY_CUES.items())
     TOP = AnimationLab.TOP
 
     def __init__(self, canvas, font, assets):
@@ -345,29 +505,44 @@ class CrescendoLab(FramePlayer):
         return ceil(self.scene.ability_duration_ms * self.FPS / 1000)
 
     def mount(self, now, font, ink, muted):
-        job, move = self.MOVES[self.index]
+        from research import LESSONS, kit_for
+        move_id, cue = self.MOVES[self.index]
         c = self.canvas
-        self.title = c.create_text(480, 109, text=f"{job} · {move.name}   {self.index + 1}/{len(self.MOVES)}",
+        self.title = c.create_text(480, 109,
+                                   text=f"{cue.job} · {cue.name}   {self.index + 1}/{len(self.MOVES)}",
                                    fill=ink, font=font(22, True))
         self.counter = c.create_text(480, 467, fill=muted, font=font(17))
 
+        pool = LESSONS.get(cue.job, ())
         hero, ally = member("Retri", RETRI), member("Temur", TEMUR)
-        hero.update(job=job, crescendo_charge=MAX_CHARGE, crescendo_choice=move.id, hp=24, mp=0)
-        # The lab previews every Crescendo, so it opens all four unlock tiers.
-        hero.update(crescendo_progress=10**6, researched=[UNLOCKS[job][2]] if job in UNLOCKS else [])
-        ally.update(hp=0 if move.effect == "revive" else 26, mp=0)
-        targets = ENEMIES[:2] if move.target == "all enemies" else ENEMIES[:1]
-        model = BattleModel([replace(enemy, hp=100) for enemy in targets], party=[hero, ally])
+        hero.update(job=cue.job, level=25, hp=26, mp=80, max_mp=80,
+                    researched=[m.id for m in pool])
+        ally.update(hp=26, mp=40, max_mp=60)
+        targets = ENEMIES[:2] if cue.target_kind == "all enemies" else ENEMIES[:1]
+        model = BattleModel([replace(enemy, hp=120) for enemy in targets], party=[hero, ally])
+        lesson = next((m for m in kit_for(cue.job) if m.id == move_id), None) or next((m for m in pool if m.id == move_id), None)
 
         scene = self.scene
         scene.crescendo_fx.clear(scene)
+        scene.ability_fx.clear()
         scene.model = model
         scene._camera_offset = (0, 0)
         scene._draw_battlefield(now)
-        if not scene._cast_ability(move, 0):
-            raise RuntimeError(f"Could not preview {move.name}: {model.message}")
+        if lesson is not None:
+            if lesson.id == "weaver_closing_verse":
+                model.black_thread = (0, 1, 40)
+            if lesson.target == "two enemies":
+                scene.link_first = 0
+                model.target = 1 if len(targets) > 1 else 0
+            scene._cast_ability(lesson, 0)
+        else:
+            on_enemy = cue.target_kind not in ("party", "single ally")
+            fx_targets = ((0, 1) if cue.target_kind in ("party", "all enemies") else (0,))
+            scene.fx_on_enemy = on_enemy
+            scene.fx_ally = 0
+            scene.ability_fx.start(move_id, fx_targets, on_enemy=on_enemy)
         c.move(scene.TAG, 0, self.TOP)
-        self.replay(now)
+        self._begin_playback(now)
 
     def _draw(self, frame):
         if frame == self.rendered:

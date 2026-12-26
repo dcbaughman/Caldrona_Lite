@@ -179,6 +179,22 @@ class WorkingsPlayTests(unittest.TestCase):
         self.assertIsNone(a._departure)
         self.assertTrue(a._can_walk_world(31.5 * TILE, 67.5 * TILE))
 
+    def test_the_door_stays_in_the_wall_once_it_opens(self):
+        a, c, s = self.a, self.a.canvas, self.lw.state
+        door = self.lw.door_item
+        for stage, knocker, image in (("started", True, "selvar-door"), ("rescued", True, "selvar-door-open"),
+                                      ("complete", True, "selvar-door-open")):
+            s["stage"], s["knocker"] = stage, knocker
+            for tile, face in (((31, 69), "up"), ((31, 64), "down"), ((31, 67), "up")):
+                if stage == "started" and tile[1] < 68:
+                    continue
+                self.stand(tile, face)
+                self.lw.render(a.world_camera)
+                self.assertEqual(c.itemcget(door, "state"), "normal", (stage, tile))
+                self.assertEqual(c.itemcget(door, "image"), str(self.lw.images[image]), (stage, tile))
+        # The party is drawn over the open doorway as it walks through.
+        self.assertLess(c.find_all().index(door), c.find_all().index(c.find_withtag("player")[0]))
+
     def test_every_rubbing_binds_the_selvar_analect(self):
         s = self.lw.state
         s["charcoal"] = True

@@ -11,8 +11,7 @@ something it can see, that no tree stands where it can walk, and that the woods 
   back to front (darker deeper in, their tips up in front of the cliffs, leaning out over the
   river's banks where it runs out through the trees), their soft shade on the grass to the lower
   right, the old trail east as a faint worn track that starts two tiles off the road, the trail
-  running on into the dark under the trees, the watch's fence across it where it meets the trees
-  (Korward's own cordon posts, `assets/grassland/cordon-rail.png`, with a notice nailed to it), and
+  running on into the dark under the trees past where the watch's fence stands, and
   the waystone at the fork with its chalked arrow west to Windehus. The pines are Windehus's own (`prepare_town_tiles.pine`,
   the same three greens), so the field and the town are one country. Nothing solid is drawn on a
   tile the party can walk.
@@ -22,17 +21,20 @@ something it can see, that no tree stands where it can walk, and that the woods 
 Each mark on the map can come off it, and every part of the game copes:
 
 - **The old trail east** waits behind the watch's fence (`F`), and the sentry in `sentry.py` walks
-  the tree line beside it. Turn the `F` and the `-` after it into `=`, and run
-  `python prepare_woods.py`: the fence is gone, the track runs on, and the notice and Retri's line
-  at the fence go with it. Move or remove the sentry too. Give the trail's far end somewhere to go, the way `grassland.py` hands the
-  party to Windehus at the top of the town road.
-- **Opening it with the story** (say once Windehus is done) rather than for every save: draw the
-  fence and the dark stretch of trail as their own picture instead of into `cover.png`, and take
-  `TRAIL_FENCE` and `TRAIL_UNDER_TREES` out of the field's floor only while a story flag is unset,
-  the way Korward's gate uses `cordon_open`. That is worth doing when the land beyond is built.
+  the tree line beside it. The fence is its own picture: `trail-fence.png` (Korward's own cordon
+  posts, `assets/grassland/cordon-rail.png`, with a notice nailed to it) shut across the trail, and
+  `trail-fence-open.png`, the same panel stood against the trees beside the mouth. Once Temur's
+  father has sent Retri and Temur after the red Call Stone, the sentry opens it with the story
+  (`east_trail_open`): through the fence and a step on (`woods.TRAIL_INSIDE`) is then ground, and
+  the step after that (`woods.TRAIL_EAST`) goes on into the East Woods (`towpath.py`,
+  `assets/towpath/ART.md`). Both pictures come from `prepare_woods.py`.
 - **A new clearing or path** anywhere else: turn its `T` into `.` (grass) or `=` (track). The trees
   round it redraw themselves to the new edge.
 - **The waystone** (`S`) can be moved to wherever a fork needs one; its words are in
   `_interact_woods` in `Caldrona_Lite.py`.
 - Keep a tile of open ground between the trees and every road, fence and ruin, as the tests ask, so
   there is always a way round them.
+
+Between the trunks here, on the towpath, in the Hushwood and round Windehus the green is `undergrowth()` in
+`prepare_woods.py`: deep green, with a little of the bluer and mossier greens drifting through it. After changing
+it run `prepare_woods.py`, `prepare_towpath.py`, `prepare_hushwood.py` and `prepare_town_tiles.py`.

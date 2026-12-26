@@ -15,7 +15,7 @@ the shadow side like the rest of Caldrona. The grass is the overworld's own
 Corner masks: bit 1 top-left, 2 top-right, 4 bottom-left, 8 bottom-right corner paved.
 Run with the project venv (pygame):  python prepare_town_tiles.py
 """
-from math import asin, atan2, cos, pi, sin, sqrt
+from math import asin, atan2, cos, hypot, pi, sin, sqrt
 from pathlib import Path
 import json
 import random
@@ -661,27 +661,161 @@ def fence_gate():
     return s
 
 
+# The garden walls' own stones, by course: (the row they start on, their height, where each one ends).
+# Each course fills the 16 px tile exactly, so a run of wall repeats without a seam.
+WALL_COURSES = ((6, 4, (5, 11, 16)), (10, 3, (3, 8, 13, 19)))
+
+
 def low_wall(end):
-    """A dry-stone garden wall, about knee high, mossy along the top."""
+    """A dry-stone garden wall, waist high, seen from the front: flat coping stones along the top, lit,
+    over a course of rubble in its own shade, with moss in the joints."""
     s = surface(16, 16)
     left = 1 if end in ("l", "solo") else 0
     right = 15 if end in ("r", "solo") else 16
-    for course, y0 in enumerate((7, 11)):
-        x = left - (2 if course else 0)
-        while x < right:
-            w = 3 + int(noise(x, course, 91) * 3)
-            for y in range(y0, y0 + 4):
-                for xx in range(max(left, x), min(right, x + w)):
-                    if (xx == x or xx == x + w - 1) and y in (y0, y0 + 3):
+    for x in range(left, right):                                   # the coping: long flat stones
+        joint = x in (7, 15)
+        for y, tone in ((3, 5.0), (4, 4.3), (5, 2.6)):
+            s.set_at((x, y), ramp(FLAG, tone - joint * 1.6 + (noise(x // 3, y, 95) - .5) * .6))
+    for course, (y0, tall, ends) in enumerate(WALL_COURSES):
+        start = 0
+        for n, stop in enumerate(ends):
+            for y in range(y0, y0 + tall):
+                for x in range(start, stop):
+                    xx = x % 16
+                    if not left <= xx < right:
                         continue
-                    top = y == y0
-                    tone = 2.4 + noise(x, course, 92) * 1.2 + top * 1.0 - (y == y0 + 3) * .9 - (xx == x + w - 1) * .5
-                    s.set_at((xx, y), ramp(WALL, tone))
-            x += w
+                    seam = x == stop - 1 or y == y0 + tall - 1
+                    tone = (.7 if seam else 2.5 + noise(n, course, 92) * 1.3 + (y == y0 and course) * .5
+                            - (y == y0 and not course) * .9)
+                    s.set_at((xx, y), ramp(FLAG, tone))
+            start = stop
     for x in range(left, right):
-        if noise(x, 0, 93) > .45:
-            s.set_at((x, 7), MOSS[2] if noise(x, 1, 93) > .5 else MOSS[1])
+        if noise(x, 0, 93) > .72:
+            s.set_at((x, 3), MOSS[2])
+        if noise(x, 2, 93) > .7:
+            s.set_at((x, 9), MOSS[1])
+        if noise(x, 3, 93) > .55:
+            put(s, x, 13, TUFT[int(noise(x, 4, 93) * 2.9)])
     soft_outline(s)
+    return s
+
+
+def low_wall_v():
+    """The same wall running north to south, seen from above: its coping stones end to end, lit along
+    their west edge."""
+    s = surface(16, 16)
+    for y in range(16):
+        joint = y in (6, 15)
+        for x in range(5, 12):
+            tone = 3.9 if x == 5 else 3.1 if x < 9 else 2.3 if x < 11 else 1.2
+            s.set_at((x, y), ramp(FLAG, tone - joint * 1.3 + (noise(x, y // 3, 96) - .5) * .7))
+        if noise(y, 5, 93) > .6:
+            s.set_at((6, y), MOSS[1])
+        put(s, 12, y, SHADE)
+        put(s, 13, y, SHADE)
+    for y in range(16):                                            # dark down its sides, open at both ends
+        s.set_at((4, y), INK)
+        s.set_at((12, y), INK)
+    return s
+
+
+def low_wall_corner(end):
+    """An end of the front wall with a side wall running into the back of it."""
+    s, side = low_wall(end), low_wall_v()
+    for y in range(3):
+        for x in range(4, 14):
+            s.set_at((x, y), side.get_at((x, y)))
+    return s
+
+
+def hedge(end):
+    """A clipped hedge: a flat top of small leaves in the light, its front in shade."""
+    s = surface(16, 16)
+    left = 1 if end in ("l", "solo") else 0
+    right = 15 if end in ("r", "solo") else 16
+    for y in range(16):
+        for x in range(left, right):
+            if y == 0 and noise(x, 0, 97) > .5:
+                continue
+            leaf = noise(x // 2, (y + x % 2) // 2, 98)
+            tone = 2.2 + leaf * 2.0 + (y < 3) * .9 - max(0, y - 9) * .3
+            if noise(x, y, 99) > .84:
+                tone -= 1.3
+            s.set_at((x, y), ramp(BUSH, tone))
+    soft_outline(s)
+    return s
+
+
+def gatepost():
+    """One of the pair where the road leaves town: a square pier of the walls' stone under a cap, with
+    an iron ring for a rope nobody has tied across in years."""
+    s = surface(16, 32)
+    ground_shadow(s, 10, 29.4, 7, 2)
+    for y in range(8, 30):
+        course = (y - 8) // 5
+        for x in range(3, 13):
+            seam = (y - 8) % 5 == 4 or (x == (7 if course % 2 else 9) and y < 29)
+            tone = 3.6 - (x - 3) * .22 + noise(x // 4, course, 101) * .8 - seam * 1.7
+            s.set_at((x, y), ramp(FLAG, tone))
+    for y in range(4, 8):                                          # the cap, wider than the pier
+        for x in range(1, 15):
+            if y == 4 and x in (1, 14):
+                continue
+            s.set_at((x, y), ramp(FLAG, 5.2 - (x - 1) * .1 - (y - 4) * .9))
+    for y in range(1, 4):                                          # a ball on top
+        for x in range(5, 11):
+            if (x - 7.5) ** 2 / 7.5 + (y - 2.6) ** 2 / 3 <= 1:
+                s.set_at((x, y), ramp(FLAG, 4.6 - (x - 5) * .4 - (y - 1) * .3))
+    for x, y in ((6, 16), (9, 16), (6, 17), (9, 17), (7, 18), (8, 18), (7, 15), (8, 15)):
+        s.set_at((x, y), IRON[2] if y < 17 else IRON[1])
+    for x in range(3, 13):
+        if noise(x, 6, 93) > .5:
+            s.set_at((x, 29), MOSS[1])
+    soft_outline(s)
+    return s
+
+
+def garden_bed(kind):
+    """One tile of the bakery's garden: dug earth in furrows that run on into the next tile, planted
+    with cabbages, herbs, or beans climbing their poles."""
+    tall = 16 if kind == "beans" else 0
+    s = surface(16, 16 + tall)
+    for y in range(16):
+        for x in range(16):
+            furrow = y % 5
+            tone = 1.6 + (furrow == 1) * 1.2 + (furrow == 2) * .6 - (furrow == 4) * .9 + (noise(x, y, 103) - .5) * .9
+            if (y == 0 and noise(x, 1, 104) > .5) or (y == 15 and noise(x, 2, 104) > .6):
+                continue                                           # crumbling at its edges
+            s.set_at((x, y + tall), ramp(DIRT, tone - .6))
+    if kind == "cabbage":
+        for cx, cy in ((3, 4), (11, 4), (3, 11), (11, 11)):
+            for y in range(cy - 3, cy + 4):
+                for x in range(cx - 3, cx + 5):
+                    d = hypot((x - cx - .5) / 3.6, (y - cy) / 3.1)
+                    if d > 1 or not 0 <= x < 16 or not 0 <= y < 16:
+                        continue
+                    leaf = .7 if (x - cx + y - cy) % 3 == 0 else 0
+                    s.set_at((x, y), ramp(BUSH, 5.0 - d * 2.6 - (x - cx) * .22 - leaf) if d < .86 else BUSH[0])
+    elif kind == "herbs":
+        for row, y0 in enumerate((3, 8, 13)):
+            for x in range(1, 15):
+                if (x + row) % 5 == 4:
+                    continue
+                for y in range(y0 - 2, y0 + 1):
+                    if noise(x, y, 105) > .2:
+                        s.set_at((x, y), ramp(BUSH, 4.4 - (y - y0 + 2) * 1.2 + noise(x, y, 106) * 1.2))
+                if row != 1 and noise(x, row, 109) > .55:
+                    s.set_at((x, y0 - 2), BLOOMS[2 if row else 3])
+    else:
+        for x0 in (2, 7, 12):                                      # poles, tied at the top, beans up them
+            for y in range(2, 28):
+                s.set_at((x0, y), ramp(WOOD, 4.4 if y % 6 else 2.6))
+                for dx in (-2, -1, 1, 2):
+                    x = x0 + dx
+                    if 0 <= x < 16 and y > 4 and noise(x, y // 2, 110) > .3 + (abs(dx) == 2) * .3 + (y < 9) * .2:
+                        s.set_at((x, y), ramp(BUSH, 3.4 + noise(x, y, 111) * 1.8 - (dx > 0) * 1.0))
+                if y > 7 and noise(x0, y, 112) > .8:
+                    s.set_at((min(15, x0 + 1), y), (214, 78, 60))
     return s
 
 
@@ -2472,7 +2606,12 @@ def pieces():
     for end in ("l", "m", "r", "solo"):
         out[f"fence-{end}"] = fence_h(end)
         out[f"lowwall-{end}"] = low_wall(end)
+        out[f"hedge-{end}"] = hedge(end)
     out["fence-v"], out["fence-gate"] = fence_v(), fence_gate()
+    out["lowwall-v"], out["gatepost"] = low_wall_v(), gatepost()
+    out["lowwall-corner-l"], out["lowwall-corner-r"] = low_wall_corner("l"), low_wall_corner("r")
+    for kind in ("cabbage", "beans", "herbs"):
+        out[f"bed-{kind}"] = garden_bed(kind)
     for name, spec in BUILDINGS.items():
         stooped = name in windehus.STOOPS
         steps = windehus.STOOPS if stooped else windehus.DOORSTEPS
@@ -2527,19 +2666,22 @@ def pack(images, width=512):
 def town_ground(atlas, spots):
     """Windehus's flat layer: grass, paving, lifted slabs, walls, stairs and shade."""
     sheets = {name: pygame.image.load(str(OUT / f"ground-{name}.png")) for name in windehus.PAVINGS}
-    grass = [pygame.image.load(str(ASSETS / "grassland" / f"meadow{i}.png")) for i in range(6)]
+    meadow = pygame.image.load(str(ASSETS / "grassland" / "meadow.png"))       # prepare_meadow.py's; it repeats
     sizes = {name: (w, h) for name, (x, y, w, h) in spots.items()}
     tile = windehus.TILE
     ground = pygame.Surface((windehus.WIDTH * tile, windehus.HEIGHT * tile))
+    for y in range(0, ground.get_height(), meadow.get_height()):
+        for x in range(0, ground.get_width(), meadow.get_width()):
+            ground.blit(meadow, (x, y))
     for op in windehus.ground_ops(sizes):
-        if op[0] == "grass":
-            ground.blit(grass[op[1]], op[2:4])
-        elif op[0] == "paving":
+        if op[0] == "paving":
             _, paving, mask, sub, px, py = op
             ground.blit(sheets[paving], (px, py), (mask * tile, sub * tile, tile, tile))
         else:
             _, name, px, py = op
             ground.blit(atlas, (px, py), spots[name])
+    import prepare_town_edges                    # it borrows the fields' trees, which are drawn with this module
+    prepare_town_edges.plant(ground)
     return ground
 
 

@@ -26,3 +26,14 @@ same 16-pixel grid.
 | Ashmane Wolf | Game asset design, ORIGINAL classic retro 16-bit RPG native low resolution pixel art battle sprite, single Ashmane wolf, shaggy dark slate fur, thorned rust-orange mane tips, restrained russet accents at shoulder and ear, braced on four legs in a low three-quarter prowl aimed towards SCREEN RIGHT. Inspired by the attached creature's colors only. Deliberate hard edged pixel clusters, limited palette, strong readable outline, designed to reduce to 64x56. Centered with margin on genuinely transparent background, no base or text. |
 | Torshield Ram | Game asset design, ORIGINAL classic retro 16-bit RPG low resolution pixel art battle sprite, single stocky Torshield Ram, curled sandstone horns, dark moss-green and charcoal rocky wool, broad shoulders and four short black hooves, braced facing SCREEN RIGHT in a three-quarter view. Clear silhouette distinct from a wolf and an insect. Limited olive, slate, ochre and off-white palette; chunky pixel clusters, hard edges, designed to reduce to 56x48. Transparent backdrop, full body centered with safe margin, no text or props. |
 | Sunrest battle stage | Original retro 16-bit JRPG side-view battle stage with airy widescreen composition, aspect ratio 3:1, Sunrest grasslands mountain pass, green and ochre grass underfoot, cool slate geology and distant rolling western ridge in the upper third, pale cool sky, warm muted colors, crisp coarse pixel clusters, understated, no characters, no buildings, no text, foreground open flat grassy battlefield for overlaying sprites. Landscape. |
+
+## The ground
+
+`meadow.png` (512 × 512, seamless, larger than the screen) and `fields.png` (the whole field, with its roads)
+are painted by `prepare_meadow.py`, which also paints `assets/opening-trail/ground.png`. The grass is cut from
+`meadow0.png` to `meadow5.png`: small scraps of their plain grass are quilted together, and the clumps, dashes and
+flowers from their middles are strewn, so nothing lines up with the 16 px grid. Edit those tiles to change the
+grass itself, or the painter to change how it is spread. The game no longer draws the tiles one by one, nor
+`road*.png` and `road-edge-*.png`: every road is Windehus's dirt (`prepare_town_tiles.dirt_texture`).
+
+After changing the meadow run `prepare_meadow.py`, then `prepare_town_tiles.py`, which bakes the town on it.

@@ -9,7 +9,7 @@ import test_battle_ui
 class TierAnimationTests(unittest.TestCase):
     def test_strength_grows_across_tiers(self):
         lessons={x.id:x for x in LESSONS['Seer']}
-        variants=[lesson_variant(lessons['seer_'+name],{'job':'Seer'}) for name in ('gale','echo_glass','dream_tide','astral_flood')]
+        variants=[lesson_variant(lessons['seer_'+name],{'job':'Seer'}) for name in ('mist_ray','echo_glass','dream_tide','astral_flood')]
         self.assertEqual([v.tier for v in variants],[1,2,3,4])
         self.assertEqual([v.camera_shake for v in variants],[0,2,4,6])
         self.assertTrue(all(a.total_ms < b.total_ms for a,b in zip(variants,variants[1:])))

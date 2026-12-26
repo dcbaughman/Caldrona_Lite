@@ -153,7 +153,6 @@ class TownTilesetTests(unittest.TestCase):
 
     def test_the_test_town_draws_only_known_pieces_inside_the_map(self):
         ops = w.draw_ops(self.sizes)
-        self.assertEqual(sum(op[0] == "grass" for op in ops), w.WIDTH * w.HEIGHT)
         for op in ops:
             if op[0] == "paving":
                 _, paving, mask, sub, px, py = op
@@ -233,7 +232,7 @@ class TownWalkTests(unittest.TestCase):
             if name in steps:
                 self.assertTrue((tx + steps[name], bottom + 1) in self.floor, name)
         # A tree's canopy hangs over open ground the party can walk behind.
-        self.assertTrue((12, 31) in self.floor and (12, 30) in self.floor)
+        self.assertTrue((22, 9) in self.floor and (22, 8) in self.floor)
         # The mill stands on its tower and the gear at its foot; the lane before it is open.
         self.assertTrue({(x, 11) for x in range(28, 35)}.isdisjoint(self.floor))
         self.assertTrue({(x, 12) for x in range(27, 36)} <= self.floor)
@@ -251,6 +250,27 @@ class TownWalkTests(unittest.TestCase):
         for x in w.ROAD_OUT:
             self.assertEqual(w.GROUND[w.HEIGHT - 1][x], "d")
             self.assertIn((x, w.HEIGHT - 1), self.floor)
+
+    def test_the_town_has_no_edge_the_party_can_walk_up_to(self):
+        queue, seen = deque([w.ARRIVAL]), {w.ARRIVAL}
+        while queue:
+            x, y = queue.popleft()
+            for t in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if t in self.floor and t not in seen:
+                    seen.add(t)
+                    queue.append(t)
+        rim = {(x, y) for x, y in seen if x in (0, w.WIDTH - 1) or y in (0, w.HEIGHT - 1)}
+        self.assertEqual(rim, {(x, w.HEIGHT - 1) for x in w.ROAD_OUT})
+        # Whatever stops them there is something to see: trees, a wall, the hedge.
+        for x in range(w.WIDTH):
+            for y in range(w.HEIGHT):
+                if (x in (0, w.WIDTH - 1) or y in (0, w.HEIGHT - 1)) and (x, y) not in rim:
+                    self.assertTrue((x, y) in w.WOODS or w.tile_code(x, y), (x, y))
+
+    def test_the_wood_keeps_off_everything_that_was_built(self):
+        self.assertFalse(w.WOODS & self.floor)
+        for x, y in w.WOODS:
+            self.assertEqual((w.GROUND[y][x], w.STRUCT[y][x]), (".", None), (x, y))
 
     def test_things_stand_back_to_front(self):
         things = w.things(self.sizes)

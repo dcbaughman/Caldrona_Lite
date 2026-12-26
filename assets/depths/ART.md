@@ -16,6 +16,10 @@ Stone and the silk wall are all drawn there as text).
   breathing. Each clutch keeps its own beat.
 - `light-<frame>.png` is the party's warm light, three frames of flicker.
 - `heart-web.png` is the silk curtain across the way to Noktakoro until Den Mother falls.
+- `soldier-<frame>.png` is the dead soldier in the corner of the Feeding Tunnels, two tiles wide, with
+  the shabti in his ribs catching the light; `soldier-taken.png` is him without it. `prepare_shabti.py`
+  draws these and the figure's icon, `assets/items/story/shabti.png`. His shield, helm and spear are
+  the ones by the shrine, in the cover.
 
 Props are shaded in steps of their own short colour ramps and dithered, so the palette stays small.
 These are first versions, drawn by code; hand-drawn replacements can take their place file for file.

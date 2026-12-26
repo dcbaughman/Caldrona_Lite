@@ -8,6 +8,7 @@ Feeding Tunnels with the shrine, a quiet tunnel down to the Brood Chamber, and N
     g  the Silk Gallery         o  egg sacs, q  a small clutch tucked in a corner
     h  the Hatchery             c  a lockbox (whose is told by the room it is in)
     f  the Feeding Tunnels      S  the shrine
+    d  a dead soldier, two tiles of him (shabti.py)
     b  the Brood Chamber        N  Den Mother's nest (the bottom-left of her two by two), n  the rest of it
     s  Noktakoro                K  the Black Stone, k  the rock either side of it
                                 H  the silk across the way to Noktakoro, until Den Mother falls
@@ -38,7 +39,7 @@ DEN_MAP = (
     "############################...#########",
     "######################hhhhhhhhhhhhhhhh##",
     "######################hhhhhhhhhhhhhhhh##",
-    "###offfffffffqf#######hhhhhhhhhhhhhhhh##",
+    "###ofddffffffqf#######hhhhhhhhhhhhhhhh##",
     "###ffffffffffff#######hhohohhhhhhohohh##",
     "###ffffffffffff#######hhhhhhhhhhhhhhhh##",
     "###ffffffffffff.......hhhhhhhhhhhhhhhc##",
@@ -77,7 +78,7 @@ DEN_MAP = (
     "########################################",
 )
 ROOM_LETTERS = "eghfbs.,"
-PROPS = "oqcSNnKkH"
+PROPS = "oqcdSNnKkH"
 
 
 def _read_map():
@@ -126,6 +127,8 @@ DEN_DOOR, DEN_APPROACH, DEN_ENTRY = (55, 26), (55, 27), (55, 25)
 DEN_NEST, DEN_STONE = _one("N"), _one("K")
 DEN_STONE_TILES = _marked("Kk")
 DEN_SHRINE = _one("S")
+DEN_SOLDIER = tuple(sorted(_marked("d")))
+DEN_GEAR = (DEN_SHRINE[0] + 3, DEN_SHRINE[1] + 2)    # where he dropped his shield, drawn into the lair's cover
 DEN_HEART_GATE = _one("H")
 DEN_SILK_WALLS = (DEN_HEART_GATE,)                 # gives way when Den Mother falls
 _LOCKBOXES = {

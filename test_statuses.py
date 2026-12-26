@@ -153,8 +153,8 @@ class StatusSceneTests(unittest.TestCase):
     def test_remedy_item_scrolling_and_status_labels(self):
         m=BattleModel(ENEMIES[0],party=[hero()],supplies={'Remedy':1});self.scene.start(m,0)
         m.statuses.apply(('party',0),'silence');self.scene.draw_status()
-        labels=[self.a.canvas.itemcget(i,'text') for i in self.a.canvas.find_withtag('battle_status_labels')]
-        self.assertTrue(any('SIL' in x for x in labels))
+        shown=set(self.a.canvas.find_withtag('battle_status_labels'))
+        self.assertTrue(shown&set(self.a.canvas.find_withtag('move_icon_silence')))
         self.scene.selection=2;self.scene.confirm(0)
         self.scene.selection=m.item_names().index('Remedy');self.scene.draw_status()
         for i in self.a.canvas.find_withtag(self.scene.DYNAMIC):

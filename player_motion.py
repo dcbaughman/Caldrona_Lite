@@ -13,7 +13,10 @@ from sword_layers import SWORDS, SwordLayers
 
 PROFILE_JOBS = ("unbound", *(job.lower() for job in OUTFIT_JOBS))
 BODY_SLOTS = (*range(19), 46)
-PROFILE_HEROES = ("retri", "temur")
+PROFILE_HEROES = ("retri", "temur", "seren", "rando", "larvel")
+# Heroes with one costume whatever their class, and their own one-column pose sheet
+# (party-profiles/<name>-poses.png) instead of a column in poses.png.
+ONE_COSTUME = {"seren": "seer", "rando": "sollers", "larvel": "warden"}
 CELL_W, CELL_H = 80, 40
 PAD_X = (CELL_W - 48) // 2
 STYLES = (
@@ -163,6 +166,7 @@ class PlayerMotionArt:
         job = (current_job({"job": job}) or "unbound").lower()
         if job not in PROFILE_JOBS:
             job = "unbound"
+        job = ONE_COSTUME.get(name, job)
         if name in PROFILE_HEROES and 19 <= slot < 46:
             if weapon not in SWORDS:
                 weapon = "training_sword"
@@ -179,7 +183,11 @@ class PlayerMotionArt:
         key = "profile", name, job, slot, full
         if key not in self.frames:
             # Load only the compact pose sheet until this costume performs an action.
-            if not full and slot in BODY_SLOTS:
+            if not full and slot in BODY_SLOTS and name in ONE_COSTUME:
+                sheet = f"{name}-poses"
+                w = h = 32
+                x, y = 0, BODY_SLOTS.index(slot) * h
+            elif not full and slot in BODY_SLOTS:
                 sheet = "poses"
                 w = h = 32
                 x = PROFILE_JOBS.index(job) * w

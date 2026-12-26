@@ -9,7 +9,7 @@ from battle import (BattleModel, BattleScene, ENEMIES, GRASSLAND_ENEMIES, SHALEH
                     VetchBattle, SumpmawBattle)
 from classes import BLUE_STONE, bind_job
 from display_settings import ScaledCanvas
-from research import initialize_research, kit_for
+from research import initialize_research, moves_for
 from stats import RETRI, TEMUR, grow, member, restore_party
 
 
@@ -35,7 +35,7 @@ def practice_battle(number):
         grow(person, 1, level)
         person["level"] = level
         initialize_research(person)
-        person["researched"] = [move.id for move in kit_for(job) if move.level <= level]
+        person["researched"] = [move.id for move in moves_for(job) if move.level <= level]
     args = dict(party=[retri, temur], level=level, supplies=supplies)
     if number == 3:
         return BattleModel(GRASSLAND_ENEMIES, **args)

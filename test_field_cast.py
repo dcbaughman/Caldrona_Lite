@@ -1,6 +1,8 @@
 """Asset checks that complement viewing the cast in motion and in dialogue."""
 import tkinter as tk
 import unittest
+
+import pygame
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -8,6 +10,7 @@ from classes import OUTFIT_JOBS
 from field_actors import STEP_BEATS, HEIGHT, PHASES, STEP_SECONDS, stack, stand, walk_frame
 from prepare_field_cast import EYES, build
 from dialogue import DialogueBox, portrait_icon
+from display_settings import ScaledCanvas
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 NAMES = "retri temur miller branto korward larvel rando hesk theo merren".split()
@@ -32,7 +35,7 @@ class FieldArtTests(unittest.TestCase):
 
     def test_party_miniatures(self):
         box = DialogueBox(None, self.root, None)
-        for hero in ("retri", "temur"):
+        for hero in ("retri", "temur", "seren"):
             image = box.portrait(ASSETS / "portraits/cast" / f"{hero}.png", None)
             for factor, side in ((2, 64), (6, 22)):
                 icon = portrait_icon(image, factor)
@@ -77,13 +80,16 @@ class FieldArtTests(unittest.TestCase):
 
     def test_field_cast(self):
         names = NAMES + ["crew0", "crew1", "crew2", "vetch", "dreg0", "dreg1"]
+        names += ["innkeep", "bartender", "shopkeeper_m", "shopkeeper_f", "quest_giver"]
         names += [hero + "-" + job.lower() for hero in NAMES[:2] for job in OUTFIT_JOBS]
         with TemporaryDirectory() as tmp:
             build(Path(tmp))
             for name in names:
                 with self.subTest(name=name):
                     path = ASSETS / "field-cast" / f"{name}.png"
-                    self.assertEqual(path.read_bytes(), (Path(tmp) / path.name).read_bytes())
+                    # Pixels, not bytes: another Python packs the same picture into a different file.
+                    kept, fresh = (pygame.image.load(str(sheet)) for sheet in (path, Path(tmp) / path.name))
+                    self.assertEqual(pygame.image.tobytes(kept, "RGBA"), pygame.image.tobytes(fresh, "RGBA"))
                     atlas = tk.PhotoImage(master=self.root, file=str(path))
                     self.assertEqual((atlas.width(), atlas.height()), (144, 4 * HEIGHT))
                     for y in range(0, 4 * HEIGHT, HEIGHT):
@@ -139,7 +145,7 @@ class FieldMovementTests(unittest.TestCase):
         self.addCleanup(self.game.tearDown)
         self.a = self.game.app
 
-    def test_tap_plays_every_beat_once_and_follower_turns_its_own_corner(self):
+    def test_a_tap_glides_one_tile_and_the_follower_turns_its_own_corner(self):
         from unittest.mock import Mock, patch
         from stats import TEMUR, member
         from Caldrona_Lite import SCALE
@@ -148,10 +154,12 @@ class FieldMovementTests(unittest.TestCase):
         a._recruit(member("Temur", TEMUR))
         a._update_world()
         a.encounters.step = Mock(return_value=False)
+        pixel = 12 / (SCALE * a.canvas.scale_units)
         start = a.x, a.y
         with patch("Caldrona_Lite.time.monotonic") as now:
             for step, direction in enumerate(("right", "up")):
                 t = 100 + step
+                behind = a.field_followers["temur"][2][:2]
                 a.keys = {direction}
                 now.return_value = t
                 self.game.tick()
@@ -163,52 +171,132 @@ class FieldMovementTests(unittest.TestCase):
                 if step:
                     self.assertEqual(pos[2], "right")
                 for beat in range(STEP_BEATS):
-                    now.return_value = t + (beat + .25) * STEP_SECONDS / STEP_BEATS
+                    done = (beat + .25) / STEP_BEATS
+                    now.return_value = t + done * STEP_SECONDS
                     self.game.tick()
-                    self.assertEqual((a.x, a.y), goal)
+                    self.assertEqual((a.x, a.y), goal)              # they count as there from the first moment
                     self.assertEqual(a.walk_frame, walk_frame(beat))
                     for item, who, face in ((a.player_item, "Retri", direction), (follower, "Temur", pos[2])):
                         picture = a.world_frames[who][face][walk_frame(beat)]
                         self.assertEqual(a.canvas.itemcget(item, "image"), str(a.canvas._image(picture)))
-                    point = goal
-                    screen = [a.canvas._value((v-c)*SCALE) for v, c in zip(point, a.world_camera)]
-                    self.assertEqual(a.canvas.coords(a.player_item), screen)
-                    if step:
-                        fx = start[0]
-                        self.assertEqual(a.canvas.coords(follower)[0], a.canvas._value((fx-a.world_camera[0])*SCALE))
+                    drawn = {item: (x, y) for x, y, item in a.field_walkers}
+                    for item, origin, end in ((a.player_item, start, goal), (follower, behind, start)):
+                        for axis in range(2):                       # and are drawn part of the way over
+                            self.assertAlmostEqual(drawn[item][axis], origin[axis] + (end[axis] - origin[axis]) * done, delta=pixel)
+                        screen = [a.canvas._value((v-c)*SCALE) for v, c in zip(drawn[item], a.world_camera)]
+                        self.assertEqual(a.canvas.coords(item), screen)
+                    self.assertEqual(a.encounters.step.call_count, step)
                 now.return_value = t + STEP_SECONDS + .01
                 self.game.tick()
                 self.assertIsNone(a.field_step)
                 self.assertEqual(a.walk_frame, 0)
-                self.assertEqual(a.encounters.step.call_count, step+1)
+                self.assertEqual(a.field_walkers[0][:2], goal)
+                self.assertEqual(a.encounters.step.call_count, step+1)      # what a tile holds waits till they arrive
                 start = goal
 
-    def test_holding_a_direction_continues_on_the_other_foot_and_release_finishes_the_tile(self):
+    def test_held_walking_keeps_one_even_pace_across_the_tiles_and_release_finishes_the_tile(self):
         from unittest.mock import Mock, patch
+        from Caldrona_Lite import SCALE
         a = self.a
         a.encounters.step = Mock(return_value=False)
         origin = a.x, a.y
+        pixel = 12 / (SCALE * a.canvas.scale_units)
+        self.assertEqual(STEP_SECONDS, .135)
         a.keys = {"right"}
         with patch("Caldrona_Lite.time.monotonic") as now:
-            for tile in range(2):
-                self.assertEqual(STEP_SECONDS, .135)
-                t = 100 + tile * (STEP_SECONDS + .001)
-                for beat in range(STEP_BEATS):
-                    now.return_value = t + beat * STEP_SECONDS / STEP_BEATS
-                    self.game.tick()
-                    n = tile * STEP_BEATS + beat
-                    self.assertEqual(a.walk_frame, walk_frame(n))
-                    self.assertEqual(a.field_walkers[0][:2], (origin[0]+16*(tile+1), origin[1]))
-                    self.assertEqual(a._world_tile(), (int(origin[0] // 16)+tile+1, int(origin[1] // 16)))
-                    if tile == 1 and beat == 3:
-                        a.keys.clear()
+            for frame in range(24):                                 # nearly three tiles at sixty frames a second
+                gone = frame / 60
+                now.return_value = 100 + gone
+                self.game.tick()
+                self.assertAlmostEqual(a.field_walkers[0][0], origin[0] + 16 * gone / STEP_SECONDS, delta=pixel, msg=frame)
+                self.assertEqual(a.walk_frame, walk_frame(int(gone * STEP_BEATS / STEP_SECONDS + 1e-8)))
+                self.assertEqual(a._world_tile(), (int(origin[0] // 16) + int(gone / STEP_SECONDS) + 1, int(origin[1] // 16)))
+            a.keys.clear()
             now.return_value = 101
             self.game.tick()
-            self.assertEqual(a.field_walkers[0][:2], (origin[0]+32, origin[1]))
+            self.assertEqual(a.field_walkers[0][:2], (origin[0]+48, origin[1]))
             self.assertEqual(a.walk_frame, 0)
-            self.assertEqual(a.encounters.step.call_count, 2)
+            self.assertEqual(a.encounters.step.call_count, 3)
 
-    def test_trail_stops_at_rest_and_cannot_walk_through_branto(self):
+    def test_the_ground_and_what_stands_on_it_scroll_together(self):
+        """Every tile of the way, whatever the size of the window: nothing shivers against the ground."""
+        from unittest.mock import Mock, patch
+        a = self.a
+        a.encounters.step = Mock(return_value=False)
+        sizes = []                                                  # the canvas may still be showing the last size's
+        for units in (12, 16, 24):
+            a.canvas.scale_units = units
+            sizes.append(a.canvas._images)
+            a.canvas._images = {}
+            a._update_world(force=True)
+            apart = set()
+            a.keys = {"right"}
+            with patch("Caldrona_Lite.time.monotonic") as now:
+                for frame in range(20):
+                    now.return_value = 200 + units * 10 + frame / 60
+                    self.game.tick()
+                    key, block = next(iter(a.chunk_items.items()))
+                    chest = a.canvas.coords(a.chest_item)[0]
+                    apart.add((round(chest - a.canvas.coords(block)[0] + key[0] * 384 * units / 12, 3)))
+                a.keys.clear()
+                now.return_value += 1
+                self.game.tick()
+            self.assertEqual(len(apart), 1, (units, apart))
+
+    def test_a_button_pressed_between_two_tiles_is_answered_on_the_next(self):
+        from unittest.mock import Mock, patch
+        a = self.a
+        a.encounters.step = Mock(return_value=False)
+        with patch("Caldrona_Lite.time.monotonic") as now:
+            now.return_value = 100
+            a.keys = {"right"}
+            self.game.tick()
+            a.keys.clear()
+            now.return_value = 100.05
+            self.game.tick()
+            a._toggle_game_menu()
+            self.assertFalse(a.game_menu.active)
+            self.assertIsNotNone(a.field_step)
+            now.return_value = 100.2
+            self.game.tick()
+            self.assertIsNone(a.field_step)
+            self.assertTrue(a.game_menu.active)
+
+    def test_the_map_ahead_is_painted_before_it_comes_into_view(self):
+        a = self.a
+        a.grass_intro_seen = True
+        a._change_area(True)
+        a.dialogue.clear()
+        a.x, a.y = 27.5 * 16, 14.5 * 16
+        a._update_world(force=True)
+        soon = a._view_chunks(a.world_camera, 48)
+        self.assertGreater(len(soon), len(a._view_chunks(a.world_camera)))
+        for _ in range(len(soon)):
+            self.game.tick()
+        self.assertLessEqual(soon, set(a.chunk_cache))
+        kept = len(a.canvas._images)
+        a.chunk_cache.clear()                                       # and let go of when the party leaves
+        self.assertLessEqual(len(a.canvas._images), kept)
+
+    def test_the_map_is_the_same_picture_whichever_way_it_is_enlarged(self):
+        a = self.a
+        a.grass_intro_seen = True
+        a._change_area(True)
+        a.dialogue.clear()
+        a.x, a.y = 27.5 * 16, 14.5 * 16
+        a._update_world(force=True)
+        photo = next(iter(a.chunk_cache.values()))
+        looks = lambda picture: picture.tk.call(picture, "data", "-format", "ppm")
+        for units in (16, 24, 32):
+            with self.subTest(units=units):
+                canvas = ScaledCanvas(a.root, units)
+                slowly = looks(canvas._image(photo))
+                canvas.forget_image(photo)
+                canvas.on_grid(photo)
+                self.assertEqual(looks(canvas._image(photo)), slowly)
+                canvas.destroy()
+
+    def test_on_the_trail_he_glides_and_cannot_walk_through_branto(self):
         a = self.a
         a._draw_menu()
         a.selection = 0
@@ -222,11 +310,13 @@ class FieldMovementTests(unittest.TestCase):
         self.assertIsNone(trail.stride)
         trail.update("right", 101)
         self.assertIsNotNone(trail.stride)
-        goal = trail.point((start[0]+1, start[1]))
-        self.assertEqual(a.canvas.coords(trail.hero_item), [a.canvas._value(v) for v in goal])
+        self.assertEqual(trail.position, (start[0]+1, start[1]))
+        here, goal = trail.point(start), trail.point((start[0]+1, start[1]))
+        self.assertEqual(a.canvas.coords(trail.hero_item), [a.canvas._value(v) for v in here])
         trail.update(None, 101 + STEP_SECONDS / 2)
-        self.assertEqual(a.canvas.coords(trail.hero_item), [a.canvas._value(v) for v in goal])
+        self.assertAlmostEqual(a.canvas.coords(trail.hero_item)[0], a.canvas._value((here[0]+goal[0]) / 2), delta=1)
         self.assertEqual(trail.stride.beat, STEP_BEATS // 2)
         trail.update(None, 102)
         self.assertIsNone(trail.stride)
+        self.assertEqual(a.canvas.coords(trail.hero_item), [a.canvas._value(v) for v in goal])
         self.assertEqual(a.canvas.itemcget(trail.hero_item, "image"), str(a.canvas._image(trail.hero_frames["right"][0])))

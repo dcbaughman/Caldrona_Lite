@@ -22,8 +22,8 @@ def rng_with(*rolls):
 class ResearchRulesTests(TestCase):
     def test_research_gates_and_lesson_execution(self):
         self.assertEqual({path: len(lessons_for({"job": path})) for path in LESSONS},
-                         {"Unbound": 11, "Seer": 7, "Sollers": 7, "Saint": 7, "Weaver": 7,
-                          RIQIZAURKEIS: 7, "Tidecaller": 7, "Corsair": 7, "Ensifer": 7, "Warden": 7})
+                         {"Unbound": 11, "Seer": 8, "Sollers": 8, "Saint": 8, "Weaver": 8,
+                          RIQIZAURKEIS: 8, "Tidecaller": 8, "Corsair": 8, "Ensifer": 8, "Warden": 8})
         retri = member("Retri", RETRI)
         initialize_research(retri)
         quick_cut, hard_edge = lessons_for(retri)[:2]

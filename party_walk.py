@@ -3,13 +3,18 @@
 DIRECTIONS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
+FIGHTERS = 3                    # how many fight at once. Everybody else aboard walks along, resting
+
+
 def field_order(roster, preferred):
+    """Everybody aboard, in the order they walk: the leader, the others who fight, then whoever is resting."""
     active = [member for member in roster if member.get("active", True)]
     if not active:
         return roster[:1]
     standing = [member for member in active if member["hp"] > 0]
     leader = next((member for member in standing if member["name"] == preferred), (standing or active)[0])
-    return [leader, *(member for member in active if member is not leader)]
+    return [leader, *(member for member in active if member is not leader),
+            *(member for member in roster if not member.get("active", True))]
 
 
 def facing(source, target, default):

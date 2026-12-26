@@ -77,7 +77,7 @@ class MenuItemTests(unittest.TestCase):
         menu.navigate("down", 4)
         self.assertEqual((menu.member_index, menu.ability_index), (0, 2))
         self.assertTrue(any("Smite" in text for text in labels()))
-        self.assertTrue(any("1.3x attack" in text for text in labels()))
+        self.assertTrue(any("1.5x attack" in text for text in labels()))
         self.assertFalse(any("Also cures Poison" in text for text in labels()))
         menu.navigate("down", 5)  # wrap stays on this member
         self.assertEqual(menu.member_index, 0)

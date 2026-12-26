@@ -6,13 +6,16 @@ from equipment import item_for
 from research import ANALECTS, ECHO_ANALECT, QUARRY_ANALECT, SELVAR_ANALECT
 
 BAZAAR_MATERIALS = {"Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12,
-                    "Toadstone": 9}
+                    "Toadstone": 9, "Silver Ore": 16, "Sunstone Shard": 28, "Gilded Ash": 22}
 LOOT_DESCRIPTIONS = {
     "Spider Silk": "Sticky silk gathered from Sunrest spiders.",
     "Echo Wing": "A thin wing from an Echo Bat.",
     "Shale Chip": "A flake of cavern shale.",
     "Brood Silk": "Dense silk spun by the brood.",
     "Toadstone": "A river-worn stone from the Waterways.",
+    "Silver Ore": "Good ore, dug out of the old mine by somebody who knows how.",
+    "Sunstone Shard": "A warm sliver cracked from a Buried Sun construct's core.",
+    "Gilded Ash": "Fine gold-flecked tomb dust swept from the keepers' lamps.",
 }
 ANALECT_DESCRIPTIONS = {
     QUARRY_ANALECT: "Quarry notes. Study them in the Tome to research abilities.",
@@ -101,6 +104,21 @@ PROFILES = {
     "Ember Wyvern": LootProfile("Boss", 4,
         (("Shale Chip", 0.75), ("Ether", 0.30), ("Remedy", 0.20), ("quarry_coat", 0.06)),
         ("Shale Chip", "Ether", "Remedy")),
+    "Cinder Scarab": LootProfile("Regular", 4,
+        (("Sunstone Shard", .45), ("Remedy", .24), ("Ether", .16), ("Ember Talisman", .03)),
+        ("Sunstone Shard", "Remedy", "Ember Talisman")),
+    "Votive": LootProfile("Regular", 4,
+        (("Gilded Ash", .50), ("Ether", .30), ("Ember Feather", .14), ("keepers_band", .025)),
+        ("Gilded Ash", "Ether", "keepers_band")),
+    "Gravehand": LootProfile("Regular", 4,
+        (("Gilded Ash", .44), ("Remedy", .28), ("Sunstone Shard", .24), ("chisel_charm", .025)),
+        ("Gilded Ash", "Sunstone Shard", "chisel_charm")),
+    "Sepulcher Hound": LootProfile("Elite", 5,
+        (("Sunstone Shard", .52), ("Gilded Ash", .32), ("Ember Feather", .18), (SELVAR_ANALECT, .035)),
+        ("Sunstone Shard", "Ember Feather", SELVAR_ANALECT)),
+    "The Pallbearer": LootProfile("Boss", 10,
+        (("Sunstone Shard", .85), ("Gilded Ash", .70), ("Ember Feather", .35), ("lullaby_veil", .08)),
+        ("Sunstone Shard", "Ember Feather", "odras_chime"), ("odras_chime", "keepers_band")),
 }
 
 

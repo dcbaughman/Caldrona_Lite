@@ -109,5 +109,5 @@ class EmberWyvernTests(unittest.TestCase):
         model = EmberWyvernBattle(party=[caster])
         model.stage = 3
         self.assertTrue(model.command("Crescendo"))
-        self.assertEqual(model.damage, 18)
+        self.assertEqual(model.damage, 42)
         self.assertIn("weak to water", model.message.lower())

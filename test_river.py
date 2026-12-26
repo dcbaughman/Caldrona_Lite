@@ -82,6 +82,7 @@ class RiverWorldTests(unittest.TestCase):
             self.a.keys = keys
             self.a.next_step_at = 0
             self.case.tick()
+            self.a._finish_field_step()
 
     def showing(self):
         c = self.a.canvas
@@ -113,6 +114,8 @@ class RiverWorldTests(unittest.TestCase):
         self.place(13, 18)
         strips_showing = self.showing()
         self.assertTrue(strips_showing)
+        for _ in range(FRAMES * len(strips_showing)):   # drawn one at a time, so nobody walking has to wait
+            a.river.animate(.01)
         looks = set()
         for frame in range(FRAMES):
             a.river.animate((frame + .5) * FRAME_SECONDS)

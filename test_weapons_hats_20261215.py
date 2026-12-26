@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from classes import JOBS, RIQIZAURKEIS
-from equipment import (CATALOG, SIGNATURE, SLOTS, WEAPONS_BATCH_20261215, can_wear, class_kit,
+from equipment import (CATALOG, LIVE_ARMS, SIGNATURE, SLOTS, WEAPONS_BATCH_20261215, can_wear, class_kit,
                        equip, stat_value)
 from items import gear_icon
 
@@ -162,7 +162,7 @@ class WeaponsHats20261215Tests(unittest.TestCase):
             self.assertTrue(item.hook, item.id)
             self.assertTrue(item.hook_parts, item.id)
 
-    def test_no_live_stats(self):
+    def test_only_the_stats_in_live_arms_are_live(self):
         for job, weapon in (("Saint", "dawnward_sword"), ("Sollers", "nightjar_latchbow"),
                             ("Tidecaller", "deepcurrent_harpoon"), ("Weaver", "nightloom_batten"),
                             ("Riqizaurkeis", "sepulchre_staff")):
@@ -170,7 +170,9 @@ class WeaponsHats20261215Tests(unittest.TestCase):
             stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility")
             before = {s: stat_value(member, s, 0) for s in stats}
             member["equipment"] = {"weapon": weapon}
-            self.assertEqual(before, {s: stat_value(member, s, 0) for s in stats})
+            live = [LIVE_ARMS[item][0] for item in member["equipment"].values()]
+            self.assertEqual({s: before[s] + sum(b.get(s, 0) for b in live) for s in stats},
+                             {s: stat_value(member, s, 0) for s in stats})
         for item in WEAPONS_BATCH_20261215.values():
             self.assertEqual(item.bonuses, {}, item.id)
             self.assertEqual(item.crit_bonus, 0, item.id)

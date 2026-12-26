@@ -8,10 +8,18 @@ from pathlib import Path
 import tempfile
 from crescendo import MAX_CHARGE, choices_for
 from classes import JOBS
+from stats import PARTY_NAMES
 from depths import DEN_CHESTS
 from old_city import CHEST_IDS as FIELD_CHEST_IDS
 from lower_workings import PAGES, RUBBINGS, STAGES
+import tomb_map
+import city_map
+import river_key
+import hushwood
+import ore_seams
+import townsfolk
 import waterway_map
+from brothers import OTHER
 
 VERSION = 1
 FIELDS = ('x','y','direction','hp','potions','gold','level','xp','party','supplies',
@@ -21,6 +29,13 @@ FIELDS = ('x','y','direction','hp','potions','gold','level','xp','party','suppli
 BOOL_FIELDS = ('in_chamber','boss_cleared','astral_sync','chest_open','outdoors','grass_intro_seen','merren_hint_seen')
 MAP_FIELDS = ('supplies','analects','materials','materials_sold','gear_inventory')
 DEPTHS_CHEST_IDS = frozenset(key for key, _ in DEN_CHESTS.values())
+
+# Scenes that have played and things decided, each absent until it happens (thorn_song.py, letter.py,
+# windehus_town.py, towpath.py and Merren's talk set them).
+STORY_FLAGS = ('well_told', 'rando_met', 'rando_page', 'merren_stranger', 'ridge_letter', 'ridge_oil_sent',
+               'freight_tag', 'thorns_answered', 'red_chip_kept', 'glade_truth', 'lamp_recut',
+               'gate_key', 'town_gate_open', 'culvert_gate_open', 'brothers_asked', 'merren_haggled',
+               'shabti', 'river_key', 'river_door_open', 'chapel_stair_open', 'keepers_verse')
 
 class SaveError(ValueError):
     pass
@@ -42,6 +57,18 @@ def capture(app):
     town = getattr(app, 'windehus', None)
     if getattr(app, 'in_town', False) and town is not None and town.deep.inside:
         state['below'] = 'waterway'
+    # And so does the landing on the towpath, upriver.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'east', None) is not None and town.east.inside:
+        state['below'] = 'towpath'
+    # And the keepers' tomb above it.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'tomb', None) is not None and town.tomb.inside:
+        state['below'] = 'tomb'
+    # And the Hushwood, past the towpath's end.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'hushwood', None) is not None and town.hushwood.inside:
+        state['below'] = 'hushwood'
+    # And the sunken city, under the tomb.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'city', None) is not None and town.city.inside:
+        state['below'] = 'city'
     return state
 
 def validate(state):
@@ -59,7 +86,7 @@ def validate(state):
     for key in ('x','y'):
         if type(state[key]) not in (int,float) or not math.isfinite(state[key]) or not 0 <= state[key] < 10000:
             raise SaveError('Invalid save position.')
-    if 'below' in state and (state['below'] != 'waterway' or not state['outdoors']):
+    if 'below' in state and (state['below'] not in ('waterway', 'towpath', 'tomb', 'hushwood', 'city') or not state['outdoors']):
         raise SaveError('Invalid save position.')
     if state['direction'] not in ('up','down','left','right') or state['temur_story'] not in ('waiting','joined','declined','searching'):
         raise SaveError('Invalid journey state.')
@@ -69,11 +96,13 @@ def validate(state):
     if not isinstance(state['bazaar_bought'],list) or any(not isinstance(x,str) for x in state['bazaar_bought']):
         raise SaveError('Invalid bazaar progress.')
     party=state['party']
-    if not isinstance(party,list) or not 1 <= len(party) <= 2:
+    if not isinstance(party,list) or not 1 <= len(party) <= 4:
         raise SaveError('Invalid party.')
     names=[]
-    for person in party:
-        if not isinstance(person,dict) or person.get('name') not in ('Retri','Temur'):
+    # Whichever of Rando and Larvel has gone back to the inn is held to the same rules as the party.
+    home = state['cave_story'].get('brother_home') if isinstance(state.get('cave_story'), dict) else None
+    for person in (*party, *(() if home is None else (home,))):
+        if not isinstance(person,dict) or person.get('name') not in PARTY_NAMES:
             raise SaveError('Invalid party member.')
         names.append(person['name'])
         for key in ('hp','mp','max_hp','max_mp','strength','defense','magic','magic_defense','agility','luck','evasion','accuracy','level','xp','rp'):
@@ -97,6 +126,9 @@ def validate(state):
             raise SaveError('Invalid Crescendo progress.')
         if 'crescendo_choice' in person and person['crescendo_choice'] not in tuple(move.id for move in choices_for(person)):
             raise SaveError('Invalid equipped Crescendo.')
+    if home is not None and (home['name'] not in OTHER or OTHER[home['name']] not in names):
+        raise SaveError('Invalid party member.')
+    if set(OTHER) <= set(names) and home is None: raise SaveError('Invalid party.')
     if names[0]!='Retri' or len(set(names))!=len(names): raise SaveError('Invalid party order.')
     if state.get('field_leader', 'Retri') not in names: raise SaveError('Invalid field leader.')
     if 'cave_story' in state:
@@ -111,6 +143,12 @@ def validate(state):
             raise SaveError('Invalid mill reunion progress.')
         if type(story.get('trail_search', False)) is not bool:
             raise SaveError('Invalid trail search progress.')
+        if any(type(story.get(flag, False)) is not bool for flag in ('call_stone_lead', 'east_trail_open', 'towpath_cut_marker', 'towpath_dregs_fled')):
+            raise SaveError('Invalid upriver progress.')
+        if any(type(story.get(flag, False)) is not bool for flag in STORY_FLAGS):
+            raise SaveError('Invalid story progress.')
+        if not ore_seams.valid_progress(story.get('dug_seams', [])) or not townsfolk.valid_gifts(story.get('rando_gifts', [])):
+            raise SaveError('Invalid story progress.')
         flags = ('den_unsealed', 'den_cleared', 'black_stone_attuned', 'black_stone_claimed', 'white_stone_seen')
         if any(type(story.get(flag, False)) is not bool for flag in flags):
             raise SaveError('Invalid den progress.')
@@ -120,6 +158,12 @@ def validate(state):
         chests = story.get('field_chests', [])
         if not isinstance(chests, list) or any(not isinstance(chest, str) or chest not in FIELD_CHEST_IDS for chest in chests):
             raise SaveError('Invalid old city treasure progress.')
+        if 'tomb' in story and not tomb_map.valid_progress(story['tomb']):
+            raise SaveError('Invalid tomb progress.')
+        if 'city' in story and not city_map.valid_progress(story['city']) or not river_key.valid(story):
+            raise SaveError('Invalid sunken city progress.')
+        if 'hushwood' in story and not hushwood.valid_progress(story['hushwood']):
+            raise SaveError('Invalid Hushwood progress.')
         if 'waterway' in story and not waterway_map.valid_progress(story['waterway']):
             raise SaveError('Invalid Old Waterway progress.')
         workings = story.get('workings')

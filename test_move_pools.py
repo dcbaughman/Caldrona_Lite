@@ -8,9 +8,9 @@ from stats import RETRI, TEMUR, member
 
 class MovePoolTests(unittest.TestCase):
     def test_pool_sizes_and_command_assignment(self):
-        # (Abilities, Magic) per 7-move kit in movesets.md.
-        expected = {'Seer':(5,2),'Tidecaller':(2,5),'Weaver':(2,5),'Sollers':(5,2),
-                    RIQIZAURKEIS:(1,6),'Saint':(2,5),'Corsair':(6,1),'Ensifer':(7,0),'Warden':(7,0)}
+        # (Abilities, Magic) per 7-move kit in movesets.md, and the path's elemental spell, which is always Magic.
+        expected = {'Seer':(5,3),'Tidecaller':(2,6),'Weaver':(2,6),'Sollers':(5,3),
+                    RIQIZAURKEIS:(1,7),'Saint':(2,6),'Corsair':(6,2),'Ensifer':(7,1),'Warden':(7,1)}
         for job, counts in expected.items():
             scene = BattleScene.__new__(BattleScene)
             actor = member('Retri', RETRI)

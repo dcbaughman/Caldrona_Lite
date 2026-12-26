@@ -233,7 +233,7 @@ class LowerWorkings:
         art = assets / "mine-polish" / "workings"
         self.images = {name: tk.PhotoImage(master=app.root, file=str(art / f"{name}.png")).zoom(scale)
                        for name in ("stair-up", "ledger-post", "ledger-post-bare",
-                                    "selvar-door", "floor-crack", "wyvern-rubble", "charcoal", "shortcut",
+                                    "selvar-door", "selvar-door-open", "floor-crack", "wyvern-rubble", "charcoal", "shortcut",
                                     *(f"stele-{key}{tail}" for key in RUBBINGS for tail in ("", "-rubbed")))}
         c = app.canvas
         self.stair_item = c.create_image(0, 0, image=self.images["stair-up"], anchor="nw", tags=("workings",))
@@ -444,7 +444,8 @@ class LowerWorkings:
             s["stage"] = "started"
             a.dialogue.show([
                 DialogueLine("Larvel", "That lamp down there is ours. My crew ran when the floor started knocking."),
-                DialogueLine("Larvel", "Something down there breathes fire. Only take that stair if you're ready for a real challenge. Level twenty, I'd say."),
+                DialogueLine("Larvel", "Something down there breathes fire. Only take that stair if you're ready for a real challenge."),
+                DialogueLine("", "Recommended level: 20."),
                 DialogueLine("Larvel", "The stair collapsed past the first landing. There's a crawlway left, but I can't fit with this rig on."),
                 DialogueLine("Retri", "I can. Getting into places like that is what a skirter's for."),
                 DialogueLine("Larvel", "Hesk keeps our ledger. Hesk will have pinned pages at the turns. Follow them."),
@@ -452,7 +453,8 @@ class LowerWorkings:
             ])
             a._update_world()
         elif s["stage"] == "started":
-            a.dialogue.show([DialogueLine("Larvel", "Only go down if you're ready for a challenge. Level twenty. Follow Hesk's pages. I've got the rope.")])
+            a.dialogue.show([DialogueLine("Larvel", "Only go down if you're ready for a challenge. Follow Hesk's pages. I've got the rope."),
+                             DialogueLine("", "Recommended level: 20.")])
         elif s["stage"] == "rescued":
             lines = [
                 DialogueLine("Hesk", "Told you the pages would work."),
@@ -469,7 +471,7 @@ class LowerWorkings:
             lines += [
                 DialogueLine("Larvel", "We dug through to the old cave mouth. You can cut straight between the refuge and the entrance now."),
                 DialogueLine("Larvel", "I'm taking the crew home to Sunrest. My brother Rando will want to hear all of it."),
-                DialogueLine("Larvel", "Find us there. Rando won't believe you got through that crawl."),
+                DialogueLine("Larvel", "Look in at the inn at Windehus. He's there, making a nuisance of himself. He won't believe you got through that crawl."),
             ]
             a.dialogue.show(lines, on_complete=self._crew_leaves)
 
@@ -545,6 +547,8 @@ class LowerWorkings:
             DialogueLine("", "The slab grinds aside."),
             DialogueLine("Hesk", "Light! Hesk, tally-keeper. Four of us in here, all breathing."),
             DialogueLine("Hesk", "You followed my pages? Then you've read more of that ledger than the foreman ever wanted read."),
+            DialogueLine("Hesk", "And you're the one with the charcoal. I saw you take that rubbing. The Veskar cuts were there before you came.")
+            if any(p["name"] == "Temur" for p in a.party) else
             DialogueLine("Hesk", "I saw Temur take a rubbing upstairs. The Veskar cuts were already there when he came."),
             DialogueLine("Retri", "Larvel's waiting at the top of the stair. Go on up. I'll be right behind you."),
         ], on_complete=self._release_crew)
@@ -709,7 +713,9 @@ class LowerWorkings:
         place(self.stair_item, STAIR_UP[0] * TILE, STAIR_UP[1] * TILE, here)
         place(self.charcoal_item, (CHARCOAL[0] + .5) * TILE, (CHARCOAL[1] + .5) * TILE, here and not s["charcoal"])
         place(self.shortcut_item, (SHORTCUT[0] + .5) * TILE, (SHORTCUT[1] + 1) * TILE, here and self.stage == "complete")
-        place(self.door_item, DOOR[0] * TILE, DOOR[1] * TILE, here and not self.door_open())
+        # Once read, the door stays in the wall as an open doorway the party walks through.
+        c.itemconfigure(self.door_item, image=self.images["selvar-door-open" if self.door_open() else "selvar-door"])
+        place(self.door_item, DOOR[0] * TILE, DOOR[1] * TILE, here)
         c.itemconfigure(self.crack_item, image=self.images["wyvern-rubble" if s["knocker"] else "floor-crack"])
         place(self.crack_item, CRACK[0] * TILE, CRACK[1] * TILE, here)
         c.itemconfigure(self.cache_item, image=a.chest_images[int(s["cache"])])

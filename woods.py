@@ -6,7 +6,9 @@ its top-left:
     T  woods: pines too thick to pass
     =  the old trail east, a faint track off the road the party can walk
     F  the watch's fence across it, where the trail meets the trees
-    -  the trail on under the trees, past the fence, not walkable while the fence stands
+    -  the trail on under the trees, past the fence. Once the watch opens the fence (sentry.py)
+       the party walks through it and on a step, and the next step takes it into the East Woods
+       (towpath.py)
     S  the waystone at the fork, pointing the way to Windehus
     .  anything else (the field, its roads, the river, the cliffs: their own modules draw those)
 prepare_woods.py draws all of it. The pines are the same trees as Windehus's
@@ -82,3 +84,6 @@ TRAIL_UNDER_TREES = _MARKS.get("-", frozenset())
 TRAIL_FENCE = one(_MARKS.get("F", ()))
 WAYSTONE = one(_MARKS.get("S", ()))
 BLOCKED = WOODS | TRAIL_UNDER_TREES | {tile for tile in (TRAIL_FENCE, WAYSTONE) if tile}
+# Through the fence once it is open, and a step on under the trees; the step after that goes east.
+TRAIL_INSIDE = (TRAIL_FENCE, (TRAIL_FENCE[0] + 1, TRAIL_FENCE[1])) if TRAIL_FENCE else ()
+TRAIL_EAST = (TRAIL_FENCE[0] + 2, TRAIL_FENCE[1]) if TRAIL_FENCE else None

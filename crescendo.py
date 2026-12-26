@@ -7,6 +7,11 @@ from classes import RIQIZAURKEIS, current_job
 MAX_CHARGE = 100
 HIT_CHARGE = 16
 SUPPORT_CHARGE = 12
+# What a full meter is worth, whatever the level: N plain Attacks, or N plain spells. The powers below are
+# floors, and still decide it for the first few levels.
+ATTACKS_WORTH = {"strike": 3.0, "riposte": 2.2, "sweep": 1.7}
+SPELLS_WORTH = {"arcane": 2.8, "magic_sweep": 1.6}
+HEAL_SHARE = 20          # and this much of each ally's own maximum HP
 
 
 @dataclass(frozen=True)
@@ -19,7 +24,6 @@ class Crescendo:
     action_rank: int = 5
     # Extra behaviour handled by kit_effects.py (empty for the original moves).
     rider: str = ""
-    element: str | None = None
 
     @property
     def target(self):
@@ -37,28 +41,22 @@ LOADOUTS = {
         Crescendo("quarry_break", "Quarry Break", "sweep", 7,
                   "Sweep every enemy with a physical strike."),
         Crescendo("second_wind", "Second Wind", "heal", 14,
-                  "Restore 14 HP plus Magic to every standing ally."),
-        Crescendo("steady_line", "Steady Line", "ward", 45,
-                  "Ward the standing party against 45% of incoming damage until their next turns."),
+                  "Restore 14 HP, Magic and a fifth of maximum HP to every standing ally."),
     ),
-    # Order is the unlock order: C1 is free on bind, C2-C4 follow the class counter.
+    # Order is the unlock order: C1 is free on bind, C2-C3 follow the class counter (C3 also needs mastery).
     "Seer": (
         Crescendo("starbreak", "Starbreak", "arcane", 18,
                   "Concentrate starlight into one heavy magical hit."),
         Crescendo("clear_sky", "Clear Sky", "mp", 5,
-                  "Restore up to 5 MP to every standing ally."),
-        Crescendo("starlit_shelter", "Starlit Shelter", "ward", 55,
-                  "Ward the standing party against 55% of incoming damage until their next turns."),
+                  "Restore 5 MP, or a quarter of the maximum, to every standing ally."),
         Crescendo("constellation_sweep", "Constellation Sweep", "magic_sweep", 11,
                   "Scatter starlight across every enemy."),
     ),
     "Tidecaller": (
         Crescendo("flood_tide", "Flood Tide", "heal", 12,
-                  "Heal the party 12 plus Magic now and again next turn.", rider="tide_again"),
-        Crescendo("riptide", "Riptide", "magic_sweep", 9,
-                  "Water on every enemy. Each is pulled back one turn slot.", rider="delay_all", element="water"),
-        Crescendo("slack_water", "Slack Water", "party", 6,
-                  "Cleanse every ailment from the party and restore 6 MP each.", rider="slack"),
+                  "Heal the party 12, Magic and a fifth of maximum HP, then more for 3 turns.", rider="tide_again"),
+        Crescendo("riptide", "Vortex Marble", "arcane", 22,
+                  "True water damage to one enemy and pull it back one turn slot.", rider="delay"),
         Crescendo("return_tide", "Return Tide", "party", 0,
                   "Rewind every ally to the HP they had before the last enemy round.", rider="rewind"),
     ),
@@ -67,16 +65,12 @@ LOADOUTS = {
                   "Snap a shadow strand for heavy Onyx damage to one enemy."),
         Crescendo("shadow_canopy", "Shadow Canopy", "ward", 50,
                   "Ward the standing party against 50% of incoming damage until their next turns."),
-        Crescendo("silken_reprieve", "Silken Reprieve", "heal", 16,
-                  "Restore 16 HP plus Magic to every standing ally."),
         Crescendo("black_silk_storm", "Black Silk Storm", "magic_sweep", 11,
                   "Sweep every enemy's shadow with Onyx silk."),
     ),
     "Sollers": (
         Crescendo("gilded_strike", "Gilded Strike", "strike", 20,
                   "A heavy physical strike against one enemy."),
-        Crescendo("lucky_recovery", "Lucky Recovery", "self_restore", 22,
-                  "Restore up to 22 of your own HP and 4 MP."),
         Crescendo("curtain_call", "Curtain Call", "riposte", 10,
                   "Strike one enemy and gain a 45% ward until your next turn."),
         Crescendo("knife_rain", "Knife Rain", "sweep", 8,
@@ -87,44 +81,35 @@ LOADOUTS = {
                   "One heavy hit. x1.5 while the reliquary is open.", rider="relic_x15"),
         Crescendo("mourning_bell", "Mourning Bell", "magic_sweep", 10,
                   "A bell on every enemy. They deal 20% less damage for 2 turns.", rider="weaken_all"),
-        Crescendo("ashen_vespers", "Ashen Vespers", "ward", 55,
-                  "Ward the standing party against 55% of incoming damage until their next turns."),
         Crescendo("nox_sepulta", "Nox Sepulta", "party", 0,
                   "For one round no ally falls below 1 HP. Lethal harm is stored.", rider="nox"),
     ),
     "Saint": (
         Crescendo("dawn_chorus", "Dawn Chorus", "heal", 22,
-                  "Restore 22 HP plus Magic to every standing ally."),
+                  "Restore 22 HP, Magic and a fifth of maximum HP to every standing ally."),
         Crescendo("radiant_verdict", "Radiant Verdict", "arcane", 18,
                   "Deliver a heavy burst of Radiance against one enemy."),
-        Crescendo("sanctuary_bell", "Sanctuary Bell", "ward", 65,
-                  "Ward the standing party against 65% of incoming damage until their next turns."),
         Crescendo("last_light", "Last Light", "revive", 30,
                   "Revive every fallen ally with 30% of their maximum HP."),
     ),
     "Corsair": (
         Crescendo("boarding_rush", "Boarding Rush", "strike", 18,
-                  "A heavy cutlass strike against one enemy."),
+                  "Overwhelm one enemy with a phantom crew and push back their turn.", rider="delay"),
         Crescendo("powder_line", "Powder Line", "sweep", 7,
                   "Sweep every enemy with the cutlass."),
-        Crescendo("sea_chest", "Sea Chest", "heal", 12,
-                  "Restore 12 HP plus Magic to every standing ally."),
-        Crescendo("admirals_gale", "Admiral's Gale", "magic_sweep", 9,
-                  "Salt water across every enemy.", element="water"),
+        Crescendo("sea_chest", "Sea Chest", "party", 0,
+                  "Plunder the deep: Gold Doubloons, Dead Man's Compass, or Kraken's Tentacle.",
+                  rider="plunder_deep"),
     ),
     "Ensifer": (
         Crescendo("oath_cut", "Oath Cut", "strike", 18,
                   "A heavy cut. Critical if it opens the fight.", rider="first_crit"),
-        Crescendo("edge_rain", "Edge Rain", "sweep", 8,
-                  "A sweeping cut across every enemy."),
         Crescendo("bearers_vow", "Bearer's Vow", "ward", 50,
                   "Ward the party and swear: +40% physical damage.", rider="vow"),
         Crescendo("arsenal_sky", "Arsenal Sky", "sweep", 9,
                   "Sweep every foe, then a rain of edges.", rider="blade_rain"),
     ),
     "Warden": (
-        Crescendo("hold_the_gate", "Hold the Gate", "field", 45,
-                  "Every foe must face you. Ward yourself.", rider="gate"),
         Crescendo("sentry_beacon", "Sentry Beacon", "party", 0,
                   "Allies step up in the turn order.", rider="beacon"),
         Crescendo("unbroken_watch", "Unbroken Watch", "ward", 55,
@@ -135,18 +120,18 @@ LOADOUTS = {
 }
 
 
-# Crescendo unlocks (movesets.md "Crescendo Unlocks"): C1 free on bind, C2/C3/C4
-# at the class counter thresholds; C4 also needs the class mastery move.
+# Crescendo unlocks (3 per class): C1 free on bind, C2/C3 at the class counter
+# thresholds; C3 also needs the class mastery move.
 UNLOCKS = {
-    "Seer": ("Foretell marks landed", (10, 30, 60), "seer_prophecy"),
-    "Tidecaller": ("HP restored", (500, 1500, 3000), "tidecaller_spring_tide"),
-    "Weaver": ("hits through a Black Thread", (10, 30, 60), "weaver_closing_verse"),
-    "Sollers": ("gold stolen with Pilfer", (50, 150, 300), "sollers_sleight_of_hand"),
-    RIQIZAURKEIS: ("damage released by Retribution", (400, 1200, 2400), "reliquary_twin_reliquary"),
-    "Saint": ("allies revived or saved", (5, 15, 30), "saint_benediction"),
-    "Corsair": ("cutlass hits landed", (10, 30, 60), "corsair_admirals_cut"),
-    "Ensifer": ("foes cut down", (5, 15, 30), "ensifer_thousand_edges"),
-    "Warden": ("hits taken for an ally", (5, 15, 30), "warden_last_watch"),
+    "Seer": ("Foretell marks landed", (10, 30), "seer_prophecy"),
+    "Tidecaller": ("HP restored", (500, 1500), "tidecaller_spring_tide"),
+    "Weaver": ("hits through a Black Thread", (10, 30), "weaver_closing_verse"),
+    "Sollers": ("gold stolen with Pilfer", (50, 150), "sollers_sleight_of_hand"),
+    RIQIZAURKEIS: ("damage released by Retribution", (400, 1200), "reliquary_twin_reliquary"),
+    "Saint": ("allies revived or saved", (5, 15), "saint_benediction"),
+    "Corsair": ("cutlass hits landed", (10, 30), "corsair_admirals_cut"),
+    "Ensifer": ("foes cut down", (5, 15), "ensifer_thousand_edges"),
+    "Warden": ("hits taken for an ally", (5, 15), "warden_last_watch"),
 }
 PROGRESS_KEY = "crescendo_progress"
 
@@ -187,7 +172,7 @@ def is_unlocked(member, move):
     _, thresholds, mastery = rule
     if progress(member) < thresholds[slot - 1]:
         return False
-    return slot < 3 or _knows(member, mastery)
+    return slot < 2 or _knows(member, mastery)
 
 
 def unlock_text(member, move):
@@ -197,7 +182,7 @@ def unlock_text(member, move):
     label, thresholds, mastery = UNLOCKS[current_job(member)]
     slot = choices_for(member).index(move)
     need = f"{progress(member)}/{thresholds[slot - 1]} {label}"
-    if slot == 3:
+    if slot == 2:
         from research import LESSONS
         name = next((x.name for x in LESSONS.get(current_job(member), ()) if x.id == mastery), mastery)
         need += f" + learn {name}"

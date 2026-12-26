@@ -35,6 +35,7 @@ class GrasslandTests(unittest.TestCase):
             app.keys = {direction}
             app.next_step_at = 0
             case.tick()
+            app._finish_field_step()
 
         def dialogue_done():
             while app.dialogue.active:

@@ -17,6 +17,7 @@ town down here, so the town hands this level its steps, its button presses and i
 import time
 import tkinter as tk
 
+import arms
 from consumables import item_gain_text
 from dialogue import DialogueLine
 from departures import Departure
@@ -111,8 +112,8 @@ class Waterway(Underground):
         """Three of the town's barrels, stacked."""
         if "barrels" not in self.art:
             s, one = self.scale, self.furniture("barrel")
-            pile = self.art["barrels"] = tk.PhotoImage(master=self.app.root, width=28 * s, height=27 * s)
-            for x, y in ((0, 11), (12, 11), (6, 0)):
+            pile = self.art["barrels"] = tk.PhotoImage(master=self.app.root, width=26 * s, height=23 * s)
+            for x, y in ((0, 7), (10, 7), (5, 0)):
                 pile.tk.call(pile, "copy", one, "-to", x * s, y * s, "-compositingrule", "overlay")
         return self.art["barrels"]
 
@@ -411,8 +412,9 @@ class Waterway(Underground):
                  ("", "His hand closes around the glowing clasp."),
                  ("Vetch", "Take the whole run. Just let me keep my chip. And stay out of the sump."),
                  ("Retri", "What's down there?"),
-                 ("Vetch", "A toad. Fist-sized when we moved in. We fed it scraps. One day it ate the barrel."),
-                 ("Vetch", "Now it fills the drain. Last man who tried the whip on it never came back."),
+                 ("Vetch", "A toad. Fist-sized when we moved in. We fed it scraps."),
+                 ("Vetch", "Then one of my boys fed it a chip off the stone, to make it pull for us. It didn't pull. It grew."),
+                 ("Vetch", "Now it fills the drain. The last man who tried the whip on it never came back."),
                  ("", "The Dregs kick the barrels aside and bolt. The tow ropes fall slack."),
                  then=self._gang_gone)
 
@@ -442,6 +444,10 @@ class Waterway(Underground):
         self.sync()
         self.shake(self.rumble)
         self.say(("", "Sumpmaw folds up with a long wet sigh and slides under. The pool drops a hand's width."),
+                 ("", "Something small washes up at the edge: a chip of red glass. Its glow gutters, and goes out."),
+                 ("Temur", "The same red as Vetch's clasp. Whatever it was calling to, it's still out there."),
+                 *((("", "Temur folds the dead chip into a scrap of rubbing paper and puts it in his satchel."),)
+                   if self.with_temur() else ()),
                  ("Retri", "There's the main sluice. On the far side."))
         self.app._update_world()
 
@@ -505,6 +511,7 @@ class Waterway(Underground):
         if key in self.progress["chests"]:
             self.say(("", "The chest is empty."))
             return
+        rewards = arms.with_find(a, key, rewards)
         for item, count in rewards:
             a._receive_loot(item, count)
         self.record(chests=key)

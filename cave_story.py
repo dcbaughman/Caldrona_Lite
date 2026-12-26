@@ -25,11 +25,21 @@ SEAL_RUMBLE_AT = .98
 SEAL_SCENE_SECONDS = 1.7
 SIGNS={
  'dropped_tools':((7,5),'tools',"A pick and a snapped brace. Whoever left these was in a hurry."),
- 'abandoned_cart':((9,28),'cart',"The cart is still loaded. Deep gouges score the wood, far wider than a pick."),
- 'last_lantern':((35,24),'lantern',"A lantern still burns beside an abandoned shift ledger. The last entry reads: 'Blue seam. Keep clear.'"),
- 'blue_ore_cart':((25,5),'cart',"Only ordinary ore remains. Every note about the blue stone has been crossed out."),
- 'broken_support':((44,7),'tools',"This support was smashed from below. Something heavy has been digging under the workings."),
+ 'abandoned_cart':((9,28),'cart-loaded',"The cart is still loaded. Deep gouges score the wood, far wider than a pick."),
+ 'last_lantern':((35,24),'ledger-lamp',"A lantern still burns beside an abandoned shift ledger. The last entry reads: 'Blue seam. Keep clear.'"),
+ 'blue_ore_cart':((25,5),'cart-ore',"Only ordinary ore remains. Every note about the blue stone has been crossed out."),
+ 'broken_support':((44,7),'broken-prop',"This support was smashed from below. Something heavy has been digging under the workings."),
 }
+
+# Some of them are two tiles wide. {name: which side of its own tile the other one is on}
+WIDE = {'abandoned_cart': 1, 'blue_ore_cart': 1, 'broken_support': -1}
+
+
+def sign_at(tile):
+ """The name of whatever was left behind on this tile, or None."""
+ return next((key for key, (spot, _, _) in SIGNS.items()
+              if tile == spot or key in WIDE and tile == (spot[0] + WIDE[key], spot[1])), None)
+
 
 def fresh_story():
  return {'entrance_collapsed':False,'miner_warned':False,'inspected':[],
@@ -66,9 +76,10 @@ class CaveStory:
   art = assets / "mine-polish"
   self.images = {
    name: tk.PhotoImage(master=app.root, file=str(art / f"{name}.png")).zoom(scale)
-   for name in ("cart", "tools", "lantern", "entrance-open", "entrance-blocked",
-                "selvar-inscription-cut", "selvar-closeup")
+   for name in ("entrance-open", "entrance-blocked", "selvar-inscription-cut", "selvar-closeup")
   }
+  self.images.update((name, tk.PhotoImage(master=app.root, file=str(assets / "mine" / f"{name}.png")).zoom(scale))
+                     for name in {sign[1] for sign in SIGNS.values()})        # prepare_mine.py's
   self.stair_frames = load_world_strip(app.root, art / "glyph-stair.png", scale)
   self.fracture_frames = load_world_strip(app.root, art / "selvar-fracture.png", scale, width=3*TILE)
   self.stair_frame = 0
@@ -116,7 +127,11 @@ class CaveStory:
   return self.app.cave_story["trail_search"] and tile in MAINTENANCE_ALCOVE
 
  def blocked(self,tile):
-  return tile == MINER or self.is_alcove(tile) or any(tile == sign[0] for sign in SIGNS.values())
+  return tile == MINER or self.is_alcove(tile) or sign_at(tile) is not None
+
+ def standing(self):
+  """What the party can pass behind here: canvas items whose foot is where they are anchored."""
+  return [self.items[key] for key in SIGNS]
 
  def render(self):
   a=self.app;c=a.canvas;cx,cy=a._camera();s=self.scale
@@ -130,7 +145,7 @@ class CaveStory:
    c.itemconfigure(item, state="hidden" if a.outdoors else "normal")
   for key,tile in [('entry',ENTRY),('miner',MINER)]+[(key,value[0]) for key,value in SIGNS.items()]:
    baseline = tile[1] * 16 + (12 if key == "entry" else 16)
-   c.coords(self.items[key], ((tile[0] + .5) * 16 - cx) * s, (baseline - cy) * s)
+   c.coords(self.items[key], ((tile[0] + .5 + WIDE.get(key, 0) / 2) * 16 - cx) * s, (baseline - cy) * s)
    c.itemconfigure(self.items[key],state='hidden' if a.outdoors else 'normal')
   shown = "normal" if a.cave_story["trail_search"] and not a.outdoors else "hidden"
   x, y = SEALED_STAIR
@@ -201,12 +216,11 @@ class CaveStory:
    else:
     self.begin_seal_pulse()
    return True
-  for key,(point,_,text) in SIGNS.items():
-   if tile==point:
-    if key not in a.cave_story['inspected']:a.cave_story['inspected'].append(key)
-    a.dialogue.show([DialogueLine('Retri',text,thought=True)])
-    return True
-  return False
+  key = sign_at(tile)
+  if key is None:return False
+  if key not in a.cave_story['inspected']:a.cave_story['inspected'].append(key)
+  a.dialogue.show([DialogueLine('Retri',SIGNS[key][2],thought=True)])
+  return True
 
  def begin_seal_pulse(self):
   a = self.app
@@ -551,8 +565,8 @@ class CaveStory:
    return
   if self.choice == 0:
    a.temur_story = "joined"
-   a._recruit(member("Temur", TEMUR))
-   a._update_world()
+   a.stage.join("Temur", a.temur_tile, "right" if a.temur_tile[0] < a._world_tile()[0] else "left",
+                lambda: a._recruit(member("Temur", TEMUR)))
    a.dialogue.show([
     DialogueLine("Retri", "Together this time. Let's take a look at that blue stone." if rescue
                  else "I'm Retri. Let's find a way out."),

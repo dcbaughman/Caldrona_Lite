@@ -33,6 +33,7 @@ class WindehusTownTests(unittest.TestCase):
         self.a.keys = {direction}
         self.a.next_step_at = 0
         self.case.tick()
+        self.a._finish_field_step()
         self.a.keys = set()
         self.case.tick()
 
@@ -45,7 +46,8 @@ class WindehusTownTests(unittest.TestCase):
     def test_the_west_road_runs_north_through_the_cliffs_into_town(self):
         a = self.a
         self.assertIn((FROM_TOWN[0], FROM_TOWN[1] - 1), TOWN_ROAD)
-        self.assertIs(a._grassland_tile(7, 2, 0), a.path_tiles[0])
+        red, green, blue = a.fields_ground.get(7 * 16 + 8, 2 * 16 + 8)       # dirt, not grass, right through the cut
+        self.assertTrue(red > green > blue)
         a._play_music.reset_mock()
         self.walk_in()
         self.assertTrue(a.in_town and a.outdoors)
@@ -196,12 +198,68 @@ class WindehusTownTests(unittest.TestCase):
         a = self.a
         self.walk_in()
         for name, room in windehus_rooms.ROOMS.items():
+            if room.above:
+                continue                                         # reached by its stairs, not from the street
             door = self.walk_in_at(name)
             self.assertIs(a.windehus.room, room, name)
             self.assertEqual(a.canvas.itemcget(a.location_label, "text"), room.title)
             self.step("down")
             self.assertIsNone(a.windehus.room, name)
             self.assertEqual(a._world_tile(), (door[0], door[1] + 1), name)
+
+    def test_the_inns_stairs_go_up_to_the_beds_and_back_down(self):
+        a, rooms = self.a, windehus_rooms.ROOMS
+        self.walk_in()
+        door = self.walk_in_at("inn")
+        for side in (0, 1):
+            x, y = windehus_rooms.stairs(rooms["inn"])[side]
+            self.place(x, y + 1, "up")
+            self.step("up")
+            self.assertIs(a.windehus.room, rooms["inn-upstairs"])
+            self.assertEqual(a.canvas.itemcget(a.location_label, "text"), "Windehus Inn, Upstairs")
+            ax, ay = windehus_rooms.arrival(rooms["inn-upstairs"])
+            self.assertEqual((a._world_tile(), a.direction), ((ax + side, ay), "up"))
+            self.step("up")                                      # there is a room up there to walk about in
+            self.assertEqual(a._world_tile(), (ax + side, ay - 1))
+            self.step("down")
+            self.step("down")
+            self.assertIs(a.windehus.room, rooms["inn"])
+            self.assertEqual((a._world_tile(), a.direction), ((x, y + 1), "down"))
+        # The street door is still the one they came in by.
+        ix, iy = windehus_rooms.arrival(rooms["inn"])
+        self.place(ix, iy, "down")
+        self.step("down")
+        self.assertIsNone(a.windehus.room)
+        self.assertEqual(a._world_tile(), (door[0], door[1] + 1))
+
+    def test_a_night_in_one_of_the_inns_beds_puts_the_party_right(self):
+        a = self.a
+        self.walk_in()
+        self.walk_in_at("inn")
+        x, y = windehus_rooms.stairs(windehus_rooms.ROOMS["inn"])[0]
+        self.place(x, y + 1, "up")
+        self.step("up")
+        for who in a.party:
+            who["hp"], who["mp"] = 1, 0
+        a.hp = 1
+        self.place(1, 5, "up")
+        self.assertEqual(a.windehus.hint(a._facing_tile()), "REST")
+        self.assertTrue(a.windehus.interact())
+        self.assertEqual(a.screen, "bunk_rest")
+        started = a.bunk_rest.started
+        for t in (.2, 1.0, 1.6, 2.5):                            # shuts, stays shut, opens
+            a.bunk_rest.update(started + t)
+            self.assertEqual(a.screen, "bunk_rest")
+            self.assertEqual(len(a.canvas.find_withtag("bunk_rest")), 2)
+        a.bunk_rest.update(started + 3.1)
+        self.assertEqual(a.screen, "game")
+        self.assertFalse(a.canvas.find_withtag("bunk_rest"))
+        for who in a.party:
+            self.assertEqual((who["hp"], who["mp"]), (who["max_hp"], who["max_mp"]))
+        self.assertEqual(a.hp, a.party[0]["hp"])
+        self.assertTrue(a.dialogue.active)
+        # Nobody lies down on the nightstand, or on the common room's tables.
+        self.assertIsNone(a.windehus.hint((2, 3)))
 
     def test_the_other_houses_stay_shut(self):
         a = self.a

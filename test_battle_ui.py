@@ -614,6 +614,7 @@ class BattleIntegrationTests(unittest.TestCase):
         a.x, a.y = 70.5 * game.TILE, 9.5 * game.TILE
         a.next_step_at = 0
         self.tick()
+        a._finish_field_step()
         self.assertTrue(a.outdoors)
 
     def test_shalehorn_uses_four_tiles_and_shakes_at_first_engagement(self):
@@ -667,6 +668,17 @@ class BattleIntegrationTests(unittest.TestCase):
         self.app._tick()
         self.app.root.after_cancel(self.app.tick_after)
 
+    def staged(self):
+        """Hurry anybody walking to a mark in a scene (stage.py) there. True if anybody was."""
+        a = self.app
+        walking = bool(a.stage.play or a.sentry.pulled)
+        for _ in range(20):
+            if not (a.stage.play or a.sentry.pulled):
+                break
+            a._scene_host().hurry_scene()
+            self.tick()
+        return walking
+
     def test_configuration_toggles_encounter_rolls_during_play(self):
         from game_menu import CONFIGURATION_PAGE, ENCOUNTER_ROW
 
@@ -683,6 +695,7 @@ class BattleIntegrationTests(unittest.TestCase):
             a.keys = {"right"}
             a.next_step_at = 0
             self.tick()
+            a._finish_field_step()
             a.keys.clear()
 
         with TemporaryDirectory() as folder, patch.object(game, "GAMEPLAY_FILE", Path(folder) / "gameplay.json"):
@@ -742,6 +755,7 @@ class BattleIntegrationTests(unittest.TestCase):
                 app.keys = {direction}
                 app.next_step_at = 0
                 self.tick()
+                app._finish_field_step()
                 self.assertEqual(app.field_followers["temur"][2], expected)
         self.assertEqual(app.canvas.itemcget(follower, "state"), "normal")
 
@@ -1017,6 +1031,8 @@ class BattleIntegrationTests(unittest.TestCase):
         a.game_menu.close()
         a.held_direction = None
         self.tick()
+        a.encounters.step.assert_not_called()       # not until they are standing on it
+        a._finish_field_step()
         a.encounters.step.assert_called_once()
         self.assertEqual(a.screen, "battle_in")
         position = (a.x, a.y)
