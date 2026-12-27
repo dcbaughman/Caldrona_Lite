@@ -40,7 +40,7 @@ the stair from the towpath.
 - `glyph-<word>.png`, `glyph-<word>-lit.png`: a word as the puzzle shows it in a socket, cut dark,
   or answering in blue.
 
-If `assets/audio/tomb.mp3` exists it plays in here; until then the caves' travelling theme does.
+`assets/audio/damp-concrete-walls.mp3` plays in here, and on down into Velakanta.
 
 ## The seals
 

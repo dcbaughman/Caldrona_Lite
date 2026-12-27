@@ -35,7 +35,8 @@ DEPTHS_CHEST_IDS = frozenset(key for key, _ in DEN_CHESTS.values())
 STORY_FLAGS = ('well_told', 'rando_met', 'rando_page', 'merren_stranger', 'ridge_letter', 'ridge_oil_sent',
                'freight_tag', 'thorns_answered', 'red_chip_kept', 'glade_truth', 'lamp_recut',
                'gate_key', 'town_gate_open', 'culvert_gate_open', 'brothers_asked', 'merren_haggled',
-               'shabti', 'river_key', 'river_door_open', 'chapel_stair_open', 'keepers_verse')
+               'shabti', 'river_key', 'river_door_open', 'chapel_stair_open', 'keepers_verse',
+               'pallbearer_defeated', 'colossus_defeated', 'fenn_met', 'fenn_bronze')
 
 class SaveError(ValueError):
     pass

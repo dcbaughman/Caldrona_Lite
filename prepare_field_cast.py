@@ -14,7 +14,8 @@ from prepare_party_profiles import CLOTH, png
 OUT = Path(__file__).resolve().parent / "assets" / "field-cast"
 # The battle palette: ink, skin, gloves and boots, trousers.
 FIX = dict(k="181420", w="fff8dc", f="f8c088", s="c86838", t="8c4438", u="182060",
-           o="984828", r="602830", g="c87818", Y="f8bb30", n="b0b8d8", C="e0d8bc")
+           o="984828", r="602830", g="c87818", Y="f8bb30", n="b0b8d8", C="e0d8bc",
+           **{"5": "201e28", "6": "343440", "7": "4c4e5c", "8": "747888", "9": "4f86c8", "0": "2c4a80"})
 
 def part(top, art):
     """Read a drawing whose first line is row `top`. A dot is clear."""
@@ -756,6 +757,47 @@ kBlBBBBBBBBBBbdk
 ...kkhHhhHhkk...
 ....kkkkkkkk....
 """
+# Fenn, who runs the port's steam crane: a blue cap, brass goggles pushed up on it, sandy hair and a day's beard.
+HEADS["fenn"] = """
+.....kkkkkk.....
+...kkBlBBBbkk...
+..kBlBBBBBbbbk..
+..kBBBBBBBbbdk..
+.koYYYYooYYYYrk.
+.krY9wgrrY9wgrk.
+..kLgggffgggHk..
+..kHskkffkkshk..
+..kLfwuffuwfHk..
+..kkffuffufskk..
+...ksfHttHfsk...
+....kkHhhHkk....
+=
+......kkkkkk....
+....kkBlBBBbkk..
+...kBlBBBBBbbbk.
+...kBBBBBBBbbdk.
+..kYYYoooooooork
+..kw9Ygrrrrrrrrk
+...kgggfHLHHLhk.
+....kskksHhHLhk.
+....kfuwsfkhHk..
+....kfufsfkhkk..
+....kffHHskkk...
+.....kkHhkk.....
+=
+.....kkkkkk.....
+...kkBlBBBbkk...
+..kBlBBBBBbbbk..
+..kBBBBBBBbbdk..
+.koooooooooorrk.
+.krrrrrYgrrrrrk.
+..kLHLLHLLHLHk..
+..kHLHHLHHLHhk..
+..khHHLHHLHHhk..
+..khHhHHhHhHhk..
+...kkhhHhHhkk...
+.....kkkkkk.....
+"""
 HEADS.update(dregs.HEADS)
 TOPS = dict(theo=0, merren=0, crew=1, miller=1, quest_giver=0, **dict.fromkeys(dregs.HEADS, 0))
 
@@ -897,6 +939,34 @@ WEAR["coat"] = """
 ...kBbbkbbbdk...
 ...kBbbkbbbdk...
 """
+# Fenn's jacket: a coat with a broad blue collar turned out over it, edged in brass.
+WEAR["fenn"] = """
+..kk990kk990kk..
+..kY9990099900k.
+...kY900C00Yk...
+...kBYk0C0kYk...
+...kbBbYYbbdk...
+...koooYgoork...
+...kBbbkkbbdk...
+...kBbbkkbbdk...
+...kBbk..kbdk...
+=
+....k9990kkk....
+...kY9900BBbk...
+...kBY00BBBbk...
+...kBYkBBBbdk...
+...kbYkBbbbdk...
+...koYkkkkkkk...
+=
+...k99999990k...
+..kY9999900000k.
+..kkY99990000kk.
+...kgYYYYYYgk...
+...kbBBbBbbdk...
+...korrrrrrrk...
+...kBbbkbbbdk...
+...kBbbkbbbdk...
+"""
 PAULDRON = part(12, """
 .kkkk...........
 kwnenk..........
@@ -909,7 +979,7 @@ BODY = dict(larvel="cloak", rando="cloak", hesk="scarf", branto="cloak", korward
             miller="apron", theo="robe", merren="coat", crew0="coat", crew1="coat", crew2="coat",
             vetch="coat", dreg0="scarf", dreg1="cloak", sentry="scarf",
             shopkeeper_m="coat", shopkeeper_f="apron", bartender="apron",
-            innkeep="robe", quest_giver="cloak")
+            innkeep="robe", quest_giver="cloak", fenn="coat")
 OLIVE = "32232a 5a4323 898037 b8a34c c87b25 ffd268"
 HAIR = {
     "miller": "504248 998075 d8bea2 fff3d8", "korward": "38303d 61535c 92878a d6bb9c",
@@ -923,6 +993,7 @@ HAIR = {
     "bartender": "201a24 3c303a 624c50 927672",
     "innkeep": "4a241a 7d4026 b2653c dea06e",
     "quest_giver": "3c3a4c 6e6b82 a8a4bc e2e0f0",
+    "fenn": "5c3e28 96682f cc9a48 f0cc7c",
     **dregs.HAIR}
 WEAR_INK = {
     "branto": "4a1420 7a1e22 ac3024 d8523a e3911f ffe074", "miller": "142d38 23515a 358484 95cbb4 b45127 f89c43",
@@ -936,7 +1007,11 @@ WEAR_INK = {
     "shopkeeper_f": "34162b 5c2448 923c66 d47c9a d89226 ffe074",
     "bartender": "24181a 422826 6e423a a87864 d0c4aa f6eedc",
     "innkeep": "1a2f36 2c5258 467e82 8cbcb8 d88e28 ffe278",
-    "quest_giver": "141c38 223262 385696 7ca4de e09018 ffe65e"}
+    "quest_giver": "141c38 223262 385696 7ca4de e09018 ffe65e",
+    "fenn": "1c2c50 2c4a80 3f6cac 78a8dc b07a30 ffd870"}
+# Below the cap Fenn's cloth is another colour: the inks of his coat, dark to light.
+COAT = {"fenn": dict(d="5", b="6", B="7", l="8")}
+UNDER_THE_CAP = 9
 # Trousers: light, mid, shade. The same shades carry through to the side view.
 LEGS = {"branto": "d8a060 b07840 7a4a30", "miller": "8a6a58 6a4a44 483038", "korward": "6c7488 505870 343850",
         "larvel": "a8794c 7c5438 543428", "rando": "a8794c 7c5438 543428", "hesk": "c8b080 98805c 685444",
@@ -948,7 +1023,8 @@ LEGS = {"branto": "d8a060 b07840 7a4a30", "miller": "8a6a58 6a4a44 483038", "kor
         "shopkeeper_f": "6e4c58 4e3440 34222c",
         "bartender": "5c5c6c 404252 282a38",
         "innkeep": "70584c 523e38 382828",
-        "quest_giver": "48567c 303a5a 1e243a"}
+        "quest_giver": "48567c 303a5a 1e243a",
+        "fenn": "6c6258 4e4640 342e30"}
 PLAIN = {"W": "l", "y": "B"}
 CAST = {}
 for who, kind in BODY.items():
@@ -959,7 +1035,7 @@ for who, kind in BODY.items():
         p["torso", d] = recolor(BASE["torso", d], {"y": "b", "G": "Y"})
         p["legs", d] = BASE["legs", d]
         p["arms", d] = {n: recolor(v, PLAIN) for n, v in BASE["arms", d].items()}
-    p["wear"] = triple(WEAR[kind], 12)
+    p["wear"] = triple(WEAR.get(who, WEAR[kind]), 12)
     p["kind"] = kind
     if who in dregs.HEADS:
         p["shoulder"] = dregs.SHOULDER[who]
@@ -1008,6 +1084,8 @@ def pose(name, direction, phase):
     else:
         step = 0 if phase is None else (1, 1, 0, 0, -1, -1, 0, 0)[phase]
         px = npc_vertical(name, direction, step+1) if npc else field_stride.vertical(name, direction, step)
+    if name in COAT:
+        px = {(x, y): COAT[name].get(i, i) if y >= UNDER_THE_CAP else i for (x, y), i in px.items()}
     assert all(0 <= x < 16 and 0 <= y < HEIGHT for x, y in px), (name, direction, phase)
     return px
 
@@ -1019,7 +1097,7 @@ EYES = {
     "larvel": "563217", "rando": "563217", "merren": "793713", "miller": "33475a",
     "crew0": "37232a", "crew1": "563217", "crew2": "434326", "sentry": "3a2a1e",
     "shopkeeper_m": "3c542e", "shopkeeper_f": "6e3622", "bartender": "3a261c",
-    "innkeep": "30526c", "quest_giver": "b87a1c",
+    "innkeep": "30526c", "quest_giver": "b87a1c", "fenn": "2c5aa0",
     **dregs.EYES,
 }
 

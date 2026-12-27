@@ -1,6 +1,6 @@
 # People for Windehus
 
-12 people have a place in town, a reason to be there and things to say. Nobody appears until their picture is in the game, so they can come one at a time, in any order. Those marked *in the game* already have a sprite.
+13 people have a place in town or on the road out of it, a reason to be there and things to say. Nobody appears until their picture is in the game, so they can come one at a time, in any order. Those marked *in the game* already have a sprite.
 
 1. In your generator, attach `style-reference.png` from this folder and paste a sprite prompt from below.
 2. Save the result in this folder under the name given, such as `smith.png`.
@@ -25,6 +25,7 @@ A transparent background works as well as magenta. If a generator prefers whole 
 | `elder.png` | Old Tam | beside the bench on the square | wanted |
 | `baker.png` | Hanne | by her flour sacks, on the bakery's step | wanted |
 | `child.png` | Wick | watching the sheep-birds through the fence | wanted |
+| `fenn.png` | Fenn | at his bench on the towpath, across from the port's steam crane | in the game |
 
 ## Harl
 
@@ -162,6 +163,14 @@ Portrait, `quest_giver-portrait.png`:
 
 ```text
 Create a single square dialogue portrait for an existing retro JRPG. The attached portrait is the approved ART STYLE reference only: match its pixel size, confident dark outline, crisp stepped pixel clusters, rich controlled 16-bit shading, shoulder framing and three-quarter face flow, but draw a new person. The character is a weathered old man with silver hair, golden-brown eyes and a short beard, a wide blue hat with a gold band, a deep blue travelling cloak. Head and shoulders fill the frame, facing toward the viewer's right. Native 128x128 pixel-art look enlarged with nearest-neighbour, no watercolour or photoreal shading. Solid teal #007E80 background, no text, no frame, one portrait only.
+```
+
+## Fenn
+
+Portrait, `fenn-portrait.png`:
+
+```text
+Create a single square dialogue portrait for an existing retro JRPG. The attached portrait is the approved ART STYLE reference only: match its pixel size, confident dark outline, crisp stepped pixel clusters, rich controlled 16-bit shading, shoulder framing and three-quarter face flow, but draw a new person. The character is a wiry man of about thirty, sandy hair and a day's beard, a blue wool cap with brass goggles pushed up on it, a charcoal coat with a broad blue collar edged in brass. Head and shoulders fill the frame, facing toward the viewer's right. Native 128x128 pixel-art look enlarged with nearest-neighbour, no watercolour or photoreal shading. Solid teal #007E80 background, no text, no frame, one portrait only.
 ```
 
 What they say, and where they stand, is in `townsfolk.py`. This file is written from it by `python import_townsfolk.py --brief`.

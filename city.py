@@ -18,6 +18,7 @@ chapel_stair_open, which ChapelStair draws in the fields. keepers_verse is the v
 rung it: Temur has it at the black thorn (thorn_song.py). Nothing in the story waits on any of this, and
 the party counts as in town down here, so nothing attacks it.
 """
+import math
 import time
 import tkinter as tk
 
@@ -36,12 +37,64 @@ from towpath import upriver_objective
 
 TAG = "city"
 STAIR, VERSE = "chapel_stair_open", "keepers_verse"          # in the cave story
+COLOSSUS_FLAG = "colossus_defeated"
+WAKE_SECONDS = 3.85
+WAKE_FX_TAG = "city_wake_fx"
+WAKE_CENTER = (32 * TILE, 40 * TILE)                         # center of the engraved Songhouse rings (native px)
+WAKE_VIEW = (WAKE_CENTER[0] - 160, WAKE_CENTER[1] - 90)      # frames all five bells, the lamp, and the cracked ring
+WAKE_ZONE = (25, 36, 38, 44)                                 # Songhouse retry ring; leaves the Shrine (22, 44) safe
+# Haunting bell-chime awakening melody using real bell WAVs (D4, A4, D5, E5, F#5, tritone G#2):
+#   (offset_s, bells, volume, triggers_rumble)
+WAKE_CHIMES = (
+    (0.05, ("dorma",), 0.72, True),
+    (0.45, ("shala",), 0.75, False),
+    (0.83, ("rivo",), 0.78, False),
+    (1.18, ("luma",), 0.80, False),
+    (1.52, ("kanta",), 0.86, False),
+    (1.96, ("luma",), 0.80, False),
+    (2.30, ("rivo",), 0.82, False),
+    (2.64, ("shala",), 0.86, False),
+    (3.04, ("dorma", "dull"), 0.94, True),
+)
+# Deterministic branching tile-crack fissures radiating 360° from WAKE_CENTER across the Songhouse rings (native px).
+WAKE_CRACKS = (
+    ((0, 0), (-18, -4), (-34, -10), (-56, -12), (-78, -18), (-100, -20), (-124, -28)),
+    ((0, 0), (16, -6), (36, -8), (58, -14), (80, -16), (104, -22), (124, -26)),
+    ((0, 0), (-12, 12), (-26, 22), (-46, 34), (-64, 46), (-86, 52)),
+    ((0, 0), (14, 14), (30, 24), (48, 36), (70, 46), (92, 54)),
+    ((0, 0), (-4, 16), (-6, 30), (-2, 46), (-8, 60), (-4, 72)),
+    ((0, 0), (6, 16), (10, 32), (8, 48), (12, 62)),
+    ((0, 0), (-20, 6), (-42, 10), (-68, 12), (-96, 18)),
+    ((0, 0), (20, 4), (44, 8), (72, 14), (98, 20)),
+    # North-reaching fractures so the entire carved stone circle splits behind the lamp.
+    ((0, 0), (-10, -18), (-22, -34), (-34, -52), (-44, -68)),
+    ((0, 0), (12, -18), (24, -36), (38, -54), (48, -70)),
+    ((0, 0), (-2, -22), (-6, -40), (2, -58), (0, -76)),
+    ((0, 0), (-28, -16), (-50, -32), (-70, -48), (-88, -60)),
+    ((0, 0), (30, -16), (52, -30), (72, -46), (92, -58)),
+    # Secondary forks branching along flagstone seams.
+    ((-34, -10), (-42, -26), (-58, -34)),
+    ((36, -8), (44, -24), (62, -32)),
+    ((-56, -12), (-68, -28), (-82, -36)),
+    ((58, -14), (70, -28), (86, -34)),
+    ((-22, -34), (-38, -44), (-54, -56)),
+    ((24, -36), (40, -44), (56, -56)),
+    ((-46, 34), (-58, 22), (-74, 24)),
+    ((48, 36), (62, 22), (76, 26)),
+    ((-26, 22), (-30, 40), (-44, 52)),
+    ((30, 24), (34, 42), (48, 54)),
+    ((-6, 30), (-20, 38), (-28, 52)),
+    ((10, 32), (24, 42), (34, 54)),
+    ((-42, 10), (-52, 2), (-66, 0)),
+    ((44, 8), (56, 0), (70, -4)),
+)
 LAMP_MS = (170, 210, 160, 200)
 BEACON_SECONDS = .17
 OPEN_SECONDS = 1.5
 # How a lamp's scene goes: it catches, the view goes down the steps, the river goes with it, and back.
 CATCH, GLIDE, FALL, REST, BACK = 1.0, 1.3, 3.4, .6, 1.2
 SCENE = CATCH + GLIDE + FALL + REST + BACK
+MUSIC_BACK = 1.6                                             # the river goes down without music; this is it coming back after
 LOOK_OUT, LOOK_BACK = 3.6, 2.0                              # the first sight of it, along the avenue and home again
 RAIL_VIEW = (M.drain_view("avenue")[0], 128)                # as far as it goes: doorways, the lamp, and the river below
 RAISE = 1.6                                                  # the slab over the chapel stair
@@ -100,6 +153,10 @@ class City(Underground):
         self.scene = None                                    # [which: a lamp's key, "store", "stair" or "glide"; when it began]
         self.glide = None                                    # (seconds, the points the view goes by, what comes after)
         self.step = -1                                       # how far the river has got, in that scene
+        self.awakening = None                                # [when started, chimes played, start_camera]
+        self.boss_pending = False
+        self.boss_just_beaten = False
+        self._colossus_retreated = False
 
     def picture(self, name):
         if name not in self.art and not (self.folder / f"{name}.png").exists():
@@ -328,10 +385,50 @@ class City(Underground):
 
     def leave(self):
         super().leave()
+        self.app.canvas.delete(WAKE_FX_TAG)
         self.items.clear()
         self.beacons.clear()
         self.rung.clear()
         self.scene = self.glide = self.camera = None
+        self.awakening = None
+        self._colossus_retreated = False
+
+    def on_step(self, tile):
+        """Re-awaken the Drowned Colossus if the Songhouse is lit and it has not yet fallen."""
+        x, y = tile
+        x0, y0, x1, y1 = WAKE_ZONE
+        inside_zone = x0 <= x <= x1 and y0 <= y <= y1
+        if not inside_zone:
+            self._colossus_retreated = False
+            return False
+        if ("songhouse" not in self.progress["lamps"]
+                or self.app.cave_story.get(COLOSSUS_FLAG)
+                or self.scene or self.awakening or self._colossus_retreated):
+            return False
+        self._wake_colossus()
+        return True
+
+    def finish_battle(self, model, outcome):
+        """Record The Drowned Colossus's defeat (or pause retry trigger if fled)."""
+        if not self.boss_pending:
+            return
+        self.boss_pending = False
+        if outcome == "victory":
+            self.app.cave_story[COLOSSUS_FLAG] = True
+            self.boss_just_beaten = True
+        elif outcome == "fled":
+            self._colossus_retreated = True
+
+    def after_battle(self):
+        if self.boss_just_beaten:
+            self.boss_just_beaten = False
+            self.sync()
+            self.app._update_world()
+            self.say(("", "The cracked blue light sinks back under the Songhouse stones. All five bells settle into a quiet hum."),
+                     ("Temur", "That wasn't a keeper's ward. That was the city itself waking up when we finished the verse."),
+                     ("Retri", "And it still let us pass. Come on—the low road's open."))
+        elif self._colossus_retreated:
+            self.say(("", "The light recedes down through the seams. Step clear of the ring to breathe, or touch the lamp when ready."))
 
     def animate(self, now):
         super().animate(now)
@@ -422,6 +519,10 @@ class City(Underground):
 
     # --- lamps and seals ---------------------------------------------------------------------------------------
     def _at_lamp(self, key):
+        if key == "songhouse" and key in self.progress["lamps"] and not self.app.cave_story.get(COLOSSUS_FLAG):
+            self._colossus_retreated = False
+            self._wake_colossus()
+            return
         if key in self.progress["lamps"]:
             self.say(("", "The lamp burns blue and steady. The river keeps its distance."))
         elif key in M.SEALS:
@@ -461,6 +562,7 @@ class City(Underground):
     def _catch(self, key):
         """The first of a lamp's scene: the flame stands up in the glass."""
         a = self.app
+        self.hushed = False
         a.canvas.tag_lower(self._shine(key), TAG)
         self._light_up(key)
         self.standing.sort(key=lambda thing: thing[0])
@@ -497,6 +599,182 @@ class City(Underground):
     def hurry_scene(self):
         if self.scene:
             self.scene[1] = float("-inf")
+        if self.awakening:
+            self.awakening[0] = float("-inf")
+
+    def _wake_colossus(self):
+        """Play the Songhouse bell-chime melody while cyan->crimson light cracks through the ring tiles."""
+        a = self.app
+        a.screen = "level_scene"
+        a.keys.clear()
+        a.held_direction = None
+        a.walk_frame = 0
+        a.canvas.itemconfigure(a.interaction_hint, state="hidden")
+        a._fade_music(0.25)
+        now = time.monotonic()
+        self.awakening = [now, 0, a.world_camera]
+        self.scene = ["colossus", now]
+        a._update_world()
+
+    def _update_awakening(self, now):
+        a, c = self.app, self.app.canvas
+        started, fired, start_cam = self.awakening
+        t = max(0.0, now - started)
+        # Play scheduled bell chimes & trigger rumbles synced to cracks.
+        while fired < len(WAKE_CHIMES) and t >= WAKE_CHIMES[fired][0]:
+            _, words, vol, rumble = WAKE_CHIMES[fired]
+            for word in words:
+                snd = self.wrong if word == "dull" else self.bells[word]
+                a._play_sfx(snd, volume=vol)
+            if rumble:
+                a.shalehorn_shake_started = now
+                a._update_shalehorn_shake(now)
+                a._play_sfx(self.rumble, volume=0.65 if fired == 0 else 0.90)
+            fired += 1
+            self.awakening[1] = fired
+        if t >= WAKE_SECONDS:
+            c.delete(WAKE_FX_TAG)
+            self.awakening = self.scene = self.camera = None
+            for bell in M.BELLS:
+                if ("bell", bell) in self.items:
+                    c.itemconfigure(self.items["bell", bell], image=self.scaled(f"bell-{bell}-lit"))
+            self.boss_pending = True
+            a._begin_battle(now)
+            return
+        # Gently frame the Songhouse ring so all 5 bells & cracked flagstones sit in shot.
+        ease = lambda p: p * p * (3 - 2 * p)
+        g = ease(min(1.0, t / 0.95))
+        camera = tuple(round((p + (q - p) * g) * self.scale) / self.scale for p, q in zip(start_cam, WAKE_VIEW))
+        if camera != self.camera:
+            self.camera = camera
+            a._update_world()
+        a._update_shalehorn_shake(now)
+        self._pulse_wake_bells(t)
+        self._draw_wake_fx(t)
+
+    def _pulse_wake_bells(self, t):
+        c = self.app.canvas
+        recent = set()
+        for cue_t, words, _, _ in WAKE_CHIMES:
+            if 0.0 <= t - cue_t < 0.34:
+                recent.update(words)
+        if 1.48 <= t < 1.88:
+            recent.update(M.BELLS)
+        for bell in M.BELLS:
+            item = self.items.get(("bell", bell))
+            if item is not None:
+                bright = bell in recent or (t >= 3.04 and int(t * 14) % 2 == 0)
+                c.itemconfigure(item, image=self.scaled(f"bell-{bell}-lit" if bright else f"bell-{bell}"))
+
+    def _draw_wake_fx(self, t):
+        """Render crisp chunky retro light fissures cracking across the Songhouse floor tiles."""
+        a, c, s = self.app, self.app.canvas, self.scale
+        c.delete(WAKE_FX_TAG)
+        cx_cam, cy_cam = a.world_camera
+        ox = (WAKE_CENTER[0] - cx_cam) * s
+        oy = (WAKE_CENTER[1] - cy_cam) * s
+        # Progress & palette shift: electric cyan -> amber -> Red Night crimson.
+        spread = min(1.0, max(0.08, t / 1.95))
+        spread = 1.0 - (1.0 - spread) ** 2
+        if t >= 3.04:
+            edge, glow, core = "#18060a", "#ff3e3a", "#fff3cf"
+            seam_w, glow_w, core_w = 5 * s, 3 * s, s
+        elif t >= 2.28:
+            edge, glow, core = "#1b0d14", "#ff8d3e", "#fff0be"
+            seam_w, glow_w, core_w = 4 * s, 2 * s, s
+        else:
+            edge, glow, core = "#081420", "#38d8ff", "#e2fdff"
+            seam_w, glow_w, core_w = 4 * s, 2 * s, s
+        # Pulse brightness along each bell strike.
+        pulse = any(0.0 <= t - cue_t < 0.16 for cue_t, _, _, _ in WAKE_CHIMES)
+        if pulse:
+            core = "#ffffff"
+        # Branching cracked tile seams radiating outward from the ring heart.
+        for idx, poly in enumerate(WAKE_CRACKS):
+            start_at = 0.0 if idx < 13 else 0.28 + (idx % 4) * 0.05
+            if spread < start_at:
+                continue
+            local = min(1.0, (spread - start_at) / max(0.15, 1.0 - start_at))
+            total_segs = len(poly) - 1
+            drawn = local * total_segs
+            pts = []
+            for seg in range(total_segs):
+                if drawn <= seg:
+                    break
+                frac = min(1.0, drawn - seg)
+                x0, y0 = poly[seg]
+                x1, y1 = poly[seg + 1]
+                if not pts:
+                    pts.extend((ox + x0 * s, oy + y0 * s))
+                pts.extend((ox + (x0 + (x1 - x0) * frac) * s, oy + (y0 + (y1 - y0) * frac) * s))
+            if len(pts) >= 4:
+                c.create_line(*pts, fill=edge, width=seam_w, capstyle="projecting", joinstyle="miter", tags=WAKE_FX_TAG)
+                c.create_line(*pts, fill=glow, width=glow_w, capstyle="projecting", joinstyle="miter", tags=WAKE_FX_TAG)
+                if core_w > 0:
+                    c.create_line(*pts, fill=core, width=core_w, capstyle="projecting", joinstyle="miter", tags=WAKE_FX_TAG)
+        # Pixel ticks aligned right onto the two real carved Songhouse stone ring grooves.
+        for rx, ry, delay, segs in ((70, 49, 0.25, 44), (96, 68, 0.85, 56)):
+            if t < delay:
+                continue
+            lit = min(1.0, (t - delay) / 1.15)
+            ring_col = "#ff4e3f" if t >= 3.04 else "#ffaa48" if t >= 2.30 else "#5ce6ff"
+            hi_col = "#fff3cf" if t >= 2.30 else "#e2fdff"
+            for i in range(segs):
+                ang = (i / segs) * math.tau + (0.04 * (t * 4) if pulse else 0.0)
+                if i / segs > lit and t < 2.15:
+                    continue
+                px = round((ox + math.cos(ang) * rx * s) / s) * s
+                py = round((oy + math.sin(ang) * ry * s) / s) * s
+                col = hi_col if (pulse or i % 4 == 0) else ring_col
+                sz = 2 * s if i % 4 == 0 else s
+                c.create_rectangle(px - sz, py - s, px + sz, py + s, fill=col, outline="", tags=WAKE_FX_TAG)
+        # Rising water/ember pixel motes bursting out through the open tile cracks.
+        mote_count = 16 + int(min(1.0, t / 3.0) * 28)
+        for i in range(mote_count):
+            poly = WAKE_CRACKS[i % len(WAKE_CRACKS)]
+            px0, py0 = poly[min(len(poly) - 1, 1 + (i % (len(poly) - 1)))]
+            if spread < (0.1 if i % len(WAKE_CRACKS) < 13 else 0.42):
+                continue
+            rise = ((t * (32 + (i % 5) * 14) + i * 13) % 54) * s
+            sx = round((ox + px0 * s + ((i * 7) % 5 - 2) * s) / s) * s
+            sy = round((oy + py0 * s - rise) / s) * s
+            col = ("#fff3cf" if i % 3 == 0 else "#ff4c3d") if t >= 2.64 else ("#ffffff" if i % 3 == 0 else "#5be4ff")
+            sz = 2 * s if t >= 3.04 and i % 4 == 0 else s
+            c.create_rectangle(sx, sy, sx + sz, sy + sz, fill=col, outline="", tags=WAKE_FX_TAG)
+        # Final multi-layer SNES Red Night eruption pillar & base flare before battle wipe.
+        if t >= 3.04:
+            flash_p = min(1.0, (t - 3.04) / 0.81)
+            outer_w = round((22 + flash_p * 72) * s)
+            mid_w = round((10 + flash_p * 42) * s)
+            core_b = round((4 + flash_p * 18) * s)
+            base_w = round((34 + flash_p * 86) * s)
+            top_y = max(0, oy - round((110 + flash_p * 90) * s))
+            # Ground impact flare hugging the lamp plinth.
+            c.create_rectangle(ox - base_w // 2, oy - 5 * s, ox + base_w // 2, oy + 7 * s,
+                               fill="#ff3e3a", stipple="gray50", outline="", tags=(WAKE_FX_TAG, "city_wake_top"))
+            c.create_rectangle(ox - base_w // 3, oy - 2 * s, ox + base_w // 3, oy + 4 * s,
+                               fill="#ffaa48", outline="", tags=(WAKE_FX_TAG, "city_wake_top"))
+            # Three-band pixel light pillar (dithered red aura, amber shaft, white-gold spine).
+            c.create_rectangle(ox - outer_w // 2, top_y, ox + outer_w // 2, oy + 6 * s,
+                               fill="#ff3e3a", stipple="gray50", outline="", tags=(WAKE_FX_TAG, "city_wake_top"))
+            c.create_rectangle(ox - mid_w // 2, top_y, ox + mid_w // 2, oy + 4 * s,
+                               fill="#ff8d3e" if flash_p < 0.72 else "#fff2d0", stipple="gray75", outline="",
+                               tags=(WAKE_FX_TAG, "city_wake_top"))
+            c.create_rectangle(ox - core_b // 2, top_y, ox + core_b // 2, oy + 2 * s,
+                               fill="#fff6dc", outline="", tags=(WAKE_FX_TAG, "city_wake_top"))
+            if t >= 3.55:
+                c.create_rectangle(0, 0, 320 * s, 180 * s,
+                                   fill="#fff2d0" if t >= 3.70 else "#ff4e3f",
+                                   stipple="" if t >= 3.72 else "gray50", outline="",
+                                   tags=(WAKE_FX_TAG, "city_wake_top"))
+        # Keep floor cracks underneath bells, lamp, and party; only the eruption beam rises over them.
+        c.tag_raise(WAKE_FX_TAG, TAG)
+        c.tag_raise(a.player_item, WAKE_FX_TAG)
+        for _, item in self.standing:
+            c.tag_raise(item, WAKE_FX_TAG)
+        c.tag_raise("city_wake_top")
+        c.tag_raise("hud")
+        c.tag_raise("dialogue")
 
     def update_scene(self, now):
         self.animate(now)
@@ -504,7 +782,9 @@ class City(Underground):
             return
         which, began = self.scene
         t = now - began
-        if which == "glide":
+        if which == "colossus":
+            self._update_awakening(now)
+        elif which == "glide":
             self._gliding(t, now)
         elif which in M.GREAT_LAMPS:
             self._river_scene(which, t, now)
@@ -548,6 +828,9 @@ class City(Underground):
         if t >= SCENE:
             self._river_down(key, now)
             return
+        if t >= CATCH and not self.hushed:                   # out by the time the water moves, and until they can walk again
+            self.hushed = True
+            a._fade_music(GLIDE)
         ease = lambda p: p * p * (3 - 2 * p)
         out = ease(min(1, max(0, (t - CATCH) / GLIDE)))
         home = ease(min(1, max(0, (t - SCENE + BACK) / BACK)))
@@ -609,11 +892,20 @@ class City(Underground):
         for name in [name for name in self.art if isinstance(name, str) and name.startswith(f"water-{self.level - 1}-")]:
             del self.art[name]
         a._update_world(force=True)
+        music_back = lambda: a._raise_music(MUSIC_BACK)
         if key != "songhouse":
-            self.say(*LIT[key])
+            self.say(*LIT[key], then=music_back)
             return
         a.cave_story[VERSE] = True
-        self.say(*SUNG, *(SUNG_TEMUR if self.with_temur() else SUNG_ALONE), ("", "Learned: the first verse of the keepers' song."))
+        if not a.cave_story.get(COLOSSUS_FLAG):
+            self.say(*SUNG, *(SUNG_TEMUR if self.with_temur() else SUNG_ALONE),
+                     ("", "Learned: the first verse of the keepers' song."),
+                     ("", "For a heartbeat, the sunken hall goes dead still. Then light splits the stone beneath the lamp."),
+                     ("Temur", "Wait—the bells aren't stopping. Something under the paving just answered!"),
+                     then=self._wake_colossus)
+            return
+        self.say(*SUNG, *(SUNG_TEMUR if self.with_temur() else SUNG_ALONE), ("", "Learned: the first verse of the keepers' song."),
+                 then=music_back)
 
     def _store_opened(self, key):
         self.record(seals=key)

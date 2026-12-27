@@ -18,6 +18,8 @@ is upriver:
                    be searched or not
     the headland   the path climbs over its shoulder, past two old boundary stones, and on under
                    the trees: the Hushwood (hushwood.py), where nobody from Windehus goes
+Fenn, who runs the port's steam crane, went up the bluff when the Dregs came down the row. Once their boat
+is gone he is back at his bench across the path from it, buying whatever the river gives up (traders.py).
 The first time the party walks on past the landing, the Dregs are loading their flatboat at the last
 posts. They see who it is and pole off upriver, the red glow under their tarp. The view holds still and
 lets them go; once they are out of it, the boat is gone.
@@ -46,6 +48,8 @@ import brothers
 from dialogue import DialogueLine
 from spillway import Underground
 import thorn_song
+import townsfolk
+import traders
 
 TILE = 16
 FRAMES = 6
@@ -151,6 +155,10 @@ FREIGHT = (("dock-net", (26, 7)), ("dock-crates", (33, 7)), ("dock-casks", (36, 
 # The steam crane, on the wall between the lock and the river: its middle and foot in px, and where it is looked at from.
 CRANE_AT, CRANE = (704, 166), frozenset(((43, 7), (44, 7)))
 CRANE_SEEN = "The port's steam crane. Its boiler is still warm. Whoever runs it left in a hurry."
+CRANE_KEPT = "The port's steam crane, with its boiler lit. Fenn says she sulks if she's let go cold."
+FENN = townsfolk.BY_KEY["fenn"]            # back at his bench under the bluff, once the Dregs are gone
+BENCH = ((44, 4), (45, 4))
+BENCH_SEEN = "A brass scale, a coil of line, and a row of things the river gave back. Every one of them has a paper tag."
 STEAM_AT = (695, 129)                      # the mouth of its funnel, in px
 # The crystal lamps on the piles at the jetties' ends: the foot of each, in px.
 LAMPS = tuple((x * TILE + side, 13 * TILE - 2) for x in JETTIES for side in (0, 2 * TILE))
@@ -218,6 +226,7 @@ class Towpath(Underground):
         self.lit, self.steam, self.beat = [], None, 0      # the crystal lamps, the crane's steam, and what moves them on
         self.tried_boats = False       # whether they have found the oars gone yet
         self.crew = {}                 # {name: standing picture}
+        self.fenn_faces = None         # {facing: standing picture}
 
     @property
     def story(self):
@@ -262,6 +271,10 @@ class Towpath(Underground):
     def enter(self):
         self.arrive(*ARRIVAL, "right")
 
+    def arrive(self, x, y, direction):
+        self.floor = floor() - (self.fenns_tiles() if self.fenn_is_back() else set())
+        super().arrive(x, y, direction)
+
     def exit_at(self, tile):
         return tile in (WAY_BACK, WAY_ON) or tile in DOOR_IN
 
@@ -271,6 +284,7 @@ class Towpath(Underground):
         self.boat, self.poles, self.wake = [], [], None
         self.afloat, self.lit = [], []
         self.camera = self.pan = self.run = None
+        self.app.dialogue_actors.pop(FENN.name.casefold(), None)
 
     # --- what stands here ------------------------------------------------------------------------------
     def _stand(self):
@@ -295,8 +309,71 @@ class Towpath(Underground):
         self.steam = self._image(self.scaled("steam-0"), *STEAM_AT, "s")
         yield CRANE_AT[1], self.steam
         self.boat, self.poles, self.wake = [], [], None
-        if not self.story.get("towpath_dregs_fled"):
+        if self.fenn_is_back():
+            yield from self._fenn()
+        else:
             yield from self._dregs()
+
+    # --- Fenn ------------------------------------------------------------------------------------------
+    def fenn_is_back(self):
+        return bool(self.story.get("towpath_dregs_fled"))
+
+    @staticmethod
+    def fenns_tiles():
+        return {FENN.tile, *BENCH}
+
+    def _fenn(self):
+        """Him and his bench, against the foot of the bluff, where nobody can be behind them."""
+        a, (x, y), (left, _) = self.app, FENN.tile, BENCH[0]
+        if self.fenn_faces is None:
+            assets = self.folder.parent
+            self.fenn_faces = {way: frames[0] for way, frames in a._load_player(townsfolk.sheet(assets, FENN.key)).items()}
+            portrait = assets / "portraits" / "cast" / f"{FENN.key}.png"
+            if portrait.is_file():
+                a.dialogue.register_portrait(FENN.name, portrait)
+        yield (y + 1) * TILE, self._image(self.scaled("dock-bench"), left * TILE, (y + 1) * TILE, "sw")
+        him = self._image(self.fenn_faces[FENN.facing], (x + .5) * TILE, (y + .5) * TILE, "center")
+        a.dialogue_actors[FENN.name.casefold()] = (him, FENN.tile, self.fenn_faces)
+        yield (y + 1) * TILE, him
+
+    def _fenn_comes_back(self):
+        """The Dregs are gone, a long way up the path from his bench. He is at it by the time anybody walks back."""
+        self.floor = self.floor - self.fenns_tiles()
+        for thing in self._fenn():
+            self.app.canvas.tag_lower(thing[1], self.app.player_item)
+            self.standing.append(thing)
+        self.standing.sort(key=lambda thing: thing[0])
+        self.drawn = None
+
+    def talk_to_fenn(self):
+        """Whatever he has to say, and then his bench: Fenn buys what Merren doesn't."""
+        a, story = self.app, self.story
+        if not story.get("fenn_met"):
+            story["fenn_met"] = True
+            lines = [("Fenn", "Easy. If you're Dregs, your boat's gone. If you're not, you're my first customers all week."),
+                     ("Retri", "The crane's boiler was still warm. That was you, leaving in a hurry?"),
+                     ("Fenn", "Up the bluff, flat on my belly. I watched them go down the whole row. Oars, poles, valve wheels."),
+                     ("Fenn", "They'd have had the crane, too, if they could have lifted it."),
+                     ("Temur", "They're upriver now. They won't be back for it."),
+                     ("Fenn", "Then I'm open. Fenn. I haul up what the river drops, and I buy what other people pull out of it."),
+                     ("Fenn", "Toadstone, sunstone, lamp ash, old bronze. Merren's the one for silk and shale."),
+                     ("Fenn", "But put something off a riverbed on that stall, and all you'll get is a shrug.")]
+            if brothers.along(a, "Rando"):
+                lines += [("Rando", "Now, about your prices, friend..."),
+                          ("Fenn", "They're on the slate. The slate's stone. So am I.")]
+        elif a.materials.get("Drowned Bronze") and not story.get("fenn_bronze"):
+            story["fenn_bronze"] = True
+            lines = [("Fenn", "That's bell bronze. That green doesn't come in under a hundred years."),
+                     ("Fenn", "My gran used to say there was a town under this river. You could hear it, some nights, if the water was low."),
+                     ("Retri", "What did she say it sounded like?"),
+                     ("Fenn", "Like somebody ringing for supper. ...Go on, then. Let's have it on the scale.")]
+        else:
+            lines = [("Fenn", "What did the river give you?")]
+        self.say(*lines, then=self._open_bench)
+
+    def _open_bench(self):
+        self.app.canvas.itemconfigure(self.app.dialogue_actors[FENN.name.casefold()][0], image=self.fenn_faces[FENN.facing])
+        self.app._open_shop(traders.FENN)
 
     def _dregs(self):
         """The Dregs' boat with the three of them aboard, and their poles and her wake for later."""
@@ -400,6 +477,7 @@ class Towpath(Underground):
         def back():
             self.story["towpath_dregs_fled"] = True
             self._boat_gone()
+            self._fenn_comes_back()
             self._pan_to(self.camera, BACK_SECONDS, after, goal=here, wait=GONE_SECONDS)
 
         def after():
@@ -483,6 +561,8 @@ class Towpath(Underground):
     def hint(self, tile):
         if tile == SHRINE:
             return "SAVE"
+        if self.fenn_is_back() and tile in self.fenns_tiles():
+            return "TALK" if tile == FENN.tile else "INSPECT"
         if (tile in (MARKER, CUT_MARKER) or tile in MOORINGS or tile in LOCK_SIDE or tile in STONES
                 or any(tile in tiles for _, _, _, tiles, _ in BOATS)):
             return "INSPECT"
@@ -495,6 +575,10 @@ class Towpath(Underground):
         a, tile = self.app, self.app._facing_tile()
         if tile == SHRINE:
             a._open_save_slots("save")
+        elif self.fenn_is_back() and tile == FENN.tile:
+            self.talk_to_fenn()
+        elif self.fenn_is_back() and tile in BENCH:
+            self.say(("", BENCH_SEEN))
         elif tile == MARKER:
             self.say(("", "An old Selvar river-marker. Its binding lines are worn soft, and whole."))
         elif tile == CUT_MARKER:
@@ -504,7 +588,7 @@ class Towpath(Underground):
         elif tile == LAST_POST and self.story.get("freight_tag"):
             self.say(*FREIGHT_TAG)
         elif tile in CRANE:
-            self.say(("", CRANE_SEEN))
+            self.say(("", CRANE_KEPT if self.fenn_is_back() else CRANE_SEEN))
         elif tile in LOCK_SIDE:
             self.say(("", "An old barge lock, built for freight. Its gate hinges have been greased, and not long ago."))
         elif tile in STONES:

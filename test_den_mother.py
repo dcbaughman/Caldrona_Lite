@@ -18,6 +18,7 @@ from loot import BAZAAR
 from save_game import capture, validate
 from stats import RETRI, TEMUR, member
 import test_battle_ui
+import traders
 
 
 class DenMotherTests(unittest.TestCase):
@@ -421,7 +422,7 @@ class DenLairTests(unittest.TestCase):
         a = self.app
         a.materials_sold = {"Spider Silk": 3, "Echo Wing": 2, "Shale Chip": 3}
         a.gold = 200
-        a._open_merren_shop()
+        a._open_shop(traders.MERREN)
         a._change_shop_tab(-1)
         for key in ("silkweave_coat", "embersteel_blade"):
             a.shop_selection = tuple(BAZAAR).index(key)
@@ -486,7 +487,7 @@ class DenLairTests(unittest.TestCase):
     def test_merren_sells_a_pitch_torch_on_supplies(self):
         a = self.app
         a.gold = 20
-        a._open_merren_shop()
+        a._open_shop(traders.MERREN)
         self.assertEqual(a.shop_tab, 0)
         self.assertIn("Pitch Torch", SUPPLIES)
         self.assertEqual(SUPPLIES["Pitch Torch"][0], 8)

@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pygame
 
+import cave_paint as P
+
 OUT = Path(__file__).resolve().parent / "assets" / "mine-polish"
 SIZE = (32, 32)
 
@@ -68,6 +70,7 @@ def _panel():
     return cells
 
 
+@P.seated(dim=34, tint=.12)
 def build(cut=False):
     rng = random.Random(50)
     surface = pygame.Surface(SIZE, pygame.SRCALPHA)

@@ -141,13 +141,34 @@ MOTIONS = {
         action_poses=(1, 1, 2, 2, 2, 2, 1, 3, 0),
     ),
     "sepulcher-hound.png": EnemyMotion(
-        "Shadow jackal prowl & leap", 5, ((0, 0), (-1, 0), (1, -1), (3, -1), (1, 0), (0, 0)),
-        "sepulcher-hound-stride.png", (0, 4, 0, 5, 1, 0), ticks_per_second=10,
-        action_poses=(1, 1, 2, 2, 2, 2, 3, 0),
+        "Ancient stone breath & leap", 10,
+        ((0, 0), (0, -1), (0, -1), (0, -1), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)),
+        "sepulcher-hound-stride.png", (0, 4, 5, 6, 6, 7, 5, 4, 0), ticks_per_second=6,
+        action_poses=(1, 1, 1, 2, 2, 2, 2, 2, 1, 3, 0),
     ),
     "pallbearer.png": EnemyMotion(
         "Sealed breathing and split solar core", 6, ((0, 0), (0, -1), (0, -2), (1, -1), (0, 0)),
         "pallbearer-breath.png", (0, 1, 2, 1, 3), ticks_per_second=8,
+    ),
+    "chime-wraith.png": EnemyMotion(
+        "Slow bronze toll and mist drift", 8, ((0, 0), (1, -1), (1, -2), (0, -1), (-1, 0), (0, 0)),
+        "chime-wraith-stride.png", (0, 1, 2, 3, 2, 1), ticks_per_second=6,
+    ),
+    "kiln-drowned.png": EnemyMotion(
+        "Heavy wet terracotta sway", 9, ((0, 0), (0, -1), (1, -1), (1, 0), (0, 0)),
+        "kiln-drowned-stride.png", (0, 1, 2, 3, 1), ticks_per_second=6,
+    ),
+    "sluice-eel.png": EnemyMotion(
+        "Sinuous coil and lamp lure bob", 7, ((0, 0), (1, -1), (2, -1), (1, 0), (-1, 0), (0, 0)),
+        "sluice-eel-stride.png", (0, 1, 2, 3, 2, 1), ticks_per_second=7,
+    ),
+    "watch-husk.png": EnemyMotion(
+        "Austere watch weeping water", 10, ((0, 0), (0, -1), (0, -1), (0, 0), (0, 0)),
+        "watch-husk-stride.png", (0, 1, 2, 3, 1), ticks_per_second=5,
+    ),
+    "drowned-colossus.png": EnemyMotion(
+        "Monumental tide breath & Red Night surge", 8, ((0, 0), (0, -1), (0, -2), (0, -1), (0, 0)),
+        "drowned-colossus-breath.png", (0, 1, 2, 3, 1), ticks_per_second=5,
     ),
 }
 

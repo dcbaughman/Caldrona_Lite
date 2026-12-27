@@ -28,6 +28,9 @@ from spillway import TILE, Underground
 import tomb_map as M
 
 TAG = "tomb"
+PALLBEARER_FLAG = "pallbearer_defeated"
+WAKE_SECONDS = 1.9
+WAKE_FX_TAG = "tomb_wake_fx"
 LAMP_MS = (170, 210, 160, 200)
 OPEN_SECONDS = 1.5
 OBJECTIVE_DONE = "Follow the Dregs upriver, into the Hushwood"
@@ -53,6 +56,9 @@ class Tomb(Underground):
         self.left_key = False          # the last fight in here dropped the River Key, and nobody has said so yet
         self.items = {}
         self.opening = None            # [seal key, when it started, frame shown]
+        self.awakening = None          # [when started, frame shown] while Odra's sarcophagus splits open
+        self.boss_pending = False
+        self.boss_just_beaten = False
         self.camera = None             # the tomb's scenes never move the view
         self.puzzle = None
 
@@ -127,13 +133,32 @@ class Tomb(Underground):
         """A fight has been won in here."""
         self.left_key = river_key.won(self.app.cave_story, self.app.encounters.rng)
 
+    def finish_battle(self, model, outcome):
+        """Record The Pallbearer's defeat when the vault boss fight ends."""
+        if self.boss_pending:
+            self.boss_pending = False
+            if outcome == "victory":
+                self.app.cave_story[PALLBEARER_FLAG] = True
+                self.boss_just_beaten = True
+
     def after_battle(self):
+        if self.boss_just_beaten:
+            self.boss_just_beaten = False
+            self.sync()
+            self.app._update_world()
+            lines = [("", "The split stone settles back into stillness. Odra's little blue lamp burns softly on."),
+                     ("Temur", "It was guarding her—or whatever was left awake inside it.")]
+            if self.left_key:
+                self.left_key = False
+                lines += [*river_key.FOUND, ("", f"Received the {river_key.NAME}. It's with the Story items.")]
+            self.say(*lines)
+            return
         if self.left_key:
             self.left_key = False
             self.say(*river_key.FOUND, ("", f"Received the {river_key.NAME}. It's with the Story items."))
 
     def _river_door(self):
-        if not self.app.cave_story.get(river_key.FLAG):
+        if not river_key.held(self.app.cave_story):
             self.say(("", "A low stone door in the vault's back wall, sealed with two glyphs Retri has never seen."),
                      ("", "Cold air moves round its edges. Between the glyphs is a slot, about as big as a thumb."),
                      ("Temur", "Not one of the stones out there taught those. Somebody in here had the key to it, once."),
@@ -142,7 +167,7 @@ class Tomb(Underground):
         self.solved("river")
 
     def _river_opened(self):
-        self.app.cave_story[river_key.DOOR] = True
+        self.app.cave_story.update({river_key.FLAG: True, river_key.DOOR: True})
         self.sync()
         self.app._update_world()
         self.say(("", "The chip goes in as if it had never been out. Both glyphs light, and the door folds back on the dark."),
@@ -203,11 +228,15 @@ class Tomb(Underground):
             else:
                 c.itemconfigure(item, state="normal", image=self.scaled(f"seal-{key}-0"))
         c.itemconfigure(self.items[("seal", "river")], image=self.scaled("seal-river-4") if self.river_open else "")
+        if "sarcophagus" in self.items and not self.awakening:
+            c.itemconfigure(self.items["sarcophagus"], image=self.scaled("sarcophagus"))
 
     def leave(self):
         super().leave()
+        self.app.canvas.delete(WAKE_FX_TAG)
         self.items.clear()
         self.opening = None
+        self.awakening = None
 
     # --- talk ---------------------------------------------------------------------------------------------
     def say(self, *lines, then=None):
@@ -236,7 +265,7 @@ class Tomb(Underground):
         if tile in CHEST_AT:
             return None if CHEST_AT[tile][0] in self.progress["chests"] else "OPEN"
         if tile in RIVER_FACE:
-            return None if self.river_open else "UNLOCK" if self.app.cave_story.get(river_key.FLAG) else "READ"
+            return None if self.river_open else "UNLOCK" if river_key.held(self.app.cave_story) else "READ"
         if (tile in NICHE_FACES or tile in MURAL_FACES or tile in STRUCK_FACE
                 or tile in M.SARCOPHAGUS or tile in M.TABLET):
             return "READ"
@@ -330,9 +359,55 @@ class Tomb(Underground):
     def hurry_scene(self):
         if self.opening:
             self.opening[1] -= OPEN_SECONDS + 1     # and a little more, past any rounding
+        if self.awakening:
+            self.awakening[0] -= WAKE_SECONDS + 1
+
+    def _wake_pallbearer(self):
+        """Rumble and split Odra's sarcophagus open, revealing amber light & stone hands before combat."""
+        a = self.app
+        a._update_world()
+        a.screen = "level_scene"
+        a.keys.clear()
+        a.held_direction = None
+        a.canvas.itemconfigure(a.interaction_hint, state="hidden")
+        now = time.monotonic()
+        self.awakening = [now, -1]
+        a.shalehorn_shake_started = now
+        a._update_shalehorn_shake(now)
+        a._play_sfx(self.rumble, volume=.65)
+
+    def _update_awakening(self, now):
+        a, c = self.app, self.app.canvas
+        started, shown = self.awakening
+        elapsed = now - started
+        frame = int(elapsed / WAKE_SECONDS * 5)
+        item = self.items.get("sarcophagus")
+        if frame < 5:
+            if frame != shown and item is not None:
+                self.awakening[1] = frame
+                c.itemconfigure(item, image=self.scaled(f"sarcophagus-awake-{frame}"))
+            c.delete(WAKE_FX_TAG)
+            if item is not None and frame >= 1:
+                cx, bot = c.coords(item)
+                for i in range(6 + frame * 2):
+                    spread = (i - 3 - frame) * (6 * self.scale / 3)
+                    rise = ((elapsed * 44 + i * 11) % 36) * (self.scale / 2)
+                    col = "#ffe680" if i % 2 == 0 else "#d88a32"
+                    sz = 3 if frame >= 3 and i % 3 == 0 else 2
+                    c.create_rectangle(cx + spread - sz, bot - 16 * self.scale - rise - sz,
+                                       cx + spread + sz, bot - 16 * self.scale - rise + sz,
+                                       fill=col, outline="", tags=WAKE_FX_TAG)
+            return
+        self.awakening = None
+        c.delete(WAKE_FX_TAG)
+        self.boss_pending = True
+        a._begin_battle(now)
 
     def update_scene(self, now):
         self.animate(now)
+        if self.awakening:
+            self._update_awakening(now)
+            return
         if not self.opening:
             return
         key, started, shown = self.opening
@@ -409,7 +484,12 @@ class Tomb(Underground):
                       ("Retri", "And there's a red stone upriver with its voice in it. That isn't asking."),
                       ("Temur", "No. That's shouting in its ear."),
                       ("Retri", "Then we find the stone before it wakes up. The Dregs went upriver. So do we.")]
-        self.say(*lines, then=self.app._update_world)
+        if not self.app.cave_story.get(PALLBEARER_FLAG):
+            lines += [("", "Under Odra's words, something shifts. Stone grinds on stone."),
+                      ("Temur", "Wait—that's not the river door.")]
+            self.say(*lines, then=self._wake_pallbearer)
+        else:
+            self.say(*lines, then=self.app._update_world)
 
     # --- chests --------------------------------------------------------------------------------------------------
     def _open_chest(self, tile):

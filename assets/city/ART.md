@@ -38,7 +38,8 @@ Painted by the same script into other folders: `tomb/seal-river-<n>.png` (the ri
 
 ## Building on it later
 
-- **Its own music:** put a track at `assets/audio/velakanta.mp3`. Until then it plays the Spillway's.
+- **Its music:** `assets/audio/damp-concrete-walls.mp3`, the tomb's too, so it plays straight on through the
+  river door. `CITY_MUSIC` in `Caldrona_Lite.py` is where to give the city one of its own.
 - **What a lamp or door wants:** `SEALS` in `city_map.py`, and `VERSE` for the bells. A test checks that
   whatever is asked for can be learned and read first.
 - **Another room, or another thing in one:** `ROOMS` in `city_rooms.py`: its size, its pieces, and what each

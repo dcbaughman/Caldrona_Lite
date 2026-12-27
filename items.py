@@ -29,6 +29,8 @@ MATERIAL_ICONS = {
     "Silver Ore": "goods/silver_ore.png",
     "Sunstone Shard": "goods/sunstone_shard.png",
     "Gilded Ash": "goods/gilded_ash.png",
+    "Drowned Bronze": "goods/drowned_bronze.png",
+    "Sea-Glass Chip": "goods/sea_glass_chip.png",
 }
 
 ANALECT_ICONS = {

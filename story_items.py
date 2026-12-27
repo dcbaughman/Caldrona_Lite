@@ -62,7 +62,7 @@ STORY_ITEMS = (
               lambda story: "An old woman in a grey hood paid him to keep the men out of the lower seam that day. He didn't pass it on.",
               lambda app, story: bool(story.get("rando_page"))),
     StoryItem(shabti.NAME, "story/shabti.png", shabti.about, lambda app, story: shabti.carried(story)),
-    StoryItem(river_key.NAME, "story/river_key.png", river_key.about, lambda app, story: bool(story.get(river_key.FLAG))),
+    StoryItem(river_key.NAME, "story/river_key.png", river_key.about, lambda app, story: river_key.held(story)),
     StoryItem("The First Verse", "story/verse.png",
               lambda story: f"Rung by the bells of Velakanta. \"{' '.join(thorn_song.FIRST_VERSE)}\"",
               lambda app, story: bool(story.get("keepers_verse"))),

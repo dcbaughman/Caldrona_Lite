@@ -12,6 +12,7 @@ from stats import HP_PER_LEVEL, PARTY_NAMES, RETRI, TEMUR, member
 from test_movesets import model_for
 from test_stage import StageTests as _Watching
 from test_story_scenes import CLEAN, StoryCase
+import traders
 
 _watch, _smooth, _step_in = _Watching.watch, _Watching.smooth, _Watching.step_in
 _Watching = None                                             # or its own tests would run again here
@@ -254,7 +255,7 @@ class FieldTests(BrotherCase):
         self.along(B.RANDO)
         self.assertEqual(B.asking_price(a, 100), 85)
         a.gold = 1000
-        a._open_merren_shop()
+        a._open_shop(traders.MERREN)
         key = tuple(a._shop_stock())[0]
         a._buy_supply()
         self.assertEqual(1000 - a.gold, B.asking_price(a, a._shop_stock()[key][0]))

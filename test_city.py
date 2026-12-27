@@ -38,6 +38,13 @@ TILE = 16
 ART = Path(__file__).resolve().parent / "assets" / "city"
 
 
+def setUpModule():
+    """The key has to be won in these tests, whether or not it is being lent for testing (river_key.LENT)."""
+    lent = patch.object(river_key, "LENT", False)
+    lent.start()
+    unittest.addModuleCleanup(lent.stop)
+
+
 def beside(tile):
     x, y = tile
     return ((x, y + 1), (x - 1, y), (x + 1, y), (x, y - 1))
@@ -322,7 +329,7 @@ class CityFieldTests(unittest.TestCase):
         self.case.setUp()
         self.addCleanup(self.case.tearDown)
         a = self.a = self.case.app
-        a._play_music, a._play_sfx = Mock(), Mock()
+        a._play_music, a._play_sfx, a._fade_music, a._raise_music = Mock(), Mock(), Mock(), Mock()
         a.grass_intro_seen = a.route_map = a.cordon_open = True
         a._change_area(True)
         a.party.append(member("Temur", TEMUR))
@@ -409,6 +416,30 @@ class CityFieldTests(unittest.TestCase):
         return self.read()
 
     # --- the key and the way in -------------------------------------------------------------------
+    def test_the_key_can_be_lent_for_testing(self):
+        """In hand from the start, on the Story page and at the door; in a save only once it has opened something."""
+        a = self.a
+        face = (tomb_map.RIVER_DOOR[0][0], tomb_map.RIVER_DOOR[0][1] - 1)
+        self.town._go_under(self.tomb.enter, town=False)
+        self.read()
+        self.assertNotIn("River Key", carried(a))
+        self.assertEqual(self.tomb.hint(face), "READ")
+        with patch.object(river_key, "LENT", True):
+            self.assertIn("River Key", carried(a))
+            self.assertEqual(self.tomb.hint(face), "UNLOCK")
+            a.encounters.rng = Mock(random=Mock(return_value=0))
+            self.tomb.won()                                  # and there is only the one, so none is dropped
+            self.assertFalse(self.tomb.left_key)
+            for unchanged in (river_key.FLAG, river_key.TRIES, river_key.DOOR):
+                self.assertNotIn(unchanged, a.cave_story)
+            validate(capture(a))
+            self.tomb._river_opened()
+            self.read()
+        self.assertTrue(a.cave_story[river_key.FLAG] and a.cave_story[river_key.DOOR])
+        self.assertTrue(river_key.valid(a.cave_story))
+        self.assertIn("It opened", carried(a)["River Key"])
+        validate(capture(a))
+
     def test_a_fight_won_in_the_tomb_can_leave_the_key(self):
         a = self.a
         self.town._go_under(self.tomb.enter, town=False)
@@ -451,10 +482,12 @@ class CityFieldTests(unittest.TestCase):
         self.assertIn("ask the houses", self.hurry())
         self.assertEqual(self.town.location(), "Velakanta \u00b7 The Drowned Stair")
         self.assertEqual(self.town.objective(), "Light the keepers' lamps (0 of 3)")
-        self.assertEqual(a._area_music(), game.CITY_MUSIC if game.CITY_MUSIC.exists() else game.SPILLWAY_MUSIC)
+        self.assertEqual(a._area_music(), game.CITY_MUSIC)
         self.place((68, 3), "up")
         self.step("up")
         self.assertTrue(self.tomb.inside and not self.city.inside)
+        self.assertEqual(a._area_music(), game.CITY_MUSIC)       # the same track, so it never stops at the door
+        self.assertTrue(game.CITY_MUSIC.is_file())
         self.assertEqual((a._world_tile(), a.direction), (tomb_map.RIVER_DOOR[0], "down"))
         self.step("up")
         self.step("up")
@@ -593,6 +626,16 @@ class CityFieldTests(unittest.TestCase):
             self.assertIn(line, said)
         self.assertTrue(a.cave_story["keepers_verse"])
         self.assertIn("The First Verse", carried(a))
+        self.assertEqual((a.screen, self.city.scene[0]), ("level_scene", "colossus"))
+        self.city.hurry_scene()
+        self.case.tick()
+        self.assertTrue(self.city.boss_pending)
+        self.assertEqual(a.screen, "battle_in")
+        self.city.finish_battle(None, "victory")
+        a.screen = "game"
+        self.city.after_battle()
+        self.read()
+        self.assertTrue(a.cave_story[city.COLOSSUS_FLAG])
         self.assertEqual(self.town.objective(), "Take the low road to the long stair")
         self.solve("store")
         self.assertIn("its own name", self.hurry())
@@ -611,6 +654,34 @@ class CityFieldTests(unittest.TestCase):
         self.assertTrue(self.city.inside)
         self.assertEqual((a._world_tile(), a.direction), (M.FROM_CHAPEL, "down"))
         validate(capture(a))
+
+    def test_the_river_goes_down_without_music(self):
+        """It has faded by the time the water moves, and is back when they can walk: not a line before."""
+        a = self.a
+        for n, key in enumerate(M.LAMP_ORDER):
+            with self.subTest(lamp=key):
+                self.go_in(n)
+                a._fade_music.reset_mock(), a._raise_music.reset_mock()
+                self.city._begin(key), self.city._catch(key)
+                began, t = self.city.scene[1], 0
+                while self.city.scene:
+                    self.city.update_scene(began + t)
+                    if t < city.CATCH - .01:
+                        a._fade_music.assert_not_called()
+                    if self.city.step >= 0:
+                        a._fade_music.assert_called_once_with(city.GLIDE)
+                        self.assertGreaterEqual(t + .05, city.CATCH + city.GLIDE)
+                    t += .05
+                self.assertTrue(a.dialogue.active)
+                a._raise_music.assert_not_called()
+                self.read()
+                if key == "songhouse":
+                    # The Songhouse verse flows straight into the Drowned Colossus bell awakening while hushed.
+                    a._raise_music.assert_not_called()
+                    self.assertEqual((a.screen, self.city.scene[0]), ("level_scene", "colossus"))
+                else:
+                    a._raise_music.assert_called_once_with(city.MUSIC_BACK)
+                    self.assertEqual(a.screen, "game")
 
     def test_the_river_goes_down_in_front_of_them(self):
         """The view goes down the steps, the pictures of the river run once each, in order, and it comes back."""
@@ -696,15 +767,15 @@ class CityFieldTests(unittest.TestCase):
         self.step("up")
         self.assertEqual(a._world_tile(), M.GREAT_DOOR[0])           # and it stays shut
 
-    def test_nothing_attacks_in_the_city(self):
+    def test_city_encounters_trigger_on_the_streets(self):
         a = self.a
         a.random_encounters = True
         a.encounters.step = Mock(return_value=True)
         self.go_in()
         self.read()
-        for _ in range(5):
-            self.step("down")
-        self.assertEqual(a.screen, "game")
+        self.assertFalse(a._roll_field_encounter((68, 12)))          # The River Landing is safe
+        self.assertFalse(a._roll_field_encounter((10, M.STREETS + 8)))  # inside houses is safe
+        self.assertTrue(a._roll_field_encounter((45, 13)))           # The Avenue spawns Velakanta foes
 
     def test_a_journey_saved_down_there_is_picked_up_there(self):
         a = self.a
@@ -741,6 +812,63 @@ class CityFieldTests(unittest.TestCase):
         self.assertFalse(a._can_walk_world((stair.WELL[0][0] + .5) * TILE, (stair.WELL[0][1] + .5) * TILE))
         self.step("down")
         self.assertTrue(self.city.inside)
+
+    def test_songhouse_awakens_the_drowned_colossus_with_bell_melody_and_cracks(self):
+        """Ringing out the Songhouse wakes the Drowned Colossus with bell chimes, cracking floor lights, and its own theme."""
+        a = self.a
+        self.assertTrue(game.COLOSSUS_MUSIC.is_file())
+        self.go_in(3)
+        a._play_sfx.reset_mock()
+        # Shrine on the west edge of the Songhouse remains safe.
+        self.assertFalse(self.city.on_step(M.SHRINES[1]))
+        # Stepping inside the Songhouse bell ring triggers the awakening.
+        self.place((31, 41), "up")
+        self.assertTrue(self.city.on_step((31, 41)))
+        self.assertEqual((a.screen, self.city.scene[0]), ("level_scene", "colossus"))
+        began = self.city.awakening[0]
+        seen_colors, played = set(), []
+        t = 0.0
+        while self.city.awakening:
+            self.city.update_scene(began + t)
+            for item in a.canvas.find_withtag(city.WAKE_FX_TAG):
+                seen_colors.add(a.canvas.itemcget(item, "fill"))
+            t += 0.05
+        for call in a._play_sfx.call_args_list:
+            played.append(Path(call.args[0]).name)
+        for bell in M.BELLS:
+            self.assertIn(f"bell-{bell}.wav", played)
+        self.assertIn("bell-dull.wav", played)
+        self.assertIn("selvar-rumble.wav", played)
+        self.assertTrue({"#38d8ff", "#ff8d3e", "#ff3e3a"} <= seen_colors, seen_colors)
+        self.assertFalse(a.canvas.find_withtag(city.WAKE_FX_TAG))
+        self.assertTrue(self.city.boss_pending)
+        self.assertEqual(a.screen, "battle_in")
+        # Complete the battle wipe -> DrownedColossusBattle + custom boss music.
+        a._play_music.reset_mock()
+        a.battle_transition.started = -999
+        a._update_battle_transition(0)
+        self.assertIsInstance(a.battle.model, game.DrownedColossusBattle)
+        a._play_music.assert_called_once_with(game.COLOSSUS_MUSIC, restart=True)
+        # Fleeing pauses auto-retrigger inside the ring until stepping out or touching the lamp.
+        self.city.boss_pending = True
+        self.city.finish_battle(a.battle.model, "fled")
+        a.screen = "game"
+        self.city.after_battle()
+        self.assertIn("Step clear", self.read())
+        self.assertFalse(self.city.on_step((31, 41)))
+        self.assertFalse(self.city.on_step((22, 44)))
+        self.assertTrue(self.city.on_step((31, 41)))
+        self.city.hurry_scene()
+        self.case.tick()
+        self.assertTrue(self.city.boss_pending)
+        # Victory persists cleanly and disables future awakenings.
+        self.city.finish_battle(a.battle.model, "victory")
+        a.screen = "game"
+        self.city.after_battle()
+        self.assertIn("cracked blue light", self.read())
+        self.assertTrue(a.cave_story[city.COLOSSUS_FLAG])
+        self.assertFalse(self.city.on_step((31, 41)))
+        validate(capture(a))
 
     def test_the_walk_starts_at_the_door_and_keeps_away_from_the_journeys(self):
         """city_walk.py: the key in hand in front of the river door, and nowhere near the real saves."""

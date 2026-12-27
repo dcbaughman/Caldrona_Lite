@@ -21,6 +21,7 @@ from research import initialize_research
 from save_game import SaveError, capture, validate
 from stats import TEMUR, member
 from test_river import reach
+import traders
 from woods import TRAIL_EAST, TRAIL_FENCE, TRAIL_INSIDE
 
 TILE = 16
@@ -139,6 +140,7 @@ class TowpathLookTests(unittest.TestCase):
         things += [(name, x * TILE + 16, (y + 1) * TILE) for name, (x, y) in M.FREIGHT if name != "dock-casks"]
         things += [("dock-casks", M.FREIGHT[2][1][0] * TILE + 8, 8 * TILE), ("dock-crane", *M.CRANE_AT)]
         things += [("dock-lamp-0", *lamp) for lamp in M.LAMPS]
+        things += [("dock-bench", M.BENCH[0][0] * TILE + 16, (M.BENCH[0][1] + 1) * TILE)]
         for name, middle, foot in things:
             picture = pygame.image.load(str(ART / f"{name}.png"))
             w, h = picture.get_size()
@@ -155,7 +157,7 @@ class TowpathLookTests(unittest.TestCase):
         def ink(picture):
             solid = [c for y in range(picture.get_height()) for x in range(picture.get_width()) if (c := picture.get_at((x, y)))[3] == 255]
             return sum(c[0] * .3 + c[1] * .59 + c[2] * .11 < 30 for c in solid) / len(solid)
-        for name in ("boat-launch", "boat-barge", "boat-net", "boat-row", "dock-crane", "dock-crates", "dock-casks", "dock-net", "dock-lamp-0", "post"):
+        for name in ("boat-launch", "boat-barge", "boat-net", "boat-row", "dock-crane", "dock-crates", "dock-casks", "dock-net", "dock-bench", "dock-lamp-0", "post"):
             self.assertLess(ink(pygame.image.load(str(ART / f"{name}.png"))), .08, name)
         x, y = M.PORT[0] * TILE, 7 * TILE
         self.assertLess(ink(self.ground.subsurface((x, y, M.PORT[1] * TILE - x, TILE))), .02)       # the boardwalk
@@ -174,7 +176,7 @@ class TowpathLookTests(unittest.TestCase):
 
     def test_the_pictures_are_what_the_painter_draws(self):
         import prepare_boats
-        dock = {f"dock-{name}": getattr(prepare_towpath, f"dock_{name}")() for name in ("crates", "casks", "net", "crane")}
+        dock = {f"dock-{name}": getattr(prepare_towpath, f"dock_{name}")() for name in ("crates", "casks", "net", "crane", "bench")}
         dock.update({f"dock-lamp-{n}": prepare_towpath.dock_lamp(n) for n in range(M.LAMP_FRAMES)})
         dock.update({f"steam-{n}": prepare_towpath.steam(n) for n in range(M.STEAM_FRAMES)})
         for name, picture in {**prepare_boats.pieces(), **dock}.items():
@@ -487,6 +489,68 @@ class TowpathFieldTests(unittest.TestCase):
             self.assertEqual(self.east.hint(tile), "INSPECT")
             self.a._activate()
             self.assertIn("steam crane", self.read())
+
+    def test_fenn_is_back_at_his_bench_once_the_dregs_are_gone(self):
+        a, east = self.a, self.east
+        self.walk_in()
+        a.cave_story["towpath_cut_marker"] = True
+        self.assertLessEqual(east.fenns_tiles(), east.floor)     # nobody there yet, and nothing to bump into
+        self.assertNotIn("fenn", a.dialogue_actors)
+        self.face(M.CRANE and min(M.CRANE))
+        a._activate()
+        self.assertIn("left in a hurry", self.read())
+        self.place((M.DREGS_SEEN_FROM - 1, 5), "right")
+        self.step("right")
+        for _ in range(3):                                       # hurry the look, the boat and the look back
+            a._activate()
+            self.case.tick()
+            self.read()
+        self.assertTrue(a.cave_story["towpath_dregs_fled"])
+        self.assertTrue(east.fenns_tiles().isdisjoint(east.floor))
+        for again in (False, True):                              # on this same walk, and the next time they come
+            if again:
+                east.leave()
+                self.assertNotIn("fenn", a.dialogue_actors)
+                east.enter()
+            him = a.dialogue_actors["fenn"][0]
+            x, y = M.FENN.tile
+            self.place((x, y + 1), "up")
+            self.assertTrue(self.on_screen(him))
+            self.assertEqual(east.hint(a._facing_tile()), "TALK")
+            self.step("up")
+            self.assertEqual(a._world_tile(), (x, y + 1))        # he is in the way, and so is the bench
+            a._activate()
+            self.assertEqual("first customers" in self.read(), not again)
+            self.assertEqual((a.screen, a.trader), ("shop", traders.FENN))
+            self.assertEqual(a.canvas.itemcget(him, "image"), str(east.fenn_faces["down"]))
+            a._back()
+            self.assertEqual(a.screen, "game")
+            self.assertFalse(a.canvas.find_withtag("shop"))
+        for tile in M.BENCH:
+            self.face(tile)
+            self.assertEqual(east.hint(tile), "INSPECT")
+            a._activate()
+            self.assertIn("brass scale", self.read())
+        self.face(min(M.CRANE))
+        a._activate()
+        self.assertIn("boiler lit", self.read())
+
+    def test_the_way_past_fenn_is_two_tiles_wide(self):
+        gone = {M.FENN.tile, *M.BENCH}
+        for x in {x for x, _ in gone}:
+            self.assertEqual({y for y in range(4, 7) if (x, y) in M.floor() - gone}, {5, 6})
+            self.assertNotIn((x, 3), M.floor())                  # and nobody can be behind them
+
+    def test_fenn_knows_old_bronze_when_he_sees_it_once(self):
+        a = self.a
+        a.cave_story["towpath_dregs_fled"] = a.cave_story["fenn_met"] = True
+        self.walk_in()
+        for bronze, told in ((0, False), (2, True), (2, False)):
+            a.materials["Drowned Bronze"] = bronze
+            self.face(M.FENN.tile)
+            a._activate()
+            self.assertEqual("bell bronze" in self.read(), told)
+            a._back()
 
     def test_the_party_can_walk_out_along_a_jetty(self):
         a = self.a

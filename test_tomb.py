@@ -8,12 +8,13 @@ way, the puzzle lights what is right and opens on the answer, the vault ends the
 pay out once, nothing attacks, and a journey saved at the shrine picks up there."""
 from pathlib import Path
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pygame
 
 import Caldrona_Lite as game
 import prepare_tomb
+import river_key
 import test_battle_ui
 import tomb_map as M
 import towpath
@@ -25,6 +26,13 @@ from test_river import reach
 
 TILE = 16
 ART = Path(__file__).resolve().parent / "assets" / "tomb"
+
+
+def setUpModule():
+    """These are about a party that hasn't the River Key, whether or not it is being lent for testing."""
+    lent = patch.object(river_key, "LENT", False)
+    lent.start()
+    unittest.addModuleCleanup(lent.stop)
 
 
 def beside(tile):
@@ -245,7 +253,7 @@ class TombFieldTests(unittest.TestCase):
         self.assertTrue(self.tomb.progress["entered"])
         self.assertEqual(self.town.location(), "Keepers' Tomb \u00b7 The Keepers' Stair")
         self.assertEqual(self.town.objective(), "Open the keepers' seals (0 of 4)")
-        self.assertEqual(self.a._play_music.call_args.args[0], game.CAVERN_MUSIC)
+        self.assertEqual(self.a._play_music.call_args.args[0], game.TOMB_MUSIC)
         self.place((M.WAY_OUT[0][0], M.WAY_OUT[0][1] - 1), "down")
         self.step("down")
         self.assertTrue(self.town.east.inside and not self.tomb.inside)
@@ -400,6 +408,38 @@ class TombFieldTests(unittest.TestCase):
             validate(dict(state, cave_story=dict(state["cave_story"], tomb=broken)))
         with self.assertRaises(SaveError):
             validate(dict(state, cave_story=dict(state["cave_story"], towpath_dregs_fled="yes")))
+
+    def test_odras_sarcophagus_awakens_the_pallbearer_boss(self):
+        a = self.a
+        self.go_in()
+        self.read()
+        a.cave_story["tomb"]["seals"] = list(M.SEAL_ORDER)
+        self.tomb.sync()
+        self.place((28, 4), "right")
+        a._activate()
+        said = self.read()
+        self.assertIn("stone grinds", said.lower())
+        # Reading triggers the awakening animation before transitioning into PallbearerBattle
+        self.assertIsNotNone(self.tomb.awakening)
+        self.assertEqual(a.screen, "level_scene")
+        self.tomb.update_scene(self.tomb.awakening[0] + 0.5)
+        self.assertEqual(self.tomb.awakening[1], 1)
+        self.tomb.hurry_scene()
+        self.tomb.update_scene(self.tomb.awakening[0] + 10)
+        self.assertTrue(self.tomb.boss_pending)
+        self.assertEqual(a.screen, "battle_in")
+        self.tomb.finish_battle(None, "victory")
+        self.assertTrue(a.cave_story["pallbearer_defeated"])
+        self.assertFalse(self.tomb.boss_pending)
+        state = validate(capture(a))
+        self.assertTrue(state["cave_story"]["pallbearer_defeated"])
+        # Once defeated, reading the sarcophagus again stays peaceful with no second awakening
+        self.tomb.after_battle()
+        self.read()
+        self.tomb.awakening = None
+        a._activate()
+        self.read()
+        self.assertIsNone(self.tomb.awakening)
 
 
 if __name__ == "__main__":

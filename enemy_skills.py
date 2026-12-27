@@ -54,4 +54,20 @@ SKILLS = {
         EnemySkill("Tomb Fang", "sollers_venom_edge", "darkness", .45),
         EnemySkill("Gilded Pounce", "unbound_hard_edge", rank=3, element="earth"),
     ),
+    "Chime Wraith": (
+        EnemySkill("Sunken Toll", "seer_farseal", "silence", .45, magic=True, element="water"),
+        EnemySkill("Cold Echo", "seer_mist_ray", magic=True, element="light"),
+    ),
+    "Kiln-Drowned": (
+        EnemySkill("Amphora Slam", "unbound_quarry_echo", rank=5, element="earth"),
+        EnemySkill("Silt Surge", "sollers_smoke_spark", "darkness", .45, element="water"),
+    ),
+    "Sluice Eel": (
+        EnemySkill("Quay Lash", "sollers_venom_edge", "poison", .45, element="water"),
+        EnemySkill("Lamp Lure", "seer_mist_ray", "darkness", .40, magic=True, element="water"),
+    ),
+    "Watch-Husk": (
+        EnemySkill("Boat-Hook Thrust", "unbound_hard_edge", rank=4),
+        EnemySkill("Undertow Sweep", "seer_mist_ray", magic=True, element="water"),
+    ),
 }

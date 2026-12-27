@@ -41,6 +41,8 @@ the boats stand out on it.
   with the gang's mark. The boats' mooring lines are here too (`LINES`), each hull upside down in the water
   under her, and the lamps' light under the jetties' ends (`mirrored()`).
 - `dock-net.png`, `dock-crates.png`, `dock-casks.png`: what stands on the boardwalk (`FREIGHT`).
+- `dock-bench.png`: Fenn's bench, at the foot of the bluff across from the crane (`BENCH`): a brass scale, a green bell and
+  two glass floats. He is `assets/field-cast/fenn.png`, drawn by `prepare_field_cast.py`.
 - `dock-crane.png`, `steam-<n>.png`: the steam crane on the wall between the lock and the river, where nobody can
   stand behind it (`CRANE_AT`), and the breath off its boiler.
 - `dock-lamp-<n>.png`: the crystal lamps on the jetties' end piles (`LAMPS`), four steps of a slow swell. Their light

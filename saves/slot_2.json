@@ -1,39 +1,39 @@
 {
   "version": 1,
-  "saved_at": "2026-12-26T14:53:48-06:00",
+  "saved_at": "2026-12-26T17:37:57-06:00",
   "state": {
-    "x": 1176.0,
-    "y": 120.0,
-    "direction": "down",
-    "hp": 290,
-    "potions": 21,
-    "gold": 3946,
-    "level": 25,
-    "xp": 546,
+    "x": 1064.0,
+    "y": 232.0,
+    "direction": "left",
+    "hp": 360,
+    "potions": 2,
+    "gold": 6916,
+    "level": 32,
+    "xp": 606,
     "party": [
       {
         "name": "Retri",
-        "max_hp": 290,
-        "max_mp": 20,
-        "strength": 32,
-        "defense": 23,
-        "magic": 15,
-        "magic_defense": 25,
-        "agility": 20,
+        "max_hp": 360,
+        "max_mp": 24,
+        "strength": 39,
+        "defense": 31,
+        "magic": 19,
+        "magic_defense": 32,
+        "agility": 24,
         "luck": 8,
         "evasion": 5,
         "accuracy": 8,
-        "hp": 290,
-        "mp": 28,
-        "level": 25,
-        "xp": 546,
+        "hp": 360,
+        "mp": 33,
+        "level": 32,
+        "xp": 606,
         "equipment": {
           "armor": "leather_vest",
           "weapon": "shalehorn_crook",
           "shield": "barrel_buckler",
-          "accessory": "sluice_ring"
+          "accessory": "keepers_band"
         },
-        "rp": 373,
+        "rp": 524,
         "researched": [
           "saint_vigil_strike",
           "saint_smite",
@@ -84,7 +84,16 @@
           "Tongue Lash",
           "Croak",
           "Nip",
-          "Swell (windup)"
+          "Swell (windup)",
+          "scuttles",
+          "Buried Flame",
+          "Solar Carapace",
+          "claws",
+          "Tomb Fang",
+          "Knuckle Crush",
+          "Wick Lash",
+          "Gilded Pounce",
+          "Seal Grip"
         ],
         "abilities": [
           "saint_mend",
@@ -97,31 +106,31 @@
         ],
         "attuned_stone": "senbranka",
         "job": "Saint",
-        "crescendo_charge": 64
+        "crescendo_charge": 100
       },
       {
         "name": "Temur",
-        "max_hp": 302,
-        "max_mp": 39,
-        "strength": 33,
-        "defense": 15,
-        "magic": 35,
-        "magic_defense": 25,
-        "agility": 16,
+        "max_hp": 382,
+        "max_mp": 51,
+        "strength": 41,
+        "defense": 19,
+        "magic": 47,
+        "magic_defense": 33,
+        "agility": 20,
         "luck": 7,
         "evasion": 3,
         "accuracy": 7,
-        "hp": 322,
-        "mp": 39,
-        "level": 23,
-        "xp": 656,
+        "hp": 402,
+        "mp": 51,
+        "level": 31,
+        "xp": 236,
         "equipment": {
           "armor": "quarry_mantle",
           "weapon": "embersteel_blade",
           "shield": "field_guard",
           "accessory": "mossheart_charm"
         },
-        "rp": 305,
+        "rp": 456,
         "researched": [
           "seer_mind_flare",
           "seer_starfall_omen",
@@ -163,7 +172,16 @@
           "Tongue Lash",
           "Croak",
           "Nip",
-          "Swell (windup)"
+          "Swell (windup)",
+          "scuttles",
+          "Buried Flame",
+          "Solar Carapace",
+          "claws",
+          "Tomb Fang",
+          "Knuckle Crush",
+          "Wick Lash",
+          "Gilded Pounce",
+          "Seal Grip"
         ],
         "active": true,
         "attuned_stone": "first_stone",
@@ -183,27 +201,27 @@
       },
       {
         "name": "Seren",
-        "max_hp": 196,
-        "max_mp": 50,
-        "strength": 30,
-        "defense": 14,
-        "magic": 43,
-        "magic_defense": 29,
-        "agility": 19,
+        "max_hp": 238,
+        "max_mp": 61,
+        "strength": 37,
+        "defense": 18,
+        "magic": 54,
+        "magic_defense": 37,
+        "agility": 23,
         "luck": 8,
         "evasion": 5,
         "accuracy": 7,
-        "hp": 196,
-        "mp": 50,
-        "level": 25,
-        "xp": 0,
+        "hp": 238,
+        "mp": 61,
+        "level": 32,
+        "xp": 60,
         "equipment": {
           "weapon": "starglass_rod",
           "armor": "order_mantle"
         },
         "job": "Seer",
         "attuned_stone": "first_stone",
-        "rp": 4,
+        "rp": 155,
         "researched": [
           "seer_foretell",
           "seer_mind_flare",
@@ -211,7 +229,19 @@
           "seer_lunar_drop",
           "seer_forewarn"
         ],
-        "observations": [],
+        "observations": [
+          "swings",
+          "scuttles",
+          "Buried Flame",
+          "Solar Carapace",
+          "lunges",
+          "claws",
+          "Tomb Fang",
+          "Knuckle Crush",
+          "Wick Lash",
+          "Gilded Pounce",
+          "Seal Grip"
+        ],
         "abilities": [
           "seer_foretell",
           "seer_mind_flare",
@@ -219,14 +249,15 @@
           "seer_lunar_drop",
           "seer_forewarn"
         ],
-        "active": true
+        "active": true,
+        "crescendo_charge": 100
       }
     ],
     "supplies": {
-      "Remedy": 25,
-      "Ether": 25,
+      "Remedy": 27,
+      "Ether": 33,
       "Pitch Torch": 0,
-      "Ember Feather": 23,
+      "Ember Feather": 30,
       "Ember Talisman": 2
     },
     "analects": {
@@ -237,7 +268,9 @@
       "Shale Chip": 1,
       "Spider Silk": 0,
       "Brood Silk": 0,
-      "Toadstone": 10
+      "Toadstone": 10,
+      "Gilded Ash": 11,
+      "Sunstone Shard": 8
     },
     "materials_sold": {
       "Echo Wing": 9,
@@ -268,7 +301,11 @@
       "mossheart_charm": 1,
       "sumpmaw_hide": 1,
       "order_mantle": 1,
-      "starglass_rod": 1
+      "starglass_rod": 1,
+      "keepers_band": 2,
+      "chisel_charm": 1,
+      "odras_chime": 1,
+      "lullaby_veil": 1
     },
     "temur_story": "joined",
     "in_chamber": false,
@@ -370,11 +407,36 @@
       "freight_tag": true,
       "tomb": {
         "entered": true,
-        "done": false,
-        "words": [],
-        "seals": [],
-        "chests": [],
-        "read": []
+        "done": true,
+        "words": [
+          "vela",
+          "kanta",
+          "dorma",
+          "nokta",
+          "granina",
+          "veska",
+          "nul",
+          "shala"
+        ],
+        "seals": [
+          "porch",
+          "gallery",
+          "singers",
+          "vault"
+        ],
+        "chests": [
+          "scriptorium",
+          "waking",
+          "struck",
+          "vault_east",
+          "vault_west"
+        ],
+        "read": [
+          "niche:the stone",
+          "niche:Brann",
+          "niche:Tavi",
+          "sarcophagus"
+        ]
       },
       "hushwood": {
         "entered": true,
@@ -386,8 +448,18 @@
       "red_chip_kept": true,
       "glade_truth": true,
       "ridge_letter": true,
-      "ridge_oil_sent": true
+      "ridge_oil_sent": true,
+      "river_key": true,
+      "river_door_open": true,
+      "city": {
+        "entered": true,
+        "words": [],
+        "lamps": [],
+        "seals": [],
+        "chests": [],
+        "read": []
+      }
     },
-    "below": "towpath"
+    "below": "city"
   }
 }

@@ -49,7 +49,7 @@ from save_menu import SaveMenu
 from save_game import FIELDS as SAVE_FIELDS, SaveError, validate as validate_save
 from abilities import attune, remember
 from research import ANALECTS, initialize_research, rename_researched
-from loot import BAZAAR, BAZAAR_MATERIALS, loot_name
+from loot import BAZAAR_MATERIALS, loot_name
 from tome import TomeScene
 from shabti import Soldier
 from depths_look import DepthsLook
@@ -58,6 +58,7 @@ from ore_seams import OreSeams
 from recruits import own_what_is_worn
 import arms
 import brothers
+import traders
 from web_art import gate_web
 from dialogue import DialogueBox, DialogueLine
 from astral_scene import AstralScene
@@ -72,9 +73,9 @@ from stats import PARTY_NAMES, RETRI, member, grow, restore_party
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
 from equipment import STARTING_GEAR, item_for, stat_value
 from battle import (BattleModel, BattleScene, BattleTransition, EncounterMeter,
-                    DenMotherBattle, EmberWyvernBattle, MAX_HP, MAX_POTIONS, PallbearerBattle, gain_xp,
+                    DenMotherBattle, DrownedColossusBattle, EmberWyvernBattle, MAX_HP, MAX_POTIONS, PallbearerBattle, gain_xp,
                     SHALEHORN, ShalehornBattle, SumpmawBattle,
-                    cave_encounter, depths_encounter, grassland_encounter, tomb_encounter)
+                    cave_encounter, city_encounter, depths_encounter, grassland_encounter, tomb_encounter)
 from title_backdrop import MENU_GOLD, MENU_H, MENU_W, TitleBackdrop
 
 VIEW_W, VIEW_H = 320, 180
@@ -110,13 +111,14 @@ WINDEHUS_MUSIC = ASSETS / "audio" / "windehus.mp3"
 SPILLWAY_MUSIC = ASSETS / "audio" / "spillway-of-light.mp3"
 # Upriver: a track of its own if one is dropped in here, else the fields' travelling theme.
 TOWPATH_MUSIC = ASSETS / "audio" / "towpath.mp3"
-TOMB_MUSIC = ASSETS / "audio" / "tomb.mp3"
 HUSHWOOD_MUSIC = ASSETS / "audio" / "hushwood.mp3"
-CITY_MUSIC = ASSETS / "audio" / "velakanta.mp3"           # until there is one, the Spillway's
+# The Keepers' Tomb and Velakanta under it share one track, so it plays straight on through the river door.
+TOMB_MUSIC = CITY_MUSIC = ASSETS / "audio" / "damp-concrete-walls.mp3"
 # The Old Waterway while its water is foul, from the scene at the foot of the stair on.
 DARK_SPILLWAY_MUSIC = ASSETS / "audio" / "dark-spillway-of-light.mp3"
 SUMPMAW_MUSIC = ASSETS / "audio" / "spillway-of-souls.mp3"
 WYVERN_MUSIC = ASSETS / "audio" / "ember-wyvern-battle.mp3"
+COLOSSUS_MUSIC = ASSETS / "audio" / "drowned-colossus.mp3"
 VICTORY_MUSIC = ASSETS / "audio" / "caldrona-level-up.mp3"
 GAME_OVER_MUSIC = ASSETS / "audio" / "caldrona-game-over.mp3"
 # Title theme from the main game's assets/music/gold.wav, encoded at 128 kbps.
@@ -143,6 +145,8 @@ CREAM = "#fff1cf"
 MENU_INK = "#f6edcf"
 MENU_MUTED = "#96a1bd"
 CAVE_DARK = "#05040b"           # the cave past its walls
+SHOP_ROWS, SHOP_SCROLL_X = 8, 816       # how many of a trader's wares are in view at once, and where the bar beside them is
+CAVE_CREASE = "#1b1734"      # the shade in a corner of the rock
 # Same panel metrics as the main home menu, shortened for Lite's three rows.
 MENU_PANEL_TOP = 216
 MENU_ROW_OFFSET = 38
@@ -983,7 +987,7 @@ class CaldronaLite:
                     return
                 if not self.dialogue.active and self.merren_shop_pending:
                     self.merren_shop_pending = False
-                    self._open_merren_shop()
+                    self._open_shop(traders.MERREN)
                     return
                 if not self.dialogue.active and self.grass_intro_active:
                     self.grass_intro_active = False
@@ -1186,7 +1190,7 @@ class CaldronaLite:
                 self.game_menu.held_direction = None
             return
         if self.screen in ("shop", "arms_shop"):
-            self.canvas.delete("merren_shop")
+            self.canvas.delete("shop")
             self.arms_shop.close()
             self.held_direction = None
             self.next_step_at = time.monotonic() + STEP_INTERVAL
@@ -1266,9 +1270,9 @@ class CaldronaLite:
             if self.windehus.hushwood.inside:
                 return HUSHWOOD_MUSIC if HUSHWOOD_MUSIC.exists() else CAVERN_MUSIC
             if self.windehus.city.inside:
-                return CITY_MUSIC if CITY_MUSIC.exists() else SPILLWAY_MUSIC
+                return CITY_MUSIC
             if self.windehus.tomb.inside:
-                return TOMB_MUSIC if TOMB_MUSIC.exists() else CAVERN_MUSIC
+                return TOMB_MUSIC
             if self.windehus.east.inside:
                 return TOWPATH_MUSIC if TOWPATH_MUSIC.exists() else GRASSLAND_MUSIC
             if self.windehus.deep.dark():
@@ -1307,6 +1311,14 @@ class CaldronaLite:
         if self._music_busy():
             self._pending_music = None
             self._music_ramp = (time.monotonic(), seconds, self._music_gain, 0.0)
+
+    def _raise_music(self, seconds: float) -> None:
+        """Bring this place's music back up, from however far down _fade_music had taken it."""
+        if self._music_busy() and self._music_track == self._area_music():
+            self._pending_music = None
+            self._music_ramp = (time.monotonic(), seconds, self._music_gain, self._music_limit())
+        else:
+            self._start_area_music()
 
     def _start_area_music(self) -> None:
         self._play_music(self._area_music())
@@ -1431,7 +1443,8 @@ class CaldronaLite:
             self.pygame.mixer.music.fadeout(350)
 
     def _wheel(self, event: tk.Event) -> None:
-        if self.screen != "game" or not self.game_menu.active:
+        shopping = self.screen == "shop"
+        if not shopping and (self.screen != "game" or not self.game_menu.active):
             return
         if getattr(event, "num", None) == 4 or getattr(event, "delta", 0) > 0:
             step = -1
@@ -1439,7 +1452,10 @@ class CaldronaLite:
             step = 1
         else:
             return
-        self.game_menu.scroll_items(step)
+        if shopping:
+            self._choose_ware(max(0, min(len(self._shop_stock()) - 1, self.shop_selection + step)))
+        else:
+            self.game_menu.scroll_items(step)
 
     def _click(self, event: tk.Event) -> None:
         if self.screen == "bunk_rest":
@@ -1486,16 +1502,19 @@ class CaldronaLite:
             if 155 <= x < 805 and 149 <= y <= 176:
                 self._change_shop_tab(int((x - 155) // 217) - self.shop_tab)
                 return
-            stock = self._shop_stock()
-            spacing = self._shop_row_spacing(stock)
-            for index in range(len(stock)):
-                if 159 <= x <= 801 and abs(y - (214 + index * spacing)) < spacing / 2:
+            rows, spacing = self._shop_rows(), self._shop_row_spacing(self._shop_stock())
+            for index, row in rows:
+                if 159 <= x <= 801 and abs(y - row) < spacing / 2:
                     if self.shop_selection == index:
                         self._buy_supply()
                     else:
-                        self.shop_selection = index
-                        self._draw_merren_shop()
-                    break
+                        self._choose_ware(index)
+                    return
+            if abs(x - SHOP_SCROLL_X) <= 10:
+                for index, row in ((rows[0][0] - 1, rows[0][1]), (rows[-1][0] + 1, rows[-1][1])):
+                    if abs(y - row) <= 16 and 0 <= index < len(self._shop_stock()):
+                        self._choose_ware(index)
+                        break
             return
         if self.screen == "astral":
             self._finish_astral(self.astral_scene.click(x, y))
@@ -1592,6 +1611,8 @@ class CaldronaLite:
         # Past the walls the cave is dark, in the mine, the Lower Workings and the lair alike.
         self.cave_dark_tile = tk.PhotoImage(master=self.root, width=TILE * SCALE, height=TILE * SCALE)
         self.cave_dark_tile.put(CAVE_DARK, to=(0, 0, TILE * SCALE, TILE * SCALE))
+        self.cave_crease_tile = tk.PhotoImage(master=self.root, width=TILE * SCALE, height=TILE * SCALE)
+        self.cave_crease_tile.put(CAVE_CREASE, to=(0, 0, TILE * SCALE, TILE * SCALE))
         self.tall_wall_tiles = [
             _tall_cave_wall(self.root, wall, source_rock[index % len(source_rock)], source_walls[0])
             for index, wall in enumerate(source_walls)
@@ -1645,6 +1666,7 @@ class CaldronaLite:
         self.analects = {}
         self.materials = {}
         self.materials_sold = {}
+        self.trader = traders.MERREN
         self.bazaar_bought = set()
         self.gear_inventory = dict(STARTING_GEAR)
         self.temur_story = "searching" if from_trail else "opening" if opening else "waiting"
@@ -1723,7 +1745,7 @@ class CaldronaLite:
         )
         self.chest_tile = (12, 5)
         self.chest_open = False
-        self.chest_images = [tk.PhotoImage(master=self.root, file=str(ASSETS / "entrance-detail" / name)).zoom(SCALE)
+        self.chest_images = [tk.PhotoImage(master=self.root, file=str(ASSETS / "mine" / name)).zoom(SCALE)
                              for name in ("lockbox-closed.png", "lockbox-open.png")]
         self.den_chest_items = {tile: self.canvas.create_image(0, 0, state="hidden") for tile in DEN_CHESTS}
         self.field_chest_items = {tile: self.canvas.create_image(0, 0, state="hidden", tags=("field_chest",))
@@ -2152,7 +2174,7 @@ class CaldronaLite:
             return False
         self.merren_shop_pending = True
         if self.cave_story.get("call_stone_lead") and not self.cave_story.get("merren_stranger"):
-            # Whoever she saw going in, the day the cave came down, it wasn't Retri or Temur.
+            # Whoever Merren saw going in, the day the cave came down, it wasn't Retri or Temur.
             self.cave_story["merren_stranger"] = True
             lines = [("Merren", "I've been thinking. That day, I said I saw somebody go into the cave."),
                      ("Merren", "But you two came from the ridge side. So that wasn't either of you."),
@@ -2253,38 +2275,62 @@ class CaldronaLite:
         self.cordon.talk()
         return True
 
-    def _open_merren_shop(self):
+    def _open_shop(self, trader):
+        self.trader = trader
         self.screen = "shop"
+        self.keys.clear()
+        self.held_direction = None
         self.shop_tab = 0
         self.shop_selection = 0
+        self.shop_scroll = 0
         self.shop_feedback = ""
         self.shop_direction = None
         self.shop_repeat_at = 0.0
-        self._draw_merren_shop()
+        self._draw_shop()
 
     def _shop_stock(self):
         if self.shop_tab == 1:
-            return BAZAAR_MATERIALS
+            return self.trader.buys
         if self.shop_tab == 2:
-            return BAZAAR
+            return self.trader.bazaar
         return SUPPLIES
 
     @staticmethod
     def _shop_row_spacing(stock):
         return 20 if len(stock) > 6 else 25 if len(stock) > 5 else 32 if len(stock) > 4 else 39
 
+    def _shop_rows(self):
+        """The wares in view and how far down each is. The list only moves when the choice would be out of sight,
+        so a second click on a row is always for the same thing as the first."""
+        stock = self._shop_stock()
+        start = max(self.shop_selection - SHOP_ROWS + 1, min(self.shop_scroll, self.shop_selection))
+        self.shop_scroll = start = max(0, min(start, len(stock) - SHOP_ROWS))
+        spacing = self._shop_row_spacing(stock)
+        return [(index, 214 + (index - start) * spacing) for index in range(start, min(len(stock), start + SHOP_ROWS))]
+
+    def _choose_ware(self, index):
+        self.shop_selection = index
+        self.shop_feedback = ""
+        self._draw_shop()
+
     def _change_shop_tab(self, step):
         self.shop_tab = (self.shop_tab + step) % 3
         self.shop_selection = 0
-        self.shop_feedback = ""
-        self._draw_merren_shop()
+        self.shop_scroll = 0
+        others = any(count and name in BAZAAR_MATERIALS and name not in self.trader.buys for name, count in self.materials.items())
+        self.shop_feedback = self.trader.elsewhere if self.shop_tab == 1 and others else ""
+        self._draw_shop()
+
+    def _asking_price(self, price):
+        """What this trader wants for something. Rando can talk Merren down."""
+        return brothers.asking_price(self, price) if self.trader.haggles else price
 
     def _bazaar_unlocked(self, key):
         if (key == "pickpocket_dirk" and self.materials_sold.get("Brood Silk", 0) >= 1
                 and self.materials_sold.get("Spider Silk", 0) >= 4):
             return True
         return all(self.materials_sold.get(material, 0) >= count
-                   for material, count in BAZAAR[key][1].items())
+                   for material, count in self.trader.bazaar[key][1].items())
 
     def _receive_loot(self, key, count):
         if key == "Potion":
@@ -2302,15 +2348,15 @@ class CaldronaLite:
             raise ValueError(f"Unknown loot item: {key}")
         inventory[key] = inventory.get(key, 0) + count
 
-    def _draw_merren_shop(self):
-        c, tag = self.canvas, "merren_shop"
+    def _draw_shop(self):
+        c, tag, trader = self.canvas, "shop", self.trader
         c.delete(tag)
         c.create_rectangle(132, 90, 828, 467, fill="#101625", outline=GOLD, width=3, tags=tag)
-        c.create_text(159, 117, text="MERREN'S WARES", anchor="w", fill=GOLD,
+        c.create_text(159, 117, text=trader.title, anchor="w", fill=GOLD,
                       font=self._font(25, True), tags=tag)
         c.create_text(801, 117, text=f"{self.gold} GOLD", anchor="e", fill=GOLD,
                       font=self._font(22), tags=tag)
-        if brothers.along(self, "Rando") and self.shop_tab != 1:
+        if trader.haggles and brothers.along(self, "Rando") and self.shop_tab != 1:
             c.create_text(600, 118, text=f"RANDO'S PRICE: {brothers.DISCOUNT}% OFF", anchor="e", fill="#80eaf5",
                           font=self._font(15), tags=tag)
         for i, label in enumerate(("SUPPLIES", "SELL LOOT", "BAZAAR")):
@@ -2325,8 +2371,19 @@ class CaldronaLite:
         stock = self._shop_stock()
         spacing = self._shop_row_spacing(stock)
         small = 4 if len(stock) > 6 else 0
-        for i, (key, offer) in enumerate(stock.items()):
-            y = 214 + i * spacing
+        rows, wares = self._shop_rows(), tuple(stock.items())
+        if len(rows) < len(wares):                           # a long list shows how much more there is, as the Items menu does
+            top, bottom = rows[0][1], rows[-1][1]
+            for more, y, arrow in ((rows[0][0] > 0, top, "▲"), (rows[-1][0] < len(wares) - 1, bottom, "▼")):
+                if more:
+                    c.create_text(SHOP_SCROLL_X, y, text=arrow, fill="#8edce8", font=self._font(14), tags=tag)
+            top, span = top + 14, bottom - top - 28
+            c.create_rectangle(SHOP_SCROLL_X-2, top, SHOP_SCROLL_X+2, top+span, fill="#1e235f", outline="#585f94", tags=tag)
+            thumb = span * len(rows) // len(wares)
+            top += (span - thumb) * rows[0][0] // (len(wares) - len(rows))
+            c.create_rectangle(SHOP_SCROLL_X-2, top, SHOP_SCROLL_X+2, top+thumb, fill="#8edce8", outline="", tags=tag)
+        for i, y in rows:
+            key, offer = wares[i]
             selected = self.shop_selection == i
             if selected:
                 c.create_rectangle(155, y-spacing//2+1+small//2, 805, y+spacing//2-1+small//2,
@@ -2337,22 +2394,22 @@ class CaldronaLite:
             if self.shop_tab == 1:
                 price, owned = str(offer), self.materials.get(key, 0)
             elif self.shop_tab == 2:
-                price = "SOLD" if key in self.bazaar_bought else str(brothers.asking_price(self, offer[0])) if self._bazaar_unlocked(key) else "LOCKED"
+                price = "SOLD" if key in self.bazaar_bought else str(self._asking_price(offer[0])) if self._bazaar_unlocked(key) else "LOCKED"
                 owned = self.gear_inventory.get(key, 0)
             else:
-                price, owned = str(brothers.asking_price(self, offer[0])), self._supply_inventory()[key]
+                price, owned = str(self._asking_price(offer[0])), self._supply_inventory()[key]
             c.create_text(689, y, text=price, anchor="e", fill=CREAM,
                           font=self._font(20 - small // 2), tags=tag)
             c.create_text(796, y, text=str(owned), anchor="e", fill=CREAM,
                           font=self._font(20 - small // 2), tags=tag)
         key = tuple(stock)[self.shop_selection]
         if self.shop_tab == 1:
-            detail = f"Sold to Merren: {self.materials_sold.get(key, 0)}. Material sales unlock Bazaar gear."
+            detail = f"Sold to {trader.name}: {self.materials_sold.get(key, 0)}. Material sales unlock Bazaar gear."
         elif self.shop_tab == 2 and not self._bazaar_unlocked(key):
-            required = BAZAAR[key][1]
+            required = trader.bazaar[key][1]
             progress = ", ".join(f"{self.materials_sold.get(name, 0)}/{count} {name}"
                                  for name, count in required.items())
-            detail = f"Sell to Merren: {progress}."
+            detail = f"Sell to {trader.name}: {progress}."
         elif self.shop_tab == 2:
             detail = item_for(key).description
         else:
@@ -2376,13 +2433,13 @@ class CaldronaLite:
                 self.shop_feedback = f"Sold {key}. +{stock[key]} Gold"
             else:
                 self.shop_feedback = f"No {key} to sell."
-            self._draw_merren_shop()
+            self._draw_shop()
             return
         if self.shop_tab == 2 and (key in self.bazaar_bought or not self._bazaar_unlocked(key)):
             self.shop_feedback = "Already purchased." if key in self.bazaar_bought else "Sell the listed materials first."
-            self._draw_merren_shop()
+            self._draw_shop()
             return
-        price = brothers.asking_price(self, stock[key][0])
+        price = self._asking_price(stock[key][0])
         if self.gold < price:
             self.shop_feedback = "You don't have enough gold."
         else:
@@ -2391,7 +2448,7 @@ class CaldronaLite:
             if self.shop_tab == 2:
                 self.bazaar_bought.add(key)
             self.shop_feedback = item_gain_text(loot_name(key))
-        self._draw_merren_shop()
+        self._draw_shop()
 
     def _grassland_intro(self):
         self.grass_intro_seen = self.grass_intro_active = True
@@ -2558,8 +2615,12 @@ class CaldronaLite:
         self.lower_workings.finish_battle(model, outcome)
         if self.in_town:
             self.windehus.deep.finish_battle(model, outcome)
-            if self.windehus.tomb.inside and outcome == "victory":
-                self.windehus.tomb.won()                     # which may have left the River Key behind
+            if self.windehus.tomb.inside:
+                self.windehus.tomb.finish_battle(model, outcome)
+                if outcome == "victory":
+                    self.windehus.tomb.won()                 # which may have left the River Key behind
+            if self.windehus.city.inside:
+                self.windehus.city.finish_battle(model, outcome)
         self.encounters.reset()
         self.screen = "battle_out"
         self.keys.clear()
@@ -2580,8 +2641,17 @@ class CaldronaLite:
             backdrop = None
             if self.in_town:
                 if self.windehus.tomb.inside:
-                    model = BattleModel(tomb_encounter(self.encounters.rng, len(active)), **battle_args)
+                    if self.windehus.tomb.boss_pending:
+                        model = PallbearerBattle(**battle_args)
+                    else:
+                        model = BattleModel(tomb_encounter(self.encounters.rng, len(active)), **battle_args)
                     backdrop = "tomb"
+                elif self.windehus.city.inside:
+                    if self.windehus.city.boss_pending:
+                        model = DrownedColossusBattle(**battle_args)
+                    else:
+                        model = BattleModel(city_encounter(self.encounters.rng, len(active)), **battle_args)
+                    backdrop = "city"
                 else:
                     model = self.windehus.deep.battle(len(active), battle_args)
                     backdrop = "waterway" if self.windehus.deep.foul() else "waterway-clear"
@@ -2606,7 +2676,10 @@ class CaldronaLite:
                 music = WYVERN_MUSIC
             elif isinstance(model, SumpmawBattle):
                 music = SUMPMAW_MUSIC
-            elif isinstance(model, (DenMotherBattle, ShalehornBattle, EmberWyvernBattle, PallbearerBattle)):
+            elif isinstance(model, DrownedColossusBattle) and COLOSSUS_MUSIC.exists():
+                music = COLOSSUS_MUSIC
+            elif isinstance(model, (DenMotherBattle, ShalehornBattle, EmberWyvernBattle,
+                                      PallbearerBattle, DrownedColossusBattle)):
                 music = BOSS_MUSIC
             else:
                 music = BATTLE_MUSIC
@@ -2624,6 +2697,8 @@ class CaldronaLite:
                 self.windehus.deep.after_battle()
                 if self.windehus.tomb.inside:
                     self.windehus.tomb.after_battle()
+                if self.windehus.city.inside:
+                    self.windehus.city.after_battle()
             if self.stone_reveal:
                 self.stone_reveal = False
                 if not self.mine_story.rescue_temur():
@@ -2801,7 +2876,10 @@ class CaldronaLite:
             return None
         if face == -1 and self._cave_side_wall(floor, x, y, variation) is None and self._cave_corner_side(floor, x, y) is not None:
             return None                                              # the ledge runs on round the corner
-        return self._cave_side_wall(floor, x, y, variation) or self.cave_dark_tile
+        wall = self._cave_side_wall(floor, x, y, variation)
+        if wall is None:        # where the wall only steps up or down a row, the corner is in shade, not out in the dark
+            wall = self.cave_crease_tile if any((x, y + down) in floor for down in (-1, 1, 2)) else self.cave_dark_tile
+        return wall
 
     def _bevel_cave_wall(self, wall, ends, face):
         key = (wall, ends, face)
@@ -3245,6 +3323,10 @@ class CaldronaLite:
             if self.windehus.tomb.inside:
                 safe_room = self.windehus.tomb.map.room(tile) == "The Keepers' Stair"
                 return not safe_room and self.encounters.step(chance=.10)
+            if self.windehus.city.inside:
+                safe_room = self.windehus.city.map.room(tile) in ("The River Landing", "The Keepers' Store")
+                indoors_room = tile[1] >= self.windehus.city.map.STREETS
+                return not safe_room and not indoors_room and self.encounters.step(chance=.09)
             odds = self.windehus.deep.odds(tile) if self.windehus.deep.inside else 0
             return odds > 0 and self.encounters.step(chance=odds)
         if self.outdoors:
@@ -3316,9 +3398,7 @@ class CaldronaLite:
                 if direction in ("left", "right"):
                     self._change_shop_tab(step)
                 else:
-                    self.shop_selection = (self.shop_selection + step) % len(self._shop_stock())
-                    self.shop_feedback = ""
-                    self._draw_merren_shop()
+                    self._choose_ware((self.shop_selection + step) % len(self._shop_stock()))
         elif self.screen == "temur_rescue":
             self.mine_story.update_rescue(now)
         elif self.screen == "cave_walk":

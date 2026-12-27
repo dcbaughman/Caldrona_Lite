@@ -8,10 +8,14 @@
     lamp-0..3.png   a miner's lamp, flickering: small, and hung only where somebody was working
     cart-loaded.png, cart-ore.png, tools.png, broken-prop.png, ledger-lamp.png
                     what the diggers left behind (cave_story.SIGNS says what each one tells)
+    lockbox-closed.png, lockbox-open.png
+                    the box things are found in, here and everywhere else
 
 It is done the way the lair is (prepare_depths.py): the game lays the cave's tiles, and this goes over them,
 black to darken what the lanterns don't reach and a little colour where they do. Props are painted in steps
-of the lair's own material ramps, then lit. Three rules keep it clean:
+of the lair's own material ramps, with the cave's own timber and iron (cave_paint.py), then lit. Nothing has a
+black line round it: a thing has a lit side and a side in shade, and sits in the floor's own broken rock.
+Three rules keep it clean:
     - one line leads through it. The cart track runs from the cave mouth to the forecourt of Shalehorn's
       gate, by way of every room the party has to cross, so following it is always right
     - everything says what the place was for: timber where a shaft was cut through, the carts on their own
@@ -27,17 +31,33 @@ import pygame
 
 import lower_workings as L
 import mine_look as M
-from prepare_depths import AMBER, EMBER, FACE, GHOST, ICE, ICY, IRON, RAMPS, ROCK, SILK, WOOD, bayer, ihash, shade
+import cave_paint as P
+from prepare_depths import AMBER, EMBER, FACE, GHOST, ICE, ICY, IRON, ROCK, SILK, WOOD, bayer, ihash, shade
+from prepare_depths import RAMPS as LAIR_RAMPS
 from prepare_woods import smooth as vnoise
 
 TILE = 16
 OUT = Path(__file__).resolve().parent / "assets" / "mine"
 RUDDY, SOUR = (255, 96, 44), (150, 176, 70)
+RUSSET, WORN, RUST, STEEL = range(len(LAIR_RAMPS), len(LAIR_RAMPS) + 4)   # two more woods, what comes off the iron, and the lockbox
+RAMPS = tuple({WOOD: P.TIMBER, IRON: P.IRONWORK}.get(n, r) for n, r in enumerate(LAIR_RAMPS)) + (P.RUSSET, P.WORN, P.RUST, P.STEEL)
+WORKED = {WOOD, IRON, RUSSET, WORN, RUST, STEEL}        # sawn and forged: painted in clean flat steps, not broken up like the rock
 WATER = ((12, 18, 40), (18, 28, 58), (28, 44, 84), (44, 68, 118), (84, 120, 172), (150, 190, 226))
 
 
 def fbm(x, y, cell, seed):
     return vnoise(x, y, cell, seed) * .57 + vnoise(x, y, cell / 2, seed + 1) * .29 + vnoise(x, y, cell / 4, seed + 2) * .14
+
+
+def wood(along, across, seed=0):
+    """Which of the three woods shows at this spot of a baulk: they run into each other in long soft patches."""
+    drift = vnoise(along, across * 5 + seed * 31, 17, 300 + seed) + (ihash(along // 3, across, 301 + seed) - .5) * .1
+    return RUSSET if drift > .64 else WORN if drift < .32 else WOOD
+
+
+def grain(along, across, seed=0):
+    """The run of the wood, in steps: long faint streaks, and a knot here and there."""
+    return (vnoise(along, across * 9 + seed * 17, 9, 310 + seed) - .5) * 1.1 - (ihash(along // 3, across // 2, 311 + seed) > .955) * 1.1
 
 
 class Sheet:
@@ -111,9 +131,10 @@ class Sheet:
                             rgba = shade(steps + self.shadow.get((x, y), 0) + (bayer(x, y) - .5) * .45, colour, tint, x, y)
                         else:
                             ramp = RAMPS[prop[0]]
-                            c = ramp[max(0, min(len(ramp) - 1, floor(prop[1] + steps * .8 + bayer(x, y))))]
+                            rough = .5 if prop[0] in WORKED else bayer(x, y)
+                            c = ramp[max(0, min(len(ramp) - 1, floor(prop[1] + steps * .8 + rough)))]
                             if colour:
-                                k = floor(tint * 10 + bayer(x + 1, y + 2)) / 10
+                                k = tint if prop[0] in WORKED else floor(tint * 10 + bayer(x + 1, y + 2)) / 10
                                 c = tuple(round(a + (b - a) * k) for a, b in zip(c, colour))
                             rgba = (*c, 255)
                         film = self.film.get((x, y))
@@ -188,12 +209,17 @@ def track(s, points, seed=0, end=False, sunk=lambda x, y: False):
         if abs(along) > 1.2:
             continue                                               # past an end of it
         rail, tie = abs(abs(off) - 4) < .95, i // 7
+        chip = ihash(X // 2, Y, 48)
         gone = ihash(tie, seed, 41) > .93
         if rail:
             lit = off * (uy if abs(uy) > abs(ux) else -ux) > 0      # the rail nearer the light
-            s.paint(X, Y, IRON, 4.3 + lit * .8 - (ihash(X // 5, Y // 5, 42) > .8) * 1.4)
+            rusty = vnoise(i, off + seed * 9, 11, 42) > .7            # worn bright by the wheels, but for the odd rusted length
+            s.paint(X, Y, RUST if rusty else IRON, 3.9 + lit * .7)
         elif i % 7 < 3 and abs(off) < 7.2 + (ihash(tie, seed, 43) - .5) * 1.6 and not gone:
-            s.paint(X, Y, WOOD, 3.0 - (i % 7) * .55 + (ihash(X // 2, Y // 2, 44) - .5) * .9)
+            worn = abs(off) > 6                                    # trodden into the floor at its ends
+            s.paint(X, Y, (WOOD, RUSSET, WORN)[int(ihash(tie, seed, 44) * 3)], 3.5 - (i % 7) * .75 - worn * .5 + (ihash(X // 2, Y // 2, 45) - .5) * .5)
+        elif abs(off) < 9.4 and chip > .9 + abs(off) * .005:         # the crushed rock they are bedded in
+            s.paint(X, Y, ROCK, 5.2 + (chip - .9) * 14)
         elif abs(off) < 9 - vnoise(X, Y, 5, 45) * 2.5:
             s.shade_at(X, Y, -.55 - (ihash(X, Y, 46) > .7) * .5)
         if (rail or i % 7 < 3 and not gone) and abs(off) < 8 and (X + 1, Y + 1) not in s.prop:
@@ -203,30 +229,44 @@ def track(s, points, seed=0, end=False, sunk=lambda x, y: False):
         for n in range(-9, 10):
             for k in range(4):
                 if s.is_floor(x + n, y - 3 + k):
-                    s.paint(x + n, y - 3 + k, WOOD, 4.2 - k * .9 + (ihash(int(x) + n, k, 47) - .5) * .6)
+                    s.paint(x + n, y - 3 + k, wood(int(x) + n, k, 47), 4.6 - k * .95 + grain(int(x) + n, k, 47) * .6 - (n in (-9, 9)) * .7)
                     s.shade_at(x + n + 1, y + 1, -1.4)
+                    s.shade_at(x + n + 1, y + 2, -.7)
 
 
 # --- timber, water, rock -----------------------------------------------------------------------------------
-def post(s, x, top, foot, wide=5, lean=0.0, seed=0):
-    """An upright prop against the rock, lit down its left side."""
+def footing(s, x, foot, wide, seed=0):
+    """The broken rock packed round the foot of whatever has been stood in the floor."""
+    for n in range(3):
+        cx = x + (n - 1) * wide * .62 + (ihash(n, seed, 320) - .5) * 2
+        r = 1.5 + ihash(n, seed, 321) * 1.1
+        for Y in range(int(foot - r), int(foot + r) + 1):
+            for X in range(int(cx - r * 1.4), int(cx + r * 1.4) + 1):
+                if hypot((X + .5 - cx) / 1.4, Y + .5 - foot) < r:
+                    s.paint(X, Y, ROCK, 5.4 - (X - cx) / r * .9 - (Y - foot) / r * 1.5)
+        s.shade_at(cx + r, foot + r, -1.3)
+
+
+def post(s, x, top, foot, wide=5, lean=0.0, seed=0, tone=4.7):
+    """An upright prop against the rock: lit down its left side, rounding away into the dark on its right."""
     for y in range(int(top), int(foot)):
         shift = round((foot - y) * lean)
         for n in range(-1, wide + 1):
-            edge = n in (-1, wide)
-            value = .2 if edge else 4.4 - n * .75 + (ihash((x + n), y // 6, 51 + seed) - .5) * .8
-            if y - top < 2 and not edge:
-                value += .6
-            s.paint(x + n + shift, y, WOOD, value)
-        s.shade_at(x + wide + 1 + shift, y, -1.6)
+            t = (n + 1) / (wide + 1)
+            value = tone - t * t * 2.7 - (n == -1) * .5 + grain(y, n, seed) * .8 + (.7 if y - top < 2 else 0)
+            damp = max(0, 4 - (foot - y)) * .35                      # it has stood in the wet a long time
+            s.paint(x + n + shift, y, wood(y, n, seed), value - damp)
+        s.shade_at(x + wide + 1 + shift, y, -1.5)
+        s.shade_at(x + wide + 2 + shift, y, -.7)
+    footing(s, x + wide / 2, foot, wide, seed)
 
 
 def cap(s, x0, x1, y, thick=5, seed=0):
     """A beam along the wall, over the posts."""
     for x in range(int(x0), int(x1)):
         for n in range(-1, thick + 1):
-            edge = n in (-1, thick) or x in (int(x0), int(x1) - 1)
-            s.paint(x, y + n, WOOD, .2 if edge else 4.7 - n * .8 + (ihash(x // 7, n, 61 + seed) - .5) * .9)
+            t = (n + 1) / (thick + 1)
+            s.paint(x, y + n, wood(x, n, 61 + seed), 4.9 - t * t * 3.0 + grain(x, n, 61 + seed) * .8 - (x == int(x1) - 1) * 1.1)
         s.shade_at(x, y + thick + 1, -1.8)
         s.shade_at(x, y + thick + 2, -1.0)
 
@@ -254,17 +294,24 @@ def beam():
     """The beam itself: a squared trunk, its ends proud of the posts, a wedge knocked in at each side."""
     w = 3 * TILE + 2 * M.PORTAL_REACH
     out = pygame.Surface((w, 16), pygame.SRCALPHA)
-    ramp = RAMPS[WOOD]
+
+    def dot(x, y, ramp, value):
+        out.set_at((x, y), (*RAMPS[ramp][max(0, min(6, floor(value + .5 + (bayer(x, y) - .5) * .3)))], 255))
+
     for x in range(w):
         for y in range(8):
-            edge = y in (0, 7) or x in (0, w - 1)
-            value = .3 if edge else 4.9 - y * .55 + (ihash(x // 9, y, 91) - .5) * 1.0 - (x % 23 == 11) * .9
-            out.set_at((x, y), (*ramp[max(0, min(5, floor(value + bayer(x, y) * .8)))], 255))
+            t = y / 7
+            value = 4.0 - t * t * 2.9 + grain(x, y, 91) * .8 - (x == w - 1) * 1.0 - (x == 0 and y in (0, 7)) * .8
+            if x % 23 == 11 and 0 < y < 7:                            # the adze has left its mark every so often
+                value -= .6
+            dot(x, y, wood(x, y, 91), value)
+        for y, deep in ((8, 96), (9, 48)):                          # and it throws a shade on whatever is under it
+            out.set_at((x, y), (12, 9, 24, deep))
     for side in (0, 1):
         for n in range(7):                                         # a knee at each corner
             for k in range(7 - n):
                 x = M.PORTAL_REACH + n if side == 0 else w - 1 - M.PORTAL_REACH - n
-                out.set_at((x, 8 + k), (*ramp[0 if k == 6 - n else 3 - side if n else 1], 255))
+                dot(x, 8 + k, RUSSET, 2.6 - side * .5 - (k == 6 - n) * 1.1 - (k == 0) * .7)
     return out
 
 
@@ -385,8 +432,7 @@ def brace(s, x0, y0, x1, y1, thick=3, seed=0):
     for i in range(n + 1):
         x, y = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
         for k in range(-1, thick + 1):
-            edge = k in (-1, thick)
-            s.paint(x, y + k, WOOD, .2 if edge else 4.3 - k * 1.0 + (ihash(i // 5, k, 181 + seed) - .5) * .8)
+            s.paint(x, y + k, wood(i, k, 81 + seed), 3.5 - (k + 1) / (thick + 1) * 2.2 + grain(i, k, 81 + seed) * .5)
         s.shade_at(x + 1, y + thick + 1, -1.4)
 
 
@@ -397,11 +443,10 @@ def lamp_posts(s, spots):
         x, foot = (tx + .5) * TILE, ty * TILE
         brace(s, x - 11, foot - 2, x - 2, foot - 15, seed=n)
         brace(s, x + 12, foot - 2, x + 3, foot - 15, seed=n + 9)
-        post(s, x - 2, foot - 29, foot, wide=4, seed=40 + n)
+        post(s, x - 2, foot - 29, foot, wide=4, seed=40 + n, tone=4.1)
         for X in range(int(x) - 5, int(x) + 11):                       # the arm
             for k in range(-1, 4):
-                edge = k in (-1, 3) or X in (int(x) - 5, int(x) + 10)
-                s.paint(X, foot - 28 + k, WOOD, .2 if edge else 4.8 - k * .9)
+                s.paint(X, foot - 28 + k, wood(X, k, 62 + n), 4.4 - (k + 1) * .8 + grain(X, k, 62 + n) * .5 - (X == int(x) + 10) * .9)
         for k in range(5):                                             # and the iron strap that holds it
             s.paint(x - 3 + k, foot - 25, IRON, 3.6 - k * .4)
             s.paint(x - 3 + k, foot - 24, IRON, 1.6)
@@ -411,16 +456,18 @@ def lamp_posts(s, spots):
 
 
 def lamp(frame):
-    """A miner's lamp, eight pixels wide: a ring, a cap, glass with a flame in it, a base."""
+    """A miner's lamp, eight pixels wide: a ring, a cap, glass with a flame in it, a base. Its iron is lit by its own
+    flame and by nothing else, so it goes off into the dark at the top."""
     flame = ((3, 4, 1), (4, 4, 1), (3, 3, 2), (4, 5, 1))[frame]
     out = pygame.Surface((9, 14), pygame.SRCALPHA)
-    art = ("...kkk...", "...k.k...", "...kIk...", "..kIIDk..", ".kIIDDDk.", ".kgggggk.", ".kgggggk.", ".kgggggk.", ".kgggggk.", ".kIDDDDk.", ".kkkkkkk.")
-    iron = RAMPS[IRON]
-    ink = {"k": (16, 12, 18), "I": iron[5], "D": iron[2], "g": (92, 44, 26)}
+    art = ("...bba...", "...b.a...", "...cba...", "..cdcba..", ".cddcbba.", ".cgggggb.", ".dghhhgb.", ".dghhhgb.", ".cgggggb.", ".cdedcba.", ".abbbbaa.")
+    iron = P.IRONWORK
+    paint = {"a": iron[1], "b": iron[2], "c": iron[3], "d": P.mix(iron[4], AMBER, .25), "e": P.mix(iron[5], AMBER, .35),
+             "g": (118, 60, 44), "h": (164, 88, 48)}
     for y, row in enumerate(art):
         for x, ch in enumerate(row):
-            if ch in ink:
-                out.set_at((x, y), (*ink[ch], 255))
+            if ch in paint:
+                out.set_at((x, y), (*paint[ch], 255))
     ember = RAMPS[EMBER]
     fx, tall, wide = 4, flame[0], flame[2]
     for y in range(tall):
@@ -460,160 +507,205 @@ def leaning_pick(s, x, foot):
                 s.paint(x + col, foot - len(rows) + 1 + row, WOOD if ch in "wW" else IRON, {"h": 6.4, "s": 5, "m": 3, "w": 4.6, "W": 2.4}[ch])
 
 
-def rope(s, x, y, long=13):
-    """A coil of rope over a peg."""
-    for turn in range(4):
-        for i in range(int(long * 2.4)):
-            a = i / (long * 2.4) * 2 * pi
-            s.paint(x + cos(a) * (1.6 + turn * .55), y + long / 2 + sin(a) * (long / 2 - turn * .7), WOOD, 5.2 - (i + turn) % 3 * 1.3)
+def rope(s, x, y, long=10):
+    """A coil of rope hung on the rock over a peg, its end left dangling."""
+    x, y = int(x), int(y)
+    for turn, (rx, ry) in enumerate(((3.0, long / 2), (1.9, long / 2 - 1.2))):
+        for i in range(int(long * 4)):
+            a = i / (long * 4) * 2 * pi
+            X, Y = int(x + .5 + cos(a) * rx), int(y + long / 2 + sin(a) * ry)
+            s.paint(X, Y, WORN, 4.9 - turn * .7 - (X + Y) % 3 * .8 - cos(a) * .5)       # laid in strands
+            s.shade_at(X + 1, Y + 1, -1.5)
+    for n in range(3):
+        s.paint(x + 2 + n // 2, y + long - 1 + n, WORN, 4.2 - n % 3 * .8)
+    for n in range(3):
+        s.paint(x - 1 + n, y - 1, WOOD, 5.2 - n)
 
 
 # --- what the diggers left behind ------------------------------------------------------------------------------
-def drawing(rows, inks, w=None):
-    out = pygame.Surface((w or max(map(len, rows)), len(rows)), pygame.SRCALPHA)
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch in inks:
-                out.set_at((x, y), (*inks[ch], 255))
-    return out
+class Thing:
+    """A small thing being drawn on its own picture, in the same materials as the sheets."""
 
+    def __init__(self, w, h, dim=0.0):
+        self.w, self.h, self.dim = w, h, dim
+        self.out = pygame.Surface((w, h), pygame.SRCALPHA)
 
-def ring(out, colour=(16, 12, 20)):
-    """A dark outline round whatever is drawn."""
-    w, h = out.get_size()
-    solid = {(x, y) for y in range(h) for x in range(w) if out.get_at((x, y))[3] == 255}
-    for x, y in solid:
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            if (x + dx, y + dy) not in solid and 0 <= x + dx < w and 0 <= y + dy < h:
-                out.set_at((x + dx, y + dy), (*colour, 255))
-    return out
+    def dot(self, x, y, ramp, value):
+        x, y = int(x), int(y)
+        if 0 <= x < self.w and 0 <= y < self.h:
+            c, rough = RAMPS[ramp], .5 + (bayer(x, y) - .5) * (.3 if ramp in WORKED else .8)
+            self.out.set_at((x, y), (*c[max(0, min(len(c) - 1, floor(value - self.dim + rough)))], 255))
+
+    def ink(self, x, y, colour):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.out.set_at((int(x), int(y)), (*colour, 255))
+
+    def baulk(self, x0, y0, x1, y1, thick, tone=4.6, seed=0, split=(False, False)):
+        """A squared timber from one spot to another, lit along its upper side. split: its ends are splinters."""
+        n = int(max(abs(x1 - x0), abs(y1 - y0)))
+        for i in range(n + 1):
+            x, y = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
+            for k in range(thick):
+                torn = (split[0] and i < 1 + ihash(k, seed, 331) * 3) or (split[1] and n - i < 1 + ihash(k, seed, 332) * 3)
+                if not torn:
+                    self.dot(x, y + k, wood(i, k, seed), tone - k * 2.7 / thick + grain(i, k, seed) * .6 + (i in (0, n)) * .4)
+
+    def rock(self, cx, cy, r, tone=5.6):
+        for y in range(int(cy - r) - 1, int(cy + r) + 2):
+            for x in range(int(cx - r * 1.25) - 1, int(cx + r * 1.25) + 2):
+                dx, dy = (x + .5 - cx) / r / 1.25, (y + .5 - cy) / r
+                if hypot(dx, dy) < 1:
+                    self.dot(x, y, ROCK, tone - dx * 1.2 - dy * 1.7)
+
+    def done(self, foot, **edge):
+        return P.grounded(P.formed(self.out, **edge), foot)
 
 
 def cart(load):
     """A mine cart across its rails, seen a little from above: an iron-strapped tub of planks that narrows to
     its frame, two spoked wheels, and its load. "shale" is heaped and the side is raked by something's claws;
     "ore" is half empty, and a tally paper is pinned to it with lines struck out."""
-    w, h = 34, 25
-    out = pygame.Surface((w, h), pygame.SRCALPHA)
-    wood, iron, rock = RAMPS[WOOD], RAMPS[IRON], RAMPS[ROCK]
-
-    def dot(x, y, ramp, value):
-        if 0 <= x < w and 0 <= y < h:
-            out.set_at((int(x), int(y)), (*ramp[max(0, min(len(ramp) - 1, floor(value + bayer(int(x), int(y)) * .7)))], 255))
+    w, h = 36, 25
+    s = Thing(w, h, dim=.7)
+    dot = s.dot
 
     for y in range(19, 21):                                              # the frame, and its buffers
         for x in range(3, 31):
-            dot(x, y, iron, 3.4 if y == 19 else 1.6)
+            dot(x, y, IRON, 3.6 if y == 19 else 2.0)
     for cx in (9.5, 24.5):                                               # wheels
         for y in range(16, 25):
             for x in range(int(cx) - 5, int(cx) + 6):
                 d = hypot(x + .5 - cx, y + .5 - 20.8)
                 if d < 3.9:
                     spoke = abs((x + .5 - cx) * (y + .5 - 20.8)) < 1.2
-                    dot(x, y, iron, .6 if d > 3.2 else 4.6 - (x - cx + y - 20.8) * .3 if d > 2.1 else 3.6 if spoke or d < 1.1 else .4)
+                    turned = (x + .5 - cx + y + .5 - 20.8) * .28          # which way that bit of the rim faces
+                    dot(x, y, IRON, 4.3 - turned if d > 2.75 else 4.4 if d < 1.1 else 3.4 if spoke else 1.0)
     top, foot = 8, 19
     for y in range(top, foot):                                           # the near side, narrowing downwards
         t = (y - top) / (foot - top)
         left, right = 2 + t * 3.5, 32 - t * 3.5
         for x in range(int(left), int(right)):
-            plank = (y - top) // 4
-            value = 4.3 - plank * .35 - (x - left) / (right - left) * 1.2 + (ihash(x // 9, plank, 191) - .5) * .7
-            if (y - top) % 4 == 3:
-                value -= 1.8
+            plank, across = divmod(y - top, 4)
+            value = 4.9 - plank * .35 - (x - left) / (right - left) * 1.3 + grain(x, across, 191 + plank) * .8
+            value += .4 if across == 0 else -1.1 if across == 3 else 0       # each plank's own lit edge, and the gap under it
             strap = int(x) in (8, 9, 24, 25)
-            dot(x, y, iron if strap else wood, (4.4 - (x in (9, 25)) * 1.6 - t) if strap else value)
+            dot(x, y, IRON if strap else wood(x, across, 191 + plank), (4.6 - (x in (9, 25)) * 1.3 - t) if strap else value)
             if strap and (y - top) % 5 == 2:
-                dot(x, y, iron, 6)
+                dot(x, y, IRON, 5.8)
     for x in range(1, 33):                                               # the rim, and the dark inside it
-        dot(x, top - 1, iron, 5.6 - x * .05)
-        dot(x, top, iron, 2.4)
+        dot(x, top - 1, IRON, 5.6 - x * .06)
+        dot(x, top, IRON, 2.8)
     for y in range(4, top - 1):
         inset = (top - 2 - y) * .5
         for x in range(int(3 + inset), int(31 - inset)):
-            dot(x, y, wood, .5 if y > 4 else 3.4)
+            dot(x, y, WOOD, 1.3 if y > 4 else 3.4)
     rng = random.Random(7 if load == "shale" else 8)
     full = 4.5 if load == "shale" else 1.5
     lumps = sorted(((17 + rng.uniform(-12.5, 12.5), rng.random()) for _ in range(58)), key=lambda l: abs(l[0] - 17), reverse=True)
     for lx, pick in lumps:                                               # what it carries
         height = full * max(0, 1 - ((lx - 17) / 15) ** 2)
         ly, r = 7 - (height + 1) * rng.uniform(.1, 1), rng.uniform(1.6, 2.5)
-        ramp = RAMPS[EMBER] if load == "ore" and pick > .72 else rock
+        ramp = EMBER if load == "ore" and pick > .78 else ROCK
         for y in range(int(ly - r), int(ly + r) + 2):
             for x in range(int(lx - r), int(lx + r) + 2):
                 d = hypot(x + .5 - lx, y + .5 - ly) / r
                 if d < 1 and y < top - 1 and 2 < x < 32:
-                    value = 7.4 - (x - lx) / r * 1.5 - (y - ly) / r * 2.1 - (d > .78) * 2
-                    dot(x, y, ramp, value * .55 if ramp is not rock else value)
-    ring(out)
+                    value = 7.4 - (x - lx) / r * 1.4 - (y - ly) / r * 1.9 - (d > .8) * .9
+                    dot(x, y, ramp, value * .5 if ramp == EMBER else value)
     if load == "shale":                                                  # four claws, dragged down across the planks
         for n in range(4):
             for i in range(7):
                 x, y = 12 + n * 3 + i * .45, 10 + i + (n % 2)
-                out.set_at((int(x), int(y)), (*wood[0], 255))
-                out.set_at((int(x) + 1, int(y)), (*wood[5], 255))
+                dot(x, y, WOOD, 1.4)
+                dot(int(x) + 1, y, WOOD, 5.6)
     else:
         for y in range(10, 18):
             for x in range(14, 21):
                 struck = y in (12, 14, 16) and 14 < x < 20
-                out.set_at((x, y), ((96, 40, 36) if struck else (222, 208, 172) if x < 20 and y < 17 else (166, 148, 112)) + (255,))
-        out.set_at((17, 10), (200, 60, 44, 255))
-    return out
+                s.ink(x, y, (128, 74, 74) if struck else (188, 172, 152) if x < 20 and y < 17 else (134, 116, 112))
+        s.ink(17, 10, (176, 70, 56))
+    return s.done(21)
 
 
 def broken_prop():
     """A pit prop burst from below: a splintered stump, the length it held thrown down beside it, and the floor
     heaved up round its foot."""
-    out = pygame.Surface((30, 24), pygame.SRCALPHA)
-    wood, rock = RAMPS[WOOD], RAMPS[ROCK]
-    put = lambda x, y, ink: 0 <= x < 30 and 0 <= y < 24 and out.set_at((int(x), int(y)), (*ink, 255))
-    for i in range(16):                                                  # the rest of it, thrown clear
-        for k in range(4):
-            if not (i == 0 and k in (0, 2) or i == 1 and k == 2):
-                put(12 + i, 17 + k + (i > 8), wood[min(len(wood) - 1, (4, 3, 2, 1)[k] + (i == 15))])
-    for x in range(6, 11):                                               # the stump, its top all splinters
-        top = (6, 3, 7, 4, 8)[x - 6]
+    s = Thing(30, 24, dim=.8)
+    s.baulk(12, 17, 27, 18, 5, seed=401, split=(True, False))              # the rest of it, thrown clear
+    for k in range(5):                                                   # its sawn end
+        s.dot(27, 18 + k, WORN, 4.6 - k * .5)
+    for x in range(6, 12):                                               # the stump, its top all splinters
+        top = (7, 4, 8, 3, 6, 9)[x - 6]
         for y in range(top, 21):
-            put(x, y, wood[-1 if y < top + 2 else max(0, (4, 3, 3, 2, 1)[x - 6] - ((x * 3 + y) % 7 == 0))])
-    for cx, cy, r in ((3.5, 20.5, 2.6), (13, 21.5, 2), (8.5, 21.5, 2.6)):
-        for y in range(int(cy - r), 24):
-            for x in range(int(cx - r), int(cx + r) + 2):
-                lit = (x + .5 - cx) + (y + .5 - cy) * 1.4
-                if hypot(x + .5 - cx, y + .5 - cy) < r:
-                    put(x, y, rock[-2 if lit < -r * .8 else -4 if lit < r * .5 else 2])
-    return ring(out)
+            fresh = max(0, 3 - (y - top)) * .45                             # pale where it tore
+            s.dot(x, y, wood(y, x - 6, 402), 4.9 - ((x - 6) / 5) ** 2 * 2.7 + grain(y, x - 6, 402) * .8 + fresh)
+    for cx, cy, r in ((3.2, 21, 2.3), (14, 21.8, 1.7), (5.6, 21.9, 1.6), (10.4, 21.4, 2.4)):
+        s.rock(cx, cy, r)
+    return s.done(16)
 
 
 def dropped_tools():
     """A pick let fall across the brace that snapped. The pick is as long as the one who dropped it is wide."""
-    out = pygame.Surface((22, 15), pygame.SRCALPHA)
-    wood, iron = RAMPS[WOOD], RAMPS[IRON]
-    inks = {"a": wood[-2], "b": wood[-3], "c": wood[1], "w": wood[-1], "W": wood[2], "h": iron[-1], "s": iron[-3], "m": iron[-5]}
-    rows = lambda x0, y0, lines: [out.set_at((x0 + x, y0 + y), (*inks[ch], 255)) for y, line in enumerate(lines) for x, ch in enumerate(line) if ch in inks]
-    rows(1, 9, ("aaaaaa.a", "bbbbbbb.", "ccccccc.c"))                      # the brace, in two halves that no longer meet
-    rows(12, 10, ("a.aaaaaa", ".bbbbbbbb", "c.ccccccc"))
-    ring(out)
-    pick = pygame.Surface((22, 15), pygame.SRCALPHA)
-    brace, out = out, pick
-    rows(5, 1, ("..hhss......", "...hsssm....", ".......sm...", "......wWsm..", ".....wW..sm.", "....wW...sm.", "...wW....ss.", "..wW.....hs.",
-                ".wW......h..", "wW.........."))
-    ring(pick)
-    brace.blit(pick, (0, 0))
-    return brace
+    s = Thing(22, 15, dim=.3)
+    s.baulk(0, 9, 11, 10, 4, seed=418, split=(False, True))                # the brace, in two halves that no longer meet
+    s.baulk(12, 12, 20, 9, 4, seed=423, split=(True, False))
+    under = s.out.copy()
+    pick = Thing(22, 15, dim=.3)
+    for row, line in enumerate(("..hhss......", "...hsssm....", ".......sm...", "......wWsm..", ".....wW..sm.", "....wW...sm.", "...wW....sm.", "..wW.....h..",
+                                ".wW.........", "wW..........")):
+        for col, ch in enumerate(line):
+            if ch != ".":
+                pick.dot(5 + col, 1 + row, WOOD if ch in "wW" else IRON, {"h": 6, "s": 4.8, "m": 2.9, "w": 5.2, "W": 3.0}[ch])
+    s.out = under
+    for y in range(14):                                                  # the pick's shade, on the timber under it
+        for x in range(21):
+            if pick.out.get_at((x, y))[3] and not pick.out.get_at((x + 1, y + 1))[3]:
+                c = s.out.get_at((x + 1, y + 1))
+                s.out.set_at((x + 1, y + 1), (*P.mix(c, P.DUSK, .55), 255) if c[3] == 255 else (12, 9, 24, 104))
+    P.grounded(P.formed(s.out), 8)
+    s.out.blit(pick.out, (0, 0))
+    return s.out
 
 
 def ledger_lamp():
-    """The shift's lamp, stood on the floor and still alight, with the ledger open beside it."""
-    out = pygame.Surface((22, 20), pygame.SRCALPHA)
-    for y in range(13, 17):                                              # two pages and the fold between them
-        for x in range(11, 20):
-            page = (232, 216, 178) if x < 15 else (214, 196, 156)
-            line = y in (14, 16) and x not in (11, 15, 19)
-            out.set_at((x, y), (*((172, 152, 126) if line else (128, 104, 80) if x == 15 else page), 255))
-    for x in range(11, 20):
-        out.set_at((x, 17), (96, 52, 40, 255))
-    ring(out)
-    out.blit(lamp(2), (1, 5))
-    return out
+    """The shift boss's table: a powder box turned over, with his lamp on it still alight and the ledger open beside it."""
+    s = Thing(22, 20, dim=.2)
+    for x in range(1, 19):                                               # the top of the box, seen from a little above
+        for y in range(10, 14):
+            s.dot(x, y, wood(x, y - 10, 421), 5.3 - (x - 1) * .05 - (y == 10) * .4 + grain(x, y - 10, 421) * .5)
+    for x in range(1, 19):                                               # and its side: two boards, nailed at the corners
+        for y in range(14, 19):
+            board, across = divmod(y - 14, 3)
+            value = 3.6 - (x - 1) * .06 - (across == 2) * .9 + grain(x, across, 422 + board) * .6 - (y == 14) * .5
+            s.dot(x, y, wood(x, across, 422 + board), value - (x in (3, 16)) * .8)
+    P.formed(s.out)
+    for y in range(9, 13):                                               # two pages and the fold between them
+        for x in range(10, 18):
+            page = (204, 184, 150) if x < 14 else (184, 164, 138)
+            line = y in (10, 12) and x not in (10, 13, 14, 17)
+            s.ink(x, y, (150, 128, 112) if line else (122, 98, 88) if x == 14 else page)
+    for x in range(10, 18):
+        s.ink(x, 13, (92, 62, 62))
+    for x in range(2, 10):                                               # the lamp's light on the wood
+        s.ink(x, 12, P.mix(s.out.get_at((x, 12)), AMBER, .4))
+        s.ink(x, 13, P.mix(s.out.get_at((x, 13)), AMBER, .25))
+    s.out.blit(lamp(2), (1, 1))
+    return P.grounded(s.out, 16)
+
+
+def lockbox(opened):
+    """The mine's lockbox, dead square to whoever is about to open it: a riveted iron box with a pale latch. The game
+    sets the same one down wherever there is something to be found. It has a lit lid and a shaded foot and no line round it."""
+    shut = (".4555555554.", "444444444443", "33333LL33332", "54444LL44443", "11111ll11111", "333333333332", "353333333352", "222222222221")
+    wide = (".4444444443.", "33333LL33332", "22222ll22221", "2i00000000i1", "2i00000000i1", "2i01100110i1", "55555LL55554", "33333ll33332",
+            "353333333352", "222222222221")
+    s = Thing(16, 16)
+    rows = wide if opened else shut
+    for y, line in enumerate(rows, 14 - len(rows)):
+        for x, ch in enumerate(line, 2):
+            if ch != ".":
+                s.dot(x, y, WORN if ch in "Ll" else STEEL, {"L": 5.8, "l": 4.4, "i": 1.6}.get(ch) or int(ch))
+    return P.grounded(s.out, 12)
 
 
 def excavation(floor_tiles):
@@ -633,11 +725,11 @@ def excavation(floor_tiles):
     heap(s, 28.6 * TILE, 2 * TILE, 38, 13, ICE, 1)
     heap(s, 34.6 * TILE, 2 * TILE, 22, 9, ICE, 2)
     leaning_pick(s, 30.1 * TILE, 2 * TILE - 1)
-    rope(s, 32.5 * TILE - 1, 2 * TILE - 21)
+    rope(s, 31.1 * TILE, 2 * TILE - 22)
     # The lower room is where it was sorted: shale to one side, what was worth keeping to the other.
     heap(s, 18.6 * TILE, 21 * TILE, 40, 12, ROCK, 3)
     heap(s, 21.4 * TILE, 21 * TILE, 18, 8, EMBER, 4)
-    rope(s, 5 * TILE + 7, 3 * TILE - 21)
+    rope(s, 4 * TILE + 1, 3 * TILE - 22)
     crystal_lights(s)
     s.light(35.5 * TILE, 24.4 * TILE, 72, 2.4, AMBER, .22)            # the lantern left burning on the floor
     s.light(47.5 * TILE, 6.4 * TILE, 58, 2.2, ICY, .22)               # the shrine
@@ -683,11 +775,11 @@ def lower_workings():
         (room["Seal Hall"], .56), (room["Crew Refuge"], .7)), .5)
     # Timber Gallery: what it is named for, and the head of the track down to the cut.
     timbering(s, 18, 25, 45, gap=2, seed=25)
-    rope(s, 20 * TILE + 6, 45 * TILE - 21)
+    rope(s, 21 * TILE + 3, 45 * TILE - 20)
     for n, (x, y) in enumerate(((23.3, 50.2), (23.5, 50.7), (23.2, 51.2))):      # spare props, laid down by the wall
         for X in range(int(x * TILE), int(x * TILE) + 36):
             for k in range(5):
-                s.paint(X, y * TILE + k, WOOD, (.3 if k in (0, 4) else 4.4 - k * .7) + (ihash(X // 8, n, 121) - .5) * .8)
+                s.paint(X, y * TILE + k, wood(X, k, 121 + n), 4.7 - k * .72 + grain(X, k, 121 + n) * .8 + (X == int(x * TILE)) * .5)
             s.shade_at(X + 1, y * TILE + 5, -1.6)
 
     def cut(x, y):                                                   # "Water's over the cart rail."
@@ -729,7 +821,7 @@ def pump(s, x, foot):
         for n in range(-4, 5):
             if n * n <= 14:
                 band = (y - foot) % 8 == 0
-                s.paint(x + n, y, IRON, .3 if abs(n) == 3 and not band else 4.4 - n * .6 - band * 1.2 + (ihash(x + n, y, 151) - .5) * .6)
+                s.paint(x + n, y, RUST if ihash((x + n) // 2, y // 3, 152) > .86 else IRON, 3.9 - n * .55 - band * 1.0 + (ihash(x + n, y, 151) - .5) * .5)
         s.shade_at(x + 5, y, -1.6)
     for n in range(15):                                              # the handle, let fall
         for k in range(2):
@@ -752,7 +844,7 @@ def refuge(s):
                 v = Y - 65 * TILE - 2
                 edge = v in (0, 11) or X in (int(left * TILE), int(left * TILE) + 24)
                 roll = X - int(left * TILE) < 6                      # rolled at the head for a pillow
-                s.paint(X, Y, ramp, 0 if edge else tone + (1.0 if roll else 0) + (v % 4 == 1) * .6 + (ihash(X // 3, Y // 3, 161) - .5) * .5)
+                s.paint(X, Y, ramp, tone + (1.0 if roll else 0) + (v % 4 == 1) * .6 + (ihash(X // 3, Y // 3, 161) - .5) * .5 - edge * (.5 if v == 0 else 1.1))
             s.shade_at(int(left * TILE) + 25, Y, -1.4)
 
 
@@ -767,7 +859,8 @@ def main(folder=OUT):
     for frame in range(M.LAMP_FRAMES):
         pygame.image.save(lamp(frame), str(folder / f"lamp-{frame}.png"))
     for name, picture in (("cart-loaded", cart("shale")), ("cart-ore", cart("ore")), ("broken-prop", broken_prop()),
-                          ("tools", dropped_tools()), ("ledger-lamp", ledger_lamp())):
+                          ("tools", dropped_tools()), ("ledger-lamp", ledger_lamp()),
+                          ("lockbox-closed", lockbox(False)), ("lockbox-open", lockbox(True))):
         pygame.image.save(picture, str(folder / f"{name}.png"))
 
 

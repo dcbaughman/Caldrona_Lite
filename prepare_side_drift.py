@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pygame
 
+import cave_paint as P
+
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 OUT_PATH = ASSETS / "mine-polish" / "drift-stairwell.png"
@@ -111,6 +113,7 @@ def draw_distant_lantern(sprite):
     sprite.set_at((20, 9), (109, 69, 59))
 
 
+@P.seated(dim=30, tint=0, hold=((6, 5, 26, 12),))
 def build():
     cave_art = ASSETS / "crystal_cavern"
     floor = pygame.image.load(str(cave_art / "floor_0.png"))

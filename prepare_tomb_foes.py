@@ -330,47 +330,75 @@ def build_hound():
     save_png(make_atlas((f1, f2, f3)), "sepulcher-hound-stride.png")
 
 
+def harmonize_retro(surf):
+    """Match Caldrona's moody 16-bit palette: warm plum-slate ink (no pure black), ~20% desat & cool tomb ambient."""
+    w, h = surf.get_size()
+    out = pygame.Surface((w, h), pygame.SRCALPHA)
+    out.fill((0, 0, 0, 0))
+    for y in range(h):
+        for x in range(w):
+            c = surf.get_at((x, y))
+            if c.a < 128:
+                continue
+            r, g, b = c.r, c.g, c.b
+            is_core = r >= 185 and g >= 85 and b <= 135 and (r - b) >= 85
+            lum = (r + g + b) / 3.0
+            if lum < 28:
+                # Warm dark plum-slate outline matching spider/shalehorn (never dead #000 sticker ink)
+                r, g, b = 22, 17, 26
+            elif not is_core:
+                # Subtle desaturation + cool tomb slate ambient wash + tame blinding whites
+                r = int(r * 0.78 + lum * 0.14 + 14 * 0.08)
+                g = int(g * 0.78 + lum * 0.14 + 20 * 0.08)
+                b = int(b * 0.80 + lum * 0.13 + 30 * 0.07)
+                if r > 224 and g > 214 and b > 198:
+                    r, g, b = min(r, 218), min(g, 208), min(b, 190)
+                # Snap slightly to cohesive retro steps
+                r = max(0, min(255, int(round(r / 12) * 12)))
+                g = max(0, min(255, int(round(g / 12) * 12)))
+                b = max(0, min(255, int(round(b / 12) * 12)))
+            else:
+                # Keep solar diamond core warm & legible inside the dim hall
+                r = max(0, min(255, int(round(r / 12) * 12)))
+                g = max(0, min(255, int(round(g / 12) * 12)))
+                b = max(0, min(255, int(round(b / 12) * 12)))
+            out.set_at((x, y), (r, g, b, 255))
+    return out
+
+
 def build_pallbearer():
-    """Extract 1:1 matching Closed & Split poses from the user's flat-black right panels on Sheet 2!"""
+    """Extract 1:1 matching Closed & Split poses from Sheet 2's flat-black right panels, harmonized to Caldrona!"""
     sheet = pygame.image.load(str(UPLOAD / "media_1798319342170_c5f4bb93.jpg"))
-    # Clean interior coordinates strictly inside the gold frame borders (right column x=1260..1632)
     closed_raw = flood_key_dark(sheet, (1260, 46, 1632, 462), thresh=22)
     open_raw = flood_key_dark(sheet, (1260, 486, 1632, 902), thresh=22)
     clear_enclosed_bg_under_feet(closed_raw, y_start_frac=0.72, thresh=22)
     clear_enclosed_bg_under_feet(open_raw, y_start_frac=0.72, thresh=22)
 
-    # Fit BOTH strictly to identical 132x108 baseline canvas so Closed <-> Split swaps with zero pop!
-    # Closed is narrower (no floating side hands), so scale BOTH by open_raw's height scale for 1:1 body size!
     cb = tight_bbox(closed_raw)
     ob = tight_bbox(open_raw)
-    common_scale = min(124 / (ob[2] - ob[0]), 100 / (ob[3] - ob[1]))
+    # Tighter 116x94 boss canvas (matches Sumpmaw 134x94 proportions cleanly!)
+    common_scale = min(110 / (ob[2] - ob[0]), 88 / (ob[3] - ob[1]))
     cw_c = int(round((cb[2] - cb[0]) * common_scale))
     ch_c = int(round((cb[3] - cb[1]) * common_scale))
     cw_o = int(round((ob[2] - ob[0]) * common_scale))
     ch_o = int(round((ob[3] - ob[1]) * common_scale))
 
-    closed = crisp_fit(closed_raw, cw_c, ch_c, 132, 108, bottom_pad=2, add_ink=True)
-    opened = crisp_fit(open_raw, cw_o, ch_o, 132, 108, bottom_pad=2, add_ink=True)
-    # Flare pose: overdriven searing ivory-gold core + radial sparks streaming out of the split cavity!
+    closed = harmonize_retro(crisp_fit(closed_raw, cw_c, ch_c, 116, 94, bottom_pad=2, add_ink=False))
+    opened = harmonize_retro(crisp_fit(open_raw, cw_o, ch_o, 116, 94, bottom_pad=2, add_ink=False))
     flare = solar_shift(opened, boost=1.0, dy_body=-1, extra_embers=(
-        (65, 22, (255, 255, 232)), (66, 22, (255, 252, 204)),
-        (65, 30, (255, 255, 238)), (66, 30, (255, 255, 238)),
-        (65, 38, (255, 255, 240)), (66, 38, (255, 244, 178)),
-        (65, 58, (255, 244, 168)), (66, 62, (255, 198, 72)),
-        (64, 46, (255, 255, 236)), (67, 46, (255, 255, 236)),
-        (16, 26, (255, 238, 128)), (114, 26, (255, 238, 128)),
-        (24, 18, (255, 198, 68)), (106, 18, (255, 198, 68)),
+        (57, 20, (255, 248, 212)), (58, 20, (255, 236, 168)),
+        (57, 28, (255, 246, 204)), (58, 34, (255, 228, 140)),
+        (57, 50, (255, 224, 128)), (58, 54, (240, 178, 62)),
+        (14, 24, (248, 216, 112)), (102, 24, (248, 216, 112)),
     ))
-    # Brighten inner diamond core halo directly on flare
-    for yy in range(36, 58):
-        for xx in range(56, 76):
+    for yy in range(30, 52):
+        for xx in range(48, 68):
             c = flare.get_at((xx, yy))
             if c.a > 0 and is_solar_core(c.r, c.g, c.b):
-                flare.set_at((xx, yy), (255, min(255, c.g + 55), min(255, c.b + 120), 255))
-    # Breath atlas for Closed phase (subtle crack-pulse warning before it splits open!)
+                flare.set_at((xx, yy), (255, min(255, c.g + 50), min(255, c.b + 110), 255))
     b1 = solar_shift(closed, boost=0.35, dy_body=-1)
     b2 = solar_shift(closed, boost=0.70, dy_body=-1, extra_embers=(
-        (66, 32, (255, 184, 52)), (66, 40, (255, 220, 88)), (66, 48, (255, 152, 32)),
+        (58, 28, (248, 184, 56)), (58, 36, (255, 218, 92)), (58, 44, (238, 152, 36)),
     ))
     b3 = solar_shift(closed, boost=-0.25, dy_body=0)
 
@@ -381,19 +409,114 @@ def build_pallbearer():
 
 
 def build_backdrop():
-    """Crop the 16:9 Buried Sun hall cleanly to 960x320 and animate pulsing solar fissures across 0..2."""
+    """Rebuild tomb-glow-0..2.png with exact waterway/depths battle perspective:
+    top y=0..126 = Buried Sun colonnade & sunburst arch; bottom y=126..320 = wide open flagstone floor!
+    """
+    from math import sin
     src = pygame.image.load(str(ART / "keepers_tomb_battle_backdrop_1798319404561.jpg"))
     sw, sh = src.get_size()
-    # Fit full sunburst archway (top) AND flat cracked flagstone floor (bottom) into crisp 960x320!
     target_w, target_h = 960, 320
-    # Crop just the top ceiling sliver + very bottom edge (keeping 12%..92% height) -> rich arch + wide floor
-    src_crop_y0 = int(sh * 0.02)
-    src_crop_h = int(sh * 0.88)
-    cropped = pygame.Surface((sw, src_crop_h))
-    cropped.blit(src, (0, 0), pygame.Rect(0, src_crop_y0, sw, src_crop_h))
-    base = pygame.transform.scale(cropped, (target_w, target_h))
+    horizon_y = 126
 
-    # Quantize slightly & pulse ONLY the glowing amber-orange solar fissures and sunburst rays across 3 frames!
+    # Crop upper temple wall + full glowing sunburst arch + dark colonnade (NO low foreground crags!)
+    wall_crop = pygame.Surface((sw, int(sh * 0.62)))
+    wall_crop.blit(src, (0, 0), pygame.Rect(0, int(sh * 0.02), sw, int(sh * 0.62)))
+    wall = pygame.transform.scale(wall_crop, (target_w, horizon_y))
+
+    # Build wide, clean, perspective-receding blue-slate flagstone floor across y=126..320
+    # (Matches waterway-glow & depths-cavern so BOTH enemies AND party stand 100% flat & grounded!)
+    def _hash2(ix, iy):
+        n = (ix * 374761393 + iy * 668265263) & 0xFFFFFFFF
+        n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+        return ((n ^ (n >> 16)) & 0xFF) / 255.0
+
+    # Precompute clean base pixels
+    base = pygame.Surface((target_w, target_h))
+    base.blit(wall, (0, 0))
+    # Subtle dark grounding curb across y=124..128 separating wall & floor
+    pygame.draw.rect(base, (16, 20, 28), (0, horizon_y - 2, target_w, 5))
+    pygame.draw.line(base, (58, 76, 86), (0, horizon_y + 2), (target_w, horizon_y + 2), 1)
+
+    bayer4 = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+    # Subtle, jagged branching stone-joint ember fissures (no wiggly orange sine worms!)
+    fissure_hot = set()
+    fissure_rim = set()
+
+    def _carve_crack(x0, y0, dx_bias, steps, step_len, seed, width=1):
+        cx, cy = float(x0), float(y0)
+        for s in range(steps):
+            j = (_hash2(s, seed) - 0.5) * 18.0 + dx_bias
+            nx = max(20.0, min(target_w - 20.0, cx + j))
+            ny = min(target_h - 4.0, cy + step_len)
+            sub = max(1, int(max(abs(nx - cx), abs(ny - cy)) / 2))
+            for k in range(sub + 1):
+                t = k / sub
+                px = int(round((cx + (nx - cx) * t) / 2)) * 2
+                py = int(round((cy + (ny - cy) * t) / 2)) * 2
+                if horizon_y + 2 <= py < target_h:
+                    fade = 1.0 - (s / max(1, steps)) * 0.45
+                    if fade > 0.3:
+                        for ox in range(-width + 1, width):
+                            fissure_hot.add((px + ox * 2, py))
+                        fissure_rim.add((px - 2, py))
+                        fissure_rim.add((px + 2, py))
+                        fissure_rim.add((px, py - 2))
+                        fissure_rim.add((px, py + 2))
+            cx, cy = nx, ny
+
+    # One broken central molten seam down from the sunburst doorway + 2 short side floor fractures
+    _carve_crack(480, horizon_y + 3, 0.0, 14, 10, 17, width=1)
+    _carve_crack(478, horizon_y + 44, -22.0, 6, 8, 29, width=1)
+    _carve_crack(484, horizon_y + 82, 24.0, 5, 7, 43, width=1)
+    _carve_crack(186, horizon_y + 36, -16.0, 7, 6, 61, width=1)
+    _carve_crack(794, horizon_y + 52, 18.0, 6, 7, 79, width=1)
+
+    # 2x2 pixel clusters so floor reads crisp & unified with Retri/Temur 32x32 retro art!
+    for y in range(horizon_y + 2, target_h, 2):
+        v = (y - horizon_y) / max(1, target_h - horizon_y)
+        row_depth = int((v ** 0.62) * 9.0)
+        in_row_seam = abs(((v ** 0.62) * 9.0) % 1.0) < 0.068
+        tile_w_persp = 44.0 + 106.0 * v
+        by = bayer4[(y // 2) & 3]
+        for x in range(0, target_w, 2):
+            u = (x - 480.0) / tile_w_persp
+            if row_depth % 2 == 1:
+                u += 0.5
+            col_idx = int(u) if u >= 0 else int(u) - 1
+            in_col_seam = abs(u - round(u)) < 0.048
+            seam = in_row_seam or in_col_seam
+            bv = (by[(x // 2) & 3] + 0.5) / 16.0 - 0.5
+            tile_var = (_hash2(col_idx, row_depth) - 0.5) * 14.0
+            mottle = (_hash2(x // 10, y // 6) - 0.5) * 8.0
+            vignette = 1.0 - min(0.45, ((x - 480.0) / 560.0) ** 2 * 0.48)
+            sun_glow = max(0.0, 1.0 - abs(x - 480.0) / (190.0 + v * 200.0)) * (1.0 - v * 0.35) * 0.34
+            if seam:
+                # Occasional faint ember glow trapped deep in floor joints near the center doorway!
+                if abs(x - 480) < 160 and v < 0.55 and _hash2(x // 6, y // 6) > 0.72:
+                    r, g, b = 128, 62, 22
+                else:
+                    r, g, b = 16, 22, 30
+            else:
+                base_r = (36 + 18 * v + tile_var + mottle) * vignette + 52 * sun_glow + bv * 5
+                base_g = (52 + 22 * v + tile_var * 1.1 + mottle) * vignette + 28 * sun_glow + bv * 5
+                base_b = (68 + 22 * v + tile_var * 1.1 + mottle) * vignette + 8 * sun_glow + bv * 5
+                r = max(16, min(255, int(round(base_r / 6) * 6)))
+                g = max(22, min(255, int(round(base_g / 6) * 6)))
+                b = max(28, min(255, int(round(base_b / 6) * 6)))
+            if (x, y) in fissure_hot:
+                r, g, b = 216, 108, 28
+            elif (x, y) in fissure_rim and not seam:
+                r = min(255, r + 26)
+                g = min(255, g + 12)
+            pygame.draw.rect(base, (r, g, b), (x, y, 2, 2))
+
+    # Faint side base trim where outer pillars anchor cleanly at the far left & right margins (never blocking units!)
+    for px0 in (0, target_w - 64):
+        pygame.draw.rect(base, (26, 46, 54), (px0, horizon_y - 2, 64, 18))
+        pygame.draw.rect(base, (158, 118, 42), (px0, horizon_y + 10, 64, 4))
+        pygame.draw.rect(base, (16, 22, 30), (px0, horizon_y + 14, 64, 4))
+
+    # Pulse ONLY the orange-amber solar fissures & sunburst archway across frames 0..2
     pulses = (0.86, 1.04, 1.24)
     for idx, mul in enumerate(pulses):
         frame = base.copy()
@@ -405,7 +528,7 @@ def build_backdrop():
                 if r > 120 and (r - b) > 55 and g > 38:
                     nr = min(255, int(r * mul))
                     ng = min(255, int(g * (0.94 + (mul - 1.0) * 1.15)))
-                    nb = min(255, int(b + max(0.0, (mul - 1.0) * 90)))
+                    nb = min(255, int(b + max(0.0, (mul - 1.0) * 84)))
                     px[x, y] = (nr, ng, nb)
         del px
         save_png(frame, f"tomb-glow-{idx}.png")

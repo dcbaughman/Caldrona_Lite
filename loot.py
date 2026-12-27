@@ -6,7 +6,8 @@ from equipment import item_for
 from research import ANALECTS, ECHO_ANALECT, QUARRY_ANALECT, SELVAR_ANALECT
 
 BAZAAR_MATERIALS = {"Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12,
-                    "Toadstone": 9, "Silver Ore": 16, "Sunstone Shard": 28, "Gilded Ash": 22}
+                    "Toadstone": 9, "Silver Ore": 16, "Sunstone Shard": 28, "Gilded Ash": 22,
+                    "Drowned Bronze": 36, "Sea-Glass Chip": 32}
 LOOT_DESCRIPTIONS = {
     "Spider Silk": "Sticky silk gathered from Sunrest spiders.",
     "Echo Wing": "A thin wing from an Echo Bat.",
@@ -16,19 +17,31 @@ LOOT_DESCRIPTIONS = {
     "Silver Ore": "Good ore, dug out of the old mine by somebody who knows how.",
     "Sunstone Shard": "A warm sliver cracked from a Buried Sun construct's core.",
     "Gilded Ash": "Fine gold-flecked tomb dust swept from the keepers' lamps.",
+    "Drowned Bronze": "Green-patinated bronze salvaged from Velakanta's bells and mail.",
+    "Sea-Glass Chip": "A cool blue glass float worn smooth in the sunken market.",
 }
 ANALECT_DESCRIPTIONS = {
     QUARRY_ANALECT: "Quarry notes. Study them in the Tome to research abilities.",
     ECHO_ANALECT: "Echo notes. Study them in the Tome to research abilities.",
     SELVAR_ANALECT: "Selvar notes bound from Larvel's rubbings. Study them in the Tome.",
 }
-# Gear, price, and cumulative materials sold to Merren.
+# What Merren takes: what the first country gives, the fields, the quarry and the den. Everything else, and whatever is
+# added to BAZAAR_MATERIALS later, is for Fenn at the towpath's port.
+MERREN_BUYS = ("Spider Silk", "Echo Wing", "Shale Chip", "Brood Silk", "Silver Ore")
+# Gear, price, and cumulative materials sold to whoever keeps it: Merren's, then Fenn's.
 BAZAAR = {
     "field_guard": (24, {"Spider Silk": 3, "Shale Chip": 2}),
     "quarry_mantle": (50, {"Echo Wing": 3, "Shale Chip": 4}),
     "pickpocket_dirk": (65, {"Spider Silk": 4, "Echo Wing": 3}),
     "silkweave_coat": (46, {"Spider Silk": 3, "Echo Wing": 2}),
     "embersteel_blade": (54, {"Shale Chip": 3, "Echo Wing": 2}),
+}
+SALVAGE = {
+    "mossheart_charm": (90, {"Toadstone": 4}),
+    "sluice_ring": (90, {"Toadstone": 6}),
+    "keepers_band": (240, {"Gilded Ash": 5, "Sunstone Shard": 3}),
+    "chisel_charm": (240, {"Sunstone Shard": 5, "Gilded Ash": 3}),
+    "velakantan_mail": (480, {"Drowned Bronze": 6, "Sea-Glass Chip": 4}),
 }
 STEAL_ODDS = (0.55, 0.10, 0.03)
 EQUIPPED_STEAL_ODDS = (0.80, 0.30, 0.06)
@@ -119,6 +132,21 @@ PROFILES = {
     "The Pallbearer": LootProfile("Boss", 10,
         (("Sunstone Shard", .85), ("Gilded Ash", .70), ("Ember Feather", .35), ("lullaby_veil", .08)),
         ("Sunstone Shard", "Ember Feather", "odras_chime"), ("odras_chime", "keepers_band")),
+    "Chime Wraith": LootProfile("Regular", 5,
+        (("Drowned Bronze", .48), ("Ether", .30), ("Remedy", .18), ("songhouse_mantle", .025)),
+        ("Drowned Bronze", "Ether", "songhouse_mantle")),
+    "Kiln-Drowned": LootProfile("Regular", 5,
+        (("Sea-Glass Chip", .50), ("Remedy", .26), ("Drowned Bronze", .22), ("riverglass", .025)),
+        ("Sea-Glass Chip", "Remedy", "riverglass")),
+    "Sluice Eel": LootProfile("Regular", 5,
+        (("Sea-Glass Chip", .42), ("Ether", .24), ("Ember Feather", .14), ("lampwrights_lantern", .025)),
+        ("Sea-Glass Chip", "Ether", "lampwrights_lantern")),
+    "Watch-Husk": LootProfile("Elite", 6,
+        (("Drowned Bronze", .58), ("Ember Feather", .22), ("velakantan_mail", .03), (SELVAR_ANALECT, .04)),
+        ("Drowned Bronze", "Ember Feather", "velakantan_mail")),
+    "The Drowned Colossus": LootProfile("Boss", 14,
+        (("Drowned Bronze", .90), ("Sea-Glass Chip", .80), ("Ember Feather", .45), ("velakantan_mail", .12)),
+        ("Drowned Bronze", "Ember Feather", "riverglass"), ("songhouse_mantle", "lampwrights_lantern")),
 }
 
 
@@ -141,11 +169,12 @@ def loot_name(key):
 
 
 def loot_inspect(name):
-    """Read-only Items-menu text: description plus sell value when Merren buys it."""
+    """Read-only Items-menu text: description, and who gives what for it."""
     if name in BAZAAR_MATERIALS:
         price = BAZAAR_MATERIALS[name]
         note = LOOT_DESCRIPTIONS.get(name, name)
-        return f"{note} Sell to Merren for {price} gold."
+        who = "Merren" if name in MERREN_BUYS else "Fenn, at the towpath port,"
+        return f"{note} Sell to {who} for {price} gold."
     if name in ANALECTS:
         return ANALECT_DESCRIPTIONS.get(name, name) + " Not sold."
     if name in LOOT_DESCRIPTIONS:

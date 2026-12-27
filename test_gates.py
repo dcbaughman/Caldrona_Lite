@@ -6,10 +6,12 @@ before the gates are neither locked out of where they've been nor locked in."""
 from pathlib import Path
 import time
 import unittest
+from unittest.mock import patch
 
 import pygame
 
 import gates as G
+import river_key
 import spillway as S
 import story_items
 import townsfolk
@@ -20,6 +22,13 @@ from test_story_scenes import CLEAN, StoryCase
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 BELOW_ARCH, INSIDE_CULVERT = (S.TOWN_ARCH[0], S.TOWN_ARCH[1] + 1), (S.CULVERT[0], S.CULVERT[1] - 1)
+
+
+def setUpModule():
+    """These are about a party that hasn't the River Key, whether or not it is being lent for testing."""
+    lent = patch.object(river_key, "LENT", False)
+    lent.start()
+    unittest.addModuleCleanup(lent.stop)
 
 
 class GateCase(StoryCase):

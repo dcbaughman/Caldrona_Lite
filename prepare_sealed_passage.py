@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pygame
 
+import cave_paint as P
+
 OUT = Path(__file__).resolve().parent / "assets" / "mine-polish"
 SIZE = W, H = 24, 19
 TILE_SIZE = 16
@@ -133,6 +135,7 @@ def fit_wall_tile(source):
     return tile
 
 
+@P.seated(dim=34, tint=.16)
 def tall_quarry_gate():
     gate = pygame.Surface((18, 27), pygame.SRCALPHA)
     pygame.draw.polygon(gate, (22, 18, 36),
@@ -168,9 +171,10 @@ def tall_quarry_gate():
     return gate
 
 
-def glyph_stair_atlas():
-    cell = TILE_SIZE * 2
-    arch = pygame.Surface((18, cell), pygame.SRCALPHA)
+@P.seated(dim=32, tint=.14, hold=((5, 6, 13, 9),))
+def glyph_stair():
+    """The stair without its seal."""
+    arch = pygame.Surface((18, TILE_SIZE * 2), pygame.SRCALPHA)
     pygame.draw.polygon(arch, (26, 22, 42),
                         ((1, 31), (1, 13), (2, 6), (4, 3), (13, 3), (15, 6), (16, 13), (16, 31)))
     pygame.draw.polygon(arch, (50, 43, 68),
@@ -190,6 +194,11 @@ def glyph_stair_atlas():
             pygame.draw.line(arch, MORTAR, (x, y), (x + 1, y))
             arch.set_at((x, y + 1), STONE[1])
     pygame.draw.line(arch, STONE[1], (5, 4), (12, 4))
+    return arch
+
+
+def glyph_stair_atlas():
+    cell, arch = TILE_SIZE * 2, glyph_stair()
     glyph = {
         (8, 14), (9, 14), (8, 15), (9, 15),
         (7, 16), (10, 16), (6, 17), (11, 17),

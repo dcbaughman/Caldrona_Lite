@@ -1219,6 +1219,47 @@ def dock_casks():
 
 
 @B.settled
+def dock_bench():
+    """Fenn's bench: two boards on a pair of crates, and on it a brass scale, a green bell and two glass floats; his line hangs off the end."""
+    s = T.surface(32, 26)
+    B.shadow(s, 2, 29, 25)
+    B.crate(s, 3, 24, 10, 7, 2, 11)
+    B.crate(s, 18, 24, 10, 7, 2, 13)
+    for x in range(1, 31):                                                                                # the boards, and the front edge under them
+        for y in range(13, 17):
+            T.put(s, x, y, B.board(x, y, x, (y - 13) % 2, 3, (y - 13) // 2, 21, tone=4.3))
+        T.put(s, x, 17, B.board(x, 17, x, 1, 3, 1, 21, tone=1.7))
+    metal = B.BRASS
+    for x in range(3, 13):                                                                                # the scale: its beam, a little down on one side,
+        T.put(s, x, 4 if x < 6 else 3 if x < 10 else 2, metal[5 if x in (7, 8) else 4 if x < 7 else 3])
+    for y in range(2, 13):
+        T.put(s, 7, y, metal[5 if y < 5 else 4])
+        T.put(s, 8, y, metal[2])
+    for x in range(5, 11):                                                                                # its foot
+        T.put(s, x, 13, metal[4 if x < 8 else 2])
+        if 5 < x < 10:
+            T.put(s, x, 12, metal[5 if x < 8 else 3])
+    for x0, y0 in ((1, 8), (10, 6)):                                                                      # and its pans, each on a pair of cords
+        for x in (x0 + 1, x0 + 3):
+            for y in range(y0 - 3, y0):
+                T.put(s, x if y > y0 - 2 else x0 + 2, y, B.ROPE[1])
+        for x in range(5):
+            T.put(s, x0 + x, y0, metal[5 if x < 2 else 4 if x < 4 else 2])
+            if 0 < x < 4:
+                T.put(s, x0 + x, y0 + 1, metal[2 if x < 3 else 1])
+    B.picture(s, 15, 5, ("..ab...", "..ab...", ".ccde..", ".cddde.", ".cddde.", ".cddde.", "ccdddee", "aaabbbg"),       # the bell
+              {"a": metal[4], "b": metal[3], "g": metal[1], "c": B.VERDIGRIS[4], "d": B.VERDIGRIS[3], "e": B.VERDIGRIS[1]})
+    for x, y, rows in ((21, 7, ("..ll..", ".lwlm.", "llmmmd", "lmmmdd", ".mmdd.", "..dd..")), (27, 9, (".lm.", "lwmd", "mmdd", ".dd."))):
+        B.picture(s, x, y, rows, {"w": B.GLASS[4], "l": B.GLASS[2], "m": B.GLASS[1], "d": B.GLASS[0]})        # the floats
+    for y in range(18, 23):                                                                               # the line, looped over a peg
+        T.put(s, 14, y, B.ROPE[2])
+        T.put(s, 16, y, B.ROPE[1])
+    T.put(s, 15, 18, B.ROPE[3])
+    T.put(s, 15, 23, B.ROPE[1])
+    return s
+
+
+@B.settled
 def dock_net():
     """A net hung up to dry."""
     s = T.surface(32, 28)
@@ -1386,7 +1427,8 @@ def pieces():
     art["marker"] = marker(False)
     art["marker-cut"] = marker(True)
     art["boundary"] = boundary()
-    art.update({"dock-crates": dock_crates(), "dock-casks": dock_casks(), "dock-net": dock_net(), "dock-crane": dock_crane()})
+    art.update({"dock-crates": dock_crates(), "dock-casks": dock_casks(), "dock-net": dock_net(), "dock-crane": dock_crane(),
+                "dock-bench": dock_bench()})
     art.update({f"dock-lamp-{n}": dock_lamp(n) for n in range(LAMP_FRAMES)})
     art.update({f"steam-{n}": steam(n) for n in range(STEAM_FRAMES)})
     return art

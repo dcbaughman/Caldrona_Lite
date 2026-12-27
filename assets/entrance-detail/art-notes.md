@@ -1,6 +1,6 @@
 # Sunrest entrance and lockbox
 
-Built-in ImageGen produced the stone shoulders in `source.png` and the straight-on chest pair in `lockbox-source.png`. The game uses the cropped native PNGs, each chest state centered on a 16×16 tile with a 12-pixel silhouette. The two stone pieces sit behind the existing arch and stay in place when the rubble graphic appears.
+Built-in ImageGen produced the stone shoulders in `source.png` and the straight-on chest pair in `lockbox-source.png`. The cropped native PNGs are here, each chest state centered on a 16×16 tile with a 12-pixel silhouette. Since then `prepare_mine.py` has drawn the lockbox again without its black edges (`assets/mine/lockbox-closed.png`, `lockbox-open.png`), and those are the ones the game uses. The two stone pieces sit behind the existing arch and stay in place when the rubble graphic appears.
 
 ## Stone shoulder atlas prompt
 

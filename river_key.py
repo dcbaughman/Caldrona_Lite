@@ -11,14 +11,22 @@ makes the next 2 better: eight or nine fights as a rule, nine parties in ten ins
 FLAG, TRIES, DOOR = "river_key", "river_key_tries", "river_door_open"
 NAME = "River Key"
 FIRST, MORE = 2, 2                       # chances in a hundred
+# FOR TESTING: the party has the key from the start, in new journeys and saved ones. Nothing is written into a save
+# until the door is opened with it. Set this to False and the key has to be won in the tomb again.
+LENT = True
 FOUND = (("", "Something small drops out of the dust and rolls. A chip of blue stone, with two glyphs cut in it."),
          ("Temur", "Those two. That's the door behind Odra."))
+
+
+def held(story):
+    """Whether the party has the key, won or lent."""
+    return LENT or bool(story.get(FLAG))
 
 
 def chance(story):
     """How many times in a hundred the next fight won in the tomb will drop it."""
     vault = "vault" in (story.get("tomb") or {}).get("seals", ())
-    if story.get(FLAG) or not vault:
+    if held(story) or not vault:
         return 0
     return min(100, FIRST + MORE * story.get(TRIES, 0))
 

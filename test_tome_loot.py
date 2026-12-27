@@ -11,6 +11,7 @@ from research import (ECHO_ANALECT, LESSONS, initialize_research, lessons_for,
                       research_lesson, research_status)
 from stats import RETRI, member
 import test_battle_ui
+import traders
 
 
 def rng_with(*rolls):
@@ -103,7 +104,7 @@ class ResearchFlowTests(TestCase):
         self.assertEqual(app.analects[ECHO_ANALECT], 1)
         self.assertEqual(app.party[0]["rp"], 1)
         self.assertEqual(app.materials["Echo Wing"], 1)
-        app._open_merren_shop()
+        app._open_shop(traders.MERREN)
         app.materials.update({"Spider Silk": 3, "Shale Chip": 2})
         app._change_shop_tab(1)
         for index, count in ((0, 3), (2, 2)):

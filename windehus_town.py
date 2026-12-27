@@ -578,7 +578,9 @@ class WindehusTown:
         """Start whatever this step walks into. True if it did."""
         if self.hushwood.inside:
             return self.hushwood.on_step(tile)
-        if self.tomb.inside or self.city.inside:
+        if self.city.inside:
+            return self.city.on_step(tile)
+        if self.tomb.inside:
             return False
         if self.east.inside:
             return self.east.on_step(tile)

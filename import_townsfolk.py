@@ -367,7 +367,8 @@ PORTRAIT_PROMPT = (
 PLACES = {"innkeep": "by the stairs in the inn", "bartender": "behind the bar in the inn", "smith": "behind the counter at the weaponsmith's",
           "shopkeeper_f": "behind the counter at the armourer's", "shopkeeper_m": "behind the counter in General Goods",
           "quest_giver": "on the square, by the well", "greengrocer": "by the red stall", "cheesemonger": "by the blue stall", "neighbour": "at the well", "elder": "beside the bench on the square",
-           "baker": "by her flour sacks, on the bakery's step", "child": "watching the sheep-birds through the fence"}
+           "baker": "by her flour sacks, on the bakery's step", "child": "watching the sheep-birds through the fence",
+          "fenn": "at his bench on the towpath, across from the port's steam crane"}
 
 
 def reference(folder=PEOPLE, cast=ROOT / "field-cast"):
@@ -409,7 +410,7 @@ def stand_in(cast=ROOT / "field-cast"):
 
 def brief(folder=PEOPLE):
     lines = ["# People for Windehus", "",
-             f"{len(townsfolk.PEOPLE)} people have a place in town, a reason to be there and things to say. Nobody appears until their "
+             f"{len(townsfolk.PEOPLE)} people have a place in town or on the road out of it, a reason to be there and things to say. Nobody appears until their "
              "picture is in the game, so they can come one at a time, in any order. Those marked *in the game* already have a sprite.", "",
              "1. In your generator, attach `style-reference.png` from this folder and paste a sprite prompt from below.",
              "2. Save the result in this folder under the name given, such as `smith.png`.",

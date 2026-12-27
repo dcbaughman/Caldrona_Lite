@@ -2,7 +2,11 @@
 
 The excavation, Astral Hollow and the Lower Workings are laid from the cave's own tiles by the game, like the
 lair. `prepare_mine.py` draws everything here and `mine_look.py` lays it over them. Run it again after moving a
-room, a cart, a ledger or a lamp. It borrows the lair's materials and dithering (`prepare_depths.py`).
+room, a cart, a ledger or a lamp. It borrows the lair's rock and dithering (`prepare_depths.py`); the timber, the iron and the
+shade are the cave's own (`cave_paint.py`).
+
+Nothing is outlined in black. A thing is told from the rock by its lit side and its shaded side, every ramp starts from the
+floor's violet dusk, and it throws a soft shadow and stands in a little broken rock. `test_mine_look.py` measures the rims.
 
 - `cover.png` (the excavation and Astral Hollow) and `workings.png` (the Lower Workings, from row 40) are
   see-through pictures at native size: the light of each room, and everything flat on the floor or fixed to a
@@ -11,8 +15,10 @@ room, a cart, a ledger or a lamp. It borrows the lair's materials and dithering 
 - `lamp-0..3.png` is a miner's lamp, flickering. They hang only where somebody was working (`MINE_LAMPS` and
   `WORKINGS_LAMPS`), each from a post against the wall with a buttress to either side.
 - `cart-loaded.png`, `cart-ore.png`, `tools.png`, `broken-prop.png` and `ledger-lamp.png` are what the diggers left.
-  They stand on the floor, take up the tiles `cave_story.WIDE` says, and people go behind them. A pick is about
-  as long as its owner is wide, on the floor or leaned against the wall (`test_mine_look.py` measures them).
+  The ledger and its lamp are on an upturned powder box. They all stand on the floor, take up the tiles
+  `cave_story.WIDE` says, and people go behind them. A pick is about as long as its owner is wide, on the floor or leaned against the wall (`test_mine_look.py` measures them).
+- `lockbox-closed.png` and `lockbox-open.png` are the box things are found in, here and wherever else the game sets one down
+  (`Caldrona_Lite.chest_images`).
 - `seam-silver.png`, `seam-gold.png` and `seam-dug.png` are the ore that Larvel can dig, before and after
   (`prepare_seams.py` draws them, `ore_seams.py` says where they are and what is in them).
 

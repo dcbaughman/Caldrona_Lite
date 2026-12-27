@@ -358,6 +358,58 @@ def tomb_encounter(rng, party_size):
     return rng.sample(TOMB_ENEMIES, count)
 
 
+# Velakanta, the sunken river city (city.py): tuned for level 28-34!
+CHIME_WRAITH = Enemy(
+    "Chime Wraith", "chime-wraith.png", 620, (40, 48), 8, 108, "tolls",
+    mp=14, strength=40, defense=8, magic=48, magic_defense=14, agility=29, luck=11,
+    evasion=7, accuracy=10, level=29, sprite_lift=14, sprite_bob=4, trait="flying",
+    water_damage_percent=75, ice_damage_percent=75,
+    elements=(("wind", 150), ("dark", 125), ("ancient", 125), ("light", 50)),
+    status_immunities=("poison", "silence"),
+)
+KILN_DROWNED = Enemy(
+    "Kiln-Drowned", "kiln-drowned.png", 740, (45, 53), 14, 112, "slams",
+    mp=8, strength=45, defense=14, magic=26, magic_defense=9, agility=19, luck=9,
+    evasion=2, accuracy=9, pursuit=8, level=28, trait="armored",
+    fire_damage_percent=75, water_damage_percent=50, ice_damage_percent=150,
+    elements=(("ancient", 150), ("wind", 125), ("earth", 50)),
+    status_immunities=("poison", "darkness"),
+)
+SLUICE_EEL = Enemy(
+    "Sluice Eel", "sluice-eel.png", 640, (46, 55), 7, 116, "lashes",
+    mp=10, strength=46, defense=7, magic=36, magic_defense=11, agility=34, luck=12,
+    evasion=10, accuracy=11, pursuit=18, level=29, trait="agile",
+    fire_damage_percent=150, water_damage_percent=50, ice_damage_percent=50,
+    elements=(("wind", 125), ("light", 125)),
+    status_immunities=("poison", "webbed"),
+)
+WATCH_HUSK = Enemy(
+    "Watch-Husk", "watch-husk.png", 860, (48, 58), 12, 134, "thrusts",
+    mp=10, strength=49, defense=12, magic=32, magic_defense=12, agility=26, luck=11,
+    evasion=5, accuracy=11, pursuit=12, level=30,
+    fire_damage_percent=150, water_damage_percent=75, ice_damage_percent=75,
+    elements=(("ancient", 150), ("earth", 75)),
+    status_immunities=("poison", "silence", "webbed"),
+)
+CITY_ENEMIES = (CHIME_WRAITH, KILN_DROWNED, SLUICE_EEL, WATCH_HUSK)
+DROWNED_COLOSSUS = Enemy(
+    "The Drowned Colossus", "drowned-colossus.png", 6200, (54, 66), 14, 780, "slams",
+    mp=40, strength=54, defense=14, magic=52, magic_defense=15, agility=24, luck=12,
+    accuracy=12, level=34,
+    fire_damage_percent=125, water_damage_percent=50, ice_damage_percent=50,
+    elements=(("ancient", 150), ("dark", 50)),
+    status_immunities=("poison", "webbed", "frozen", "silence", "darkness"),
+)
+
+
+def city_encounter(rng, party_size):
+    """Packs of Velakanta's sunken street guardians (Lv 28-30)."""
+    if party_size <= 1 or rng.random() < .22:
+        return [rng.choice(CITY_ENEMIES)]
+    count = 3 if party_size >= 3 and rng.random() < .32 else 2
+    return rng.sample(CITY_ENEMIES, count)
+
+
 def waterway_encounter(rng, danger, party_size, foul=True, gang_gone=False):
     """Who comes out of the dark: fewer kinds of them once the gang has left and the water is clean."""
     pool = [*WATERWAY_BEASTS, *((MURKLING,) if foul else ()), *(() if gang_gone else (DREG_LOOKOUT,))]
@@ -373,7 +425,7 @@ def waterway_encounter(rng, danger, party_size, foul=True, gang_gone=False):
 
 ENEMY_ROSTER = (*ENEMIES, *GRASSLAND_ENEMIES, *DEPTHS_ENEMIES, SPIDERLING, DEN_MOTHER, SHALEHORN, EMBER_WYVERN,
                 *WATERWAY_BEASTS, MURKLING, DREG_LOOKOUT, DREG_BRUISER, VETCH, SUMPLING, SUMPMAW,
-                *TOMB_ENEMIES, PALLBEARER)
+                *TOMB_ENEMIES, PALLBEARER, *CITY_ENEMIES, DROWNED_COLOSSUS)
 
 
 QUICK_STRIKES = {"unbound_quick_cut", "sollers_knife_flick", "ensifer_drawing_cut", "corsair_cutlass_cut"}
@@ -1898,6 +1950,121 @@ class PallbearerBattle(BattleModel):
         self._check_outcome()
 
 
+class DrownedColossusBattle(BattleModel):
+    """Velakanta's screen-filling spiritual guardian. Phase 1 (Cyan Tide) tolls bells & floods the
+    street with lamp mist; at 55% HP or during Red Night Surge, its spectral core blazes crimson.
+    Deal 650 damage while it charges to stagger the surge!"""
+
+    GAUNTLET_SLAM = EnemySkill("Bell-Gauntlet Slam", "unbound_quarry_echo", rank=5, element="earth")
+    BELL_TOLL = EnemySkill("Sunken Toll", "seer_farseal", "silence", .40, magic=True, element="water")
+    CENSER_FLOOD = EnemySkill("Censer Deluge", "sollers_smoke_spark", "darkness", .45, element="water")
+    RED_WINDUP = EnemySkill("Red Night Gather (windup)", "seer_mist_ray", harm=False)
+    RED_SURGE = EnemySkill("Red Night Surge", "unbound_ember_arc", magic=True, palette="ember", element="fire", rank=5)
+    STAGGERED = EnemySkill("Tide Broken", "seer_mist_ray", harm=False)
+    SLAM_DAMAGE = 210
+    TOLL_DAMAGE = 128
+    FLOOD_DAMAGE = 136
+    SURGE_DAMAGE = 235
+    BREAK_DAMAGE = 650
+
+    def __init__(self, hp=MAX_HP, potions=MAX_POTIONS, **kwargs):
+        super().__init__(DROWNED_COLOSSUS, hp, potions, **kwargs)
+        self.stage = 1
+        self.charging_at = None
+        self.beat = 0
+
+    @property
+    def charging(self):
+        return self.charging_at is not None
+
+    @property
+    def broken(self):
+        return self.charging and self.charging_at - self.health[0] >= self.BREAK_DAMAGE
+
+    def _check_outcome(self):
+        if self.health[0] * 100 <= DROWNED_COLOSSUS.hp * 55:
+            self.stage = 2
+        super()._check_outcome()
+
+    def tell(self):
+        if self.broken:
+            return "The Colossus reels—the red river ebbs!"
+        if self.charging:
+            left = self.BREAK_DAMAGE - (self.charging_at - self.health[0])
+            return f"The Colossus ignites red! Guard, or deal {left} more damage to break Red Night Surge!"
+        return None
+
+    def next_enemy_skill(self, index):
+        if self.charging:
+            return self.STAGGERED if self.broken else self.RED_SURGE
+        if self.stage == 1:
+            return (self.GAUNTLET_SLAM, self.BELL_TOLL, self.CENSER_FLOOD, self.RED_WINDUP)[self.beat % 4]
+        return (self.BELL_TOLL, self.GAUNTLET_SLAM, self.RED_WINDUP)[self.beat % 3]
+
+    def enemy_intent(self, index):
+        if self.charging:
+            return "Staggered" if self.broken else "Red Night Surge · Guard!"
+        return self.next_enemy_skill(index).name
+
+    def _strike(self, index, damage, *, single_target=True):
+        key, ally = ("party", index), self.party[index]
+        if single_target and self._misses_in_darkness(("enemy", self.attacker), key):
+            return 0
+        reduction = max(self.wards.get(index, 0), 50 if index in self.guarded else 0)
+        damage = max(1, damage - stat_value(ally, "defense"))
+        damage = max(1, damage * (100 - reduction) // 100)
+        damage = self._take_party_damage(index, damage, clip=True, elemental=(self.enemy_skill.element, damage),
+                                         single_target=single_target)
+        self.statuses.remove(key, "frozen")
+        self.hits[index] = damage
+        return damage
+
+    def _reply(self, attacker=None):
+        self.pending_reply = False
+        self.attacker = 0 if attacker is None else attacker
+        skill = self.enemy_skill = self.next_enemy_skill(self.attacker)
+        self.enemy_turns[self.attacker] += 1
+        self.action_rank = skill.rank
+        self.effect, self.hits, self.damage = "enemy", {}, 0
+        living = [i for i, ally in enumerate(self.party) if ally["hp"] > 0]
+        self.defender = living[0]
+        record_observation(self.party, skill.name)
+        if skill is self.RED_WINDUP:
+            self.beat += 1
+            self.charging_at = self.health[0]
+            self.message = "The Drowned Colossus blazes crimson! Red Night gathers inside its ribs."
+        elif skill is self.STAGGERED:
+            self.charging_at = None
+            self.message = "The surge breaks! The Colossus staggers under crashing water."
+        elif skill is self.RED_SURGE:
+            self.charging_at = None
+            for i in living:
+                self._strike(i, self.SURGE_DAMAGE, single_target=False)
+            self.effect = "tremor"
+            self.message = "Red Night Surge! Boiling river fire sweeps Velakanta."
+        elif skill is self.BELL_TOLL:
+            self.beat += 1
+            hushed = [self.party[i]["name"] for i in living
+                      if self._strike(i, self.TOLL_DAMAGE, single_target=False)
+                      and self.apply_status(("party", i), "silence", skill.chance)]
+            self.message = "Sunken Toll shakes the street!" + (f" {' and '.join(hushed)} silenced!" if hushed else "")
+        elif skill is self.CENSER_FLOOD:
+            self.beat += 1
+            blind = [self.party[i]["name"] for i in living
+                     if self._strike(i, self.FLOOD_DAMAGE, single_target=False)
+                     and self.apply_status(("party", i), "darkness", skill.chance)]
+            self.message = "Censer Deluge floods the flagstones!" + (f" {' and '.join(blind)} blinded!" if blind else "")
+        else:
+            self.beat += 1
+            self.defender = target = self.rng.choice(living)
+            self.damage = self._strike(target, self.SLAM_DAMAGE)
+            name = self.party[self.defender]["name"]
+            self.message = (f"Bell-Gauntlet Slam crushes {name} for {self.damage}!" if self.damage
+                            else f"Bell-Gauntlet Slam misses {name} in the darkness.")
+        self.damage = self.damage or sum(self.hits.values())
+        self._check_outcome()
+
+
 SUMMONERS = (DenMotherBattle,)      # its first enemy is the boss; the rest come and go
 
 
@@ -2214,6 +2381,8 @@ class BattleScene:
         self.sumpmaw_holo_cache = {}
         self.pallbearer_open = None
         self.pallbearer_flare = None
+        self.colossus_red = None
+        self.colossus_flare = None
         self.next_depths_background = 0
         self.background_rng = random.Random()
         self.background_bag = []
@@ -2330,6 +2499,13 @@ class BattleScene:
                 # Its throat aglow while the Red Call has hold of someone.
                 self.calling_sumpmaw = load_enemy_sprite(c, self.battle_assets,
                                                          replace(SUMPMAW, sprite="sumpmaw-call.png"))
+        elif isinstance(model, DrownedColossusBattle):
+            self.enemy_positions = [(248, 162)]
+            if self.colossus_red is None:
+                self.colossus_red = load_enemy_sprite(c, self.battle_assets,
+                                                      replace(DROWNED_COLOSSUS, sprite="drowned-colossus-red.png"))
+                self.colossus_flare = load_enemy_sprite(c, self.battle_assets,
+                                                        replace(DROWNED_COLOSSUS, sprite="drowned-colossus-flare.png"))
         elif isinstance(model, PallbearerBattle):
             self.enemy_positions = [(258, 198)]
             if self.pallbearer_open is None:
@@ -2506,6 +2682,8 @@ class BattleScene:
         if isinstance(m, SumpmawBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
             message = m.tell() or message
         if isinstance(m, PallbearerBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
+            message = m.tell() or message
+        if isinstance(m, DrownedColossusBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
             message = m.tell() or message
         if (isinstance(m, DenMotherBattle) and self.phase == "command"
                 and not self.item_menu and not self.ability_menu and m.embrace_target in m._webbed()):
@@ -3581,6 +3759,15 @@ class BattleScene:
                         pose = self.pallbearer_flare
                     elif self.model.charging or self.model.stage == 2:
                         pose = self.pallbearer_open
+                if i == 0 and isinstance(self.model, DrownedColossusBattle):
+                    firing = (
+                        action_elapsed is not None
+                        and self.model.enemy_skill in (self.model.RED_SURGE, self.model.GAUNTLET_SLAM)
+                    )
+                    if firing:
+                        pose = self.colossus_flare
+                    elif self.model.charging or self.model.stage == 2:
+                        pose = self.colossus_red
                 if i == 0 and isinstance(self.model, DenMotherBattle) and self.model.brood_consumed:
                     shade = brood_shade(now - self.phase_at) if self.phase == "last_brood" else BROOD_SHADE_STEPS
                     if shade:

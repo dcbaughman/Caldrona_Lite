@@ -164,6 +164,28 @@ class TitleMenuTests(unittest.TestCase):
         app._flush_pending_music(11.5)
         self.assertEqual(app._music_gain, game.MUSIC_VOLUME)
 
+    def test_music_faded_for_a_scene_comes_back_where_it_was(self):
+        app = self.app
+        app.pygame = Mock(error=RuntimeError)
+        music = app.pygame.mixer.music
+        music.get_busy.return_value = True
+        app._music_track = app._area_music()
+        app._music_gain = game.MUSIC_VOLUME
+        for heard_until in (12, 10.5):                       # faded right out, and hurried on halfway
+            with patch.object(game.time, "monotonic", return_value=10):
+                app._fade_music(1)
+            app._flush_pending_music(heard_until)
+            self.assertAlmostEqual(app._music_gain, 0 if heard_until == 12 else game.MUSIC_VOLUME / 2)
+            with patch.object(game.time, "monotonic", return_value=20):
+                app._raise_music(2)
+            app._flush_pending_music(22)
+            self.assertEqual(app._music_gain, game.MUSIC_VOLUME)
+        music.load.assert_not_called()                       # it never stopped, so it doesn't start over
+
+        app._music_track = game.BATTLE_MUSIC                 # anything else playing gives way to this place's own
+        app._raise_music(2)
+        self.assertEqual(app._pending_music[0], app._area_music())
+
     def test_quick_area_changes_keep_the_latest_music_request(self):
         app = self.app
         app.pygame = Mock(error=RuntimeError)

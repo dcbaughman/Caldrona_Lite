@@ -13,6 +13,7 @@ import re
 
 import pygame
 
+import cave_paint as P
 from lower_workings import RUBBING_FJALORA
 
 
@@ -23,11 +24,11 @@ INK = (13, 10, 22)
 
 # Cave stone, sampled from crystal_cavern floor and wall tiles.
 STONE = ((25, 20, 42), (40, 32, 66), (53, 44, 82), (66, 52, 101), (82, 67, 117), (104, 88, 138))
-# Timber, the same ramp the side drift uses for the cart and tools.
-WOOD = ((44, 29, 31), (63, 43, 45), (84, 56, 53), (110, 74, 65), (147, 101, 82), (165, 118, 95))
+# Timber, the same the rest of the cave is propped with.
+WOOD = P.TIMBER[:6]
 # Selvar slate, from selvar-inscription.png.
 SLATE = ((44, 42, 58), (63, 61, 78), (82, 80, 97), (101, 99, 115), (122, 120, 135), (146, 144, 157))
-PAPER = ((150, 132, 104), (196, 178, 140), (226, 212, 176), (243, 233, 204))
+PAPER = ((128, 110, 100), (168, 150, 130), (198, 180, 154), (216, 200, 176))
 CHARCOAL = (34, 31, 38)
 BLUE = ((40, 74, 132), (70, 128, 196), (132, 196, 240), (214, 244, 255))
 AMBER = ((122, 62, 30), (190, 104, 40), (238, 168, 72), (255, 226, 150))
@@ -92,10 +93,9 @@ def stair_up():
     return s
 
 
-# Warm timber, after the plank references: dark seams, mid boards, honey highlights.
-TIMBER = ((34, 21, 20), (56, 36, 29), (80, 52, 37), (106, 70, 46), (136, 93, 60), (168, 122, 80), (196, 152, 102))
-IRON = ((30, 28, 36), (58, 56, 68), (98, 96, 110), (150, 148, 160))
-INK_SOFT = (20, 15, 26)
+TIMBER = P.TIMBER
+IRON = (P.IRONWORK[1], P.IRONWORK[2], P.IRONWORK[4], P.IRONWORK[5])
+INK_SOFT = (12, 9, 24, 132)              # not ink at all: the shade a thing throws on the rock beside it
 HESK_INK = (74, 52, 50)
 MOSS = ((44, 62, 58), (66, 92, 78), (96, 124, 96))
 
@@ -111,8 +111,8 @@ def ramp(r, v):
 
 
 def soft_outline(s, color=INK_SOFT, lit_mix=.45):
-    """Dark ink only on the shadow side (right and below). The lit side gets a rim blended
-    from the edge colour, so the silhouette holds without a hard black ring."""
+    """Shade on the side away from the light (right and below), with the rock showing through it. The lit side gets a
+    rim blended from the edge colour. Nothing here has a black line round it."""
     w, h = s.get_size()
     solid = {(x, y) for y in range(h) for x in range(w) if s.get_at((x, y))[3] > 200}
     rims = {}
@@ -509,7 +509,7 @@ def floor_crack():
             y += sin(angle)
             px, py = round(x), round(y)
             if 0 <= px < 32 and 0 <= py < 32:
-                s.set_at((px, py), (14, 10, 24, 255))
+                s.set_at((px, py), (20, 15, 33, 255))
                 if 0 <= py - 1 and step < length - 3:
                     s.set_at((px, py - 1), (*STONE[4], 200))
     # A raised lip around the centre.
@@ -540,9 +540,10 @@ def knocker_burrow():
         tone = STONE[rng.randint(2, 5)]
         pygame.draw.rect(s, tone, (round(x), round(y), rng.randint(1, 3), rng.randint(1, 2)))
     for (x1, y1), (x2, y2) in (((4, 7), (11, 11)), ((25, 25), (20, 21)), ((27, 8), (22, 12))):
-        pygame.draw.line(s, WOOD[3], (x1, y1), (x2, y2), 2)
-        pygame.draw.line(s, WOOD[5], (x1, y1), (x2, y2))
-    outline(s)
+        pygame.draw.line(s, WOOD[2], (x1, y1), (x2, y2), 2)
+        pygame.draw.line(s, WOOD[4], (x1, y1), (x2, y2))
+    P.formed(s)
+    soft_outline(s)
     return s
 
 
@@ -694,20 +695,21 @@ def pit_lantern():
 
 def charcoal():
     s = surface(16, 16)
-    pygame.draw.polygon(s, (34, 26, 43), ((3, 11), (8, 8), (13, 8), (13, 12), (6, 14)))
+    pygame.draw.polygon(s, INK_SOFT, ((4, 12), (8, 9), (13, 9), (13, 12), (6, 14)))
     pygame.draw.polygon(s, (169, 142, 112), ((4, 11), (8, 9), (12, 9), (12, 11), (6, 13)))
-    pygame.draw.line(s, (24, 20, 33), (5, 11), (11, 7), 3)
+    pygame.draw.line(s, (46, 40, 58), (5, 11), (11, 7), 2)
     pygame.draw.line(s, (107, 92, 116), (7, 10), (11, 7))
     return s
 
 
 def shortcut():
     s = surface(22, 28)
-    pygame.draw.polygon(s, (25, 19, 37), ((1, 27), (1, 9), (5, 4), (9, 2), (14, 2), (19, 6), (21, 11), (21, 27)))
+    pygame.draw.polygon(s, (40, 32, 60), ((1, 27), (1, 9), (5, 4), (9, 2), (14, 2), (19, 6), (21, 11), (21, 27)))
     pygame.draw.polygon(s, (64, 51, 86), ((3, 26), (3, 10), (7, 5), (14, 4), (18, 8), (19, 13), (19, 26)))
     pygame.draw.polygon(s, (17, 14, 29), ((6, 27), (6, 12), (9, 8), (13, 8), (16, 11), (16, 27)))
     pygame.draw.lines(s, (119, 95, 137), False, ((3, 16), (4, 10), (7, 6), (13, 4), (16, 6)))
     pygame.draw.line(s, (77, 60, 103), (6, 26), (16, 26))
+    pygame.draw.line(s, (46, 36, 68), (6, 27), (16, 27))
     return s
 
 

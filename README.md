@@ -196,6 +196,14 @@ save at, and steps up the bluff to a carved door. The first time past the
 landing, the Dregs are loading their flatboat at the last posts; they see who
 it is and pole off upriver, the red glow under their tarp. The view holds still
 and lets them go, and the boat is gone for good.
+
+Fenn, who runs the port's steam crane, is back at his bench across the path from it
+once they have gone. Merren takes what the first country gives (silk, wings, shale,
+silver ore), and Fenn takes everything after that: toadstone, the tomb's sunstone
+and ash, Velakanta's bronze and glass, and whatever is added to `BAZAAR_MATERIALS`
+later. Both sell supplies, and each has a Bazaar that opens as things are sold to
+him. `traders.py` holds the two of them, `loot.py` their lists (`MERREN_BUYS`,
+`BAZAAR`, `SALVAGE`), and `test_traders.py` checks that everything has one buyer.
 No monsters come this far yet. `towpath.py` holds the map and what happens there;
 `prepare_towpath.py` paints it, and `prepare_boats.py` the boats (`assets/towpath/ART.md`).
 
@@ -228,8 +236,10 @@ ridge, and one that is going the wrong way. `thorn_song.py` has the words,
 The excavation, Astral Hollow and the Lower Workings are dressed the way the lair
 is: the game lays the cave's tiles and `mine_look.py` lays light, a cart track,
 timbering and standing water over them. `prepare_mine.py` draws it in about 5 s
-(`assets/mine/ART.md`). The track leads from the cave mouth to the forecourt of
-Shalehorn's gate, and nothing in the dressing ever blocks a tile.
+(`assets/mine/ART.md`). Its paints are in `cave_paint.py`: every prop is edged with a
+darker shade of its own colour, never black. The track leads from the cave mouth
+to the forecourt of Shalehorn's gate, and nothing in the dressing ever blocks a
+tile.
 
 ### Windehus
 
@@ -280,7 +290,7 @@ Small scenes that carry it, each played once (their flags are `STORY_FLAGS` in
 - **Branto's letter:** Korward calls the party over below Sunrest's gate, once
   the talk over the rubbing has sent them east. Sixty gold sends lamp oil home,
   and it shows from the Hushwood at night. `letter.py`.
-- **The one Merren saw,** and what she was paid with.
+- **The one Merren saw,** and what he was paid with.
 - **The freight tag** on the towpath's last post, where the Dregs were tied up.
 
 Seren joins at the party's level, already on the Seer's path with five of its
@@ -327,7 +337,8 @@ on the walls; `tomb.py` runs the visit, `seal.py` the puzzle, and
 The low door behind Odra takes the River Key. Only a fight won in the tomb can
 leave it, only once her vault is open, and only once. The first has a 2 in 100
 chance, and each one without it adds 2 to the next: eight or nine fights as a rule,
-50 at the very worst (`river_key.py`).
+50 at the very worst (`river_key.py`). For testing, `LENT` in that file is `True`, so
+the party has the key from the start. Set it to `False` to have to win it.
 
 ### Velakanta, the sunken city
 

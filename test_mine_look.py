@@ -6,6 +6,7 @@ import unittest
 import pygame
 
 import Caldrona_Lite as game
+import cave_paint
 import cave_story
 import lower_workings as L
 import mine_look as M
@@ -119,6 +120,31 @@ class MineInPlayTests(StoryCase):
             box = pygame.image.load(str(art / f"{name}.png")).get_bounding_rect()                  # somebody is 10 wide and 15 tall
             self.assertLessEqual((box.width, box.height), (wide, tall), name)
             self.assertLessEqual(box.height, tall, name)
+
+    def test_nothing_in_the_cave_is_ringed_in_black(self):
+        """The player found the cave's bits and bobs too black round their edges. A thing's rim is lit or in shade, never a line of ink."""
+        assets = ART.parent
+        def rim(picture):
+            w, h = picture.get_size()
+            clear = lambda x, y: not (0 <= x < w and 0 <= y < h) or picture.get_at((x, y))[3] < 200
+            edge = [picture.get_at((x, y)) for y in range(h) for x in range(w) if not clear(x, y) and any(clear(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+            return sum(cave_paint.luma(c) < 20 for c in edge) / len(edge)
+        for name in (*(f"mine/{n}" for n in ("tools", "broken-prop", "ledger-lamp", "cart-loaded", "cart-ore", "lamp-0", "lamp-3", "beam", "seam-silver", "seam-gold", "seam-dug", "lockbox-closed", "lockbox-open")),
+                     *(f"mine-polish/{n}" for n in ("forecourt-gate", "selvar-inscription-cut", "drift-stairwell", "workings/ledger-post", "workings/stele-r1", "workings/knocker-burrow", "workings/shortcut", "workings/charcoal"))):
+            with self.subTest(name):
+                self.assertLess(rim(pygame.image.load(str(assets / f"{name}.png"))), .06)
+
+    def test_a_corner_where_the_wall_steps_is_in_shade_and_not_black(self):
+        self.stand((8, 6))
+        for tile, u in (((7, 2), 0), ((9, 2), 15)):                        # to either side of the way in
+            self.assertGreater(min(sum(self.pixel(tile, u, v)) for v in range(4, 16)), 2 * sum(DARK), tile)
+
+    def test_the_lockbox_is_the_same_size_shut_and_open(self):
+        shut, wide = (pygame.image.load(str(ART / f"lockbox-{n}.png")) for n in ("closed", "open"))
+        self.assertEqual(shut.get_size(), wide.get_size())
+        feet = [max(y for y in range(16) for x in range(16) if p.get_at((x, y))[3] == 255) for p in (shut, wide)]
+        self.assertEqual(feet[0], feet[1])
+        self.assertEqual(sum(any(shut.get_at((x, y))[3] == 255 for y in range(16)) for x in range(16)), 12)      # and as wide as a person
 
     def test_people_go_behind_a_cart_from_the_north_and_in_front_of_it_from_the_south(self):
         (x, y), _, _ = cave_story.SIGNS["abandoned_cart"]

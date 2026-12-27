@@ -13,6 +13,7 @@ still to be done (the_list).
 from dataclasses import dataclass
 
 STREET = "street"
+PORT = "port"                 # not in town at all: the towpath, where towpath.py stands them and speaks for them
 FOUL, CLEAR, UPRIVER = "foul", "clear", "upriver"
 
 
@@ -91,6 +92,8 @@ PEOPLE = (
         CLEAR: ("That one's Button. That one's Admiral. That one bites.",),
         UPRIVER: ("Are you really going in the Hushwood? If you see something, will you tell me what it was? Mum won't.",)},
         "a child of about eight, messy ginger hair, scabbed knees, a too-big mustard jumper with rolled sleeves, brown short trousers"),
+    Person("fenn", "Fenn", PORT, (43, 4), "down", {},
+        "a wiry man of about thirty, sandy hair and a day's beard, a blue wool cap with brass goggles pushed up on it, a charcoal coat with a broad blue collar edged in brass"),
 )
 BY_KEY = {person.key: person for person in PEOPLE}
 

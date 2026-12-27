@@ -43,13 +43,13 @@ class PeopleTests(unittest.TestCase):
                     todo.append(t)
         self.assertEqual(seen, whole - taken)
         for person in F.PEOPLE:
-            if person.where != F.STREET:
+            if person.where not in (F.STREET, F.PORT):
                 self.assertIn(person.tile, R.ROOMS[person.where].npc_spots.values(), person.key)
 
     def test_everybody_has_something_to_say_whatever_has_happened(self):
         self.assertEqual(len(F.BY_KEY), len(F.PEOPLE))
         for person in F.PEOPLE:
-            self.assertEqual(set(person.says), {F.FOUL, F.CLEAR, F.UPRIVER} if person.key != "quest_giver" else set(), person.key)
+            self.assertEqual(set(person.says), {F.FOUL, F.CLEAR, F.UPRIVER} if person.key not in ("quest_giver", "fenn") else set(), person.key)
             self.assertTrue(all(line and len(line) < 160 for lines in person.says.values() for line in lines))
         self.assertEqual([F.mood(*s) for s in ((False, None), (True, None), (True, True))], [F.FOUL, F.CLEAR, F.UPRIVER])
 

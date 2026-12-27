@@ -80,7 +80,7 @@ class FieldArtTests(unittest.TestCase):
 
     def test_field_cast(self):
         names = NAMES + ["crew0", "crew1", "crew2", "vetch", "dreg0", "dreg1"]
-        names += ["innkeep", "bartender", "shopkeeper_m", "shopkeeper_f", "quest_giver"]
+        names += ["innkeep", "bartender", "shopkeeper_m", "shopkeeper_f", "quest_giver", "fenn"]
         names += [hero + "-" + job.lower() for hero in NAMES[:2] for job in OUTFIT_JOBS]
         with TemporaryDirectory() as tmp:
             build(Path(tmp))

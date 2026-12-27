@@ -138,26 +138,58 @@ def add_gold_dust(surf, motes):
     return out
 
 
+def harmonize_retro(surf):
+    """Match Caldrona's moody 16-bit palette: warm plum-slate ink (no dead #000 sticker edge), subtle cool ambient."""
+    w, h = surf.get_size()
+    out = pygame.Surface((w, h), pygame.SRCALPHA)
+    out.fill((0, 0, 0, 0))
+    for y in range(h):
+        for x in range(w):
+            c = surf.get_at((x, y))
+            if c.a < 128:
+                continue
+            r, g, b = c.r, c.g, c.b
+            is_core = r >= 185 and g >= 85 and b <= 135 and (r - b) >= 85
+            lum = (r + g + b) / 3.0
+            if lum < 30:
+                r, g, b = 22, 17, 26
+            elif not is_core:
+                r = int(r * 0.78 + lum * 0.14 + 14 * 0.08)
+                g = int(g * 0.78 + lum * 0.14 + 20 * 0.08)
+                b = int(b * 0.80 + lum * 0.13 + 30 * 0.07)
+                if r > 224 and g > 214 and b > 198:
+                    r, g, b = min(r, 216), min(g, 206), min(b, 188)
+                r = max(0, min(255, int(round(r / 14) * 14)))
+                g = max(0, min(255, int(round(g / 14) * 14)))
+                b = max(0, min(255, int(round(b / 14) * 14)))
+            else:
+                r = max(0, min(255, int(round(r / 12) * 12)))
+                g = max(0, min(255, int(round(g / 12) * 12)))
+                b = max(0, min(255, int(round(b / 12) * 12)))
+            out.set_at((x, y), (r, g, b, 255))
+    return out
+
+
 def make_votive_dust_frames(base):
-    """4 crisp shake & falling yellow-gold dust cascade frames off BOTH sides of the Votive lantern."""
-    Y0 = (255, 248, 178)
-    Y1 = (255, 214, 62)
-    Y2 = (228, 152, 30)
-    f4 = add_gold_dust(pulse_core(base, boost=0.60, dx=-2, dy=0), (
-        (10, 19, Y0, True), (13, 25, Y1, False), (41, 20, Y0, True), (40, 27, Y1, False),
-        (8, 28, Y2, False), (44, 24, Y2, False),
+    """4 crisp shake & falling yellow-gold dust cascade frames sized for Votive's 40x50 canvas."""
+    Y0 = (242, 228, 152)
+    Y1 = (228, 188, 62)
+    Y2 = (196, 134, 34)
+    f4 = add_gold_dust(pulse_core(base, boost=0.55, dx=-1, dy=0), (
+        (6, 15, Y0, True), (9, 20, Y1, False), (32, 16, Y0, True), (31, 21, Y1, False),
+        (5, 22, Y2, False), (34, 19, Y2, False),
     ))
-    f5 = add_gold_dust(pulse_core(base, boost=0.85, dx=2, dy=-1), (
-        (9, 26, Y1, True), (12, 34, Y0, False), (42, 28, Y1, True), (39, 35, Y0, False),
-        (13, 21, Y0, False), (40, 20, Y1, False), (8, 36, Y2, False), (45, 34, Y2, False),
+    f5 = add_gold_dust(pulse_core(base, boost=0.78, dx=1, dy=-1), (
+        (5, 21, Y1, True), (8, 27, Y0, False), (33, 22, Y1, True), (30, 28, Y0, False),
+        (9, 16, Y0, False), (31, 16, Y1, False), (4, 29, Y2, False), (35, 27, Y2, False),
     ))
-    f6 = add_gold_dust(pulse_core(base, boost=0.40, dx=-1, dy=0), (
-        (10, 36, Y1, True), (8, 44, Y2, False), (13, 42, Y0, False), (41, 38, Y1, True),
-        (44, 46, Y2, False), (39, 43, Y1, False), (12, 31, Y2, False), (43, 32, Y2, False),
+    f6 = add_gold_dust(pulse_core(base, boost=0.35, dx=-1, dy=0), (
+        (6, 29, Y1, True), (4, 35, Y2, False), (9, 34, Y0, False), (32, 30, Y1, True),
+        (34, 36, Y2, False), (30, 34, Y1, False), (8, 24, Y2, False), (33, 25, Y2, False),
     ))
     f7 = add_gold_dust(pulse_core(base, boost=-0.18, dx=0, dy=0), (
-        (9, 48, Y1, False), (12, 55, Y2, True), (42, 50, Y1, False), (40, 56, Y2, True),
-        (11, 42, Y2, False), (44, 44, Y2, False),
+        (5, 38, Y1, False), (8, 43, Y2, True), (33, 39, Y1, False), (31, 44, Y2, True),
+        (7, 33, Y2, False), (34, 35, Y2, False),
     ))
     return (f4, f5, f6, f7)
 
@@ -222,9 +254,8 @@ def shift_finger_slice(surf, x0, x1, y_top, dy):
 
 
 def make_gravehand_drum_frames(base):
-    """4 creepy sequential finger-wave frames drumming across the 4 exact sculpted stone digit spans!"""
-    # Exact digit columns read from ASCII map of gravehand.png (64x52)
-    digits = ((6, 18, 37), (19, 31, 39), (33, 46, 39), (46, 59, 37))
+    """4 creepy sequential finger-wave frames scaled proportionally to gravehand.png (48x40)!"""
+    digits = ((5, 13, 28), (14, 23, 30), (25, 34, 30), (35, 44, 28))
 
     def build(lifts, boost=0.0):
         fr = pulse_core(base, boost=boost)
@@ -233,11 +264,10 @@ def make_gravehand_drum_frames(base):
                 fr = shift_finger_slice(fr, fx0, fx1, y_top, dy)
         return fr
 
-    # Creepy spider-like drum wave walking smoothly from thumb -> index -> middle -> pinky!
-    f4 = build([-3, 1, 0, 0], boost=0.22)
-    f5 = build([1, -3, 1, 0], boost=0.35)
-    f6 = build([0, 1, -3, 1], boost=0.45)
-    f7 = build([0, 0, 1, -3], boost=0.22)
+    f4 = build([-2, 1, 0, 0], boost=0.22)
+    f5 = build([1, -2, 1, 0], boost=0.35)
+    f6 = build([0, 1, -2, 1], boost=0.45)
+    f7 = build([0, 0, 1, -2], boost=0.22)
     return (f4, f5, f6, f7)
 
 
@@ -263,35 +293,57 @@ def build_row(row_idx, name, canvas_w, canvas_h, target_h_max, bottom_pad=2):
     max_w = max(cx1 - cx0 for cx0, cx1 in cols)
     max_h = y1 - y0
     scale = min((canvas_w - 4) / max_w, target_h_max / max_h)
-    frames = [downscale_rgba_crisp(sheet, (cx0, y0, cx1, y1), scale, canvas_w, canvas_h, bottom_pad=bottom_pad)
+    frames = [harmonize_retro(downscale_rgba_crisp(sheet, (cx0, y0, cx1, y1), scale, canvas_w, canvas_h,
+                                                   bottom_pad=bottom_pad, add_ink=False))
               for cx0, cx1 in cols]
     return frames
 
 
+def make_hound_ancient_frames(base):
+    """4 slow, weighty, weathered-stone breathing frames: dim -> kindle -> ember wisp flare -> exhale dust!"""
+    # Subtle antique limestone-dust specks & rising shoulder ember wisps (no robotic snapping!)
+    D0 = (168, 162, 148)
+    D1 = (118, 114, 108)
+    E0 = (242, 214, 118)
+    E1 = (224, 148, 42)
+    f4 = pulse_core(base, boost=-0.38, dx=0, dy=0)
+    f5 = add_gold_dust(pulse_core(base, boost=0.22, dx=0, dy=0), (
+        (30, 14, E1, False), (39, 30, D0, False), (16, 33, D1, False),
+    ))
+    f6 = add_gold_dust(pulse_core(base, boost=0.72, dx=0, dy=-1), (
+        (29, 9, E0, False), (32, 12, E1, False), (42, 26, E1, False), (15, 34, D0, False), (45, 33, D1, False),
+    ))
+    f7 = add_gold_dust(pulse_core(base, boost=0.30, dx=0, dy=0), (
+        (28, 7, E1, False), (38, 34, D0, False), (17, 36, D1, False), (46, 36, D1, False),
+    ))
+    return (f4, f5, f6, f7)
+
+
 def build_all():
     OUT.mkdir(parents=True, exist_ok=True)
+    # Tighter retro-scaled sizes matching Drain Toad (40x30), Murkling (48x36), Shalehorn (72x48)!
     # Row 0: Cinder Scarab (crimson/bronze)
-    sc = build_row(0, "cinder-scarab", 64, 48, 44, bottom_pad=1)
+    sc = build_row(0, "cinder-scarab", 48, 36, 34, bottom_pad=1)
     save_png(sc[0], "cinder-scarab.png")
-    sc_extra = (pulse_core(sc[0], boost=0.60, dy=-1), pulse_core(sc[0], boost=-0.25, dx=1))
+    sc_extra = (pulse_core(sc[0], boost=0.55, dy=-1), pulse_core(sc[0], boost=-0.25, dx=1))
     save_png(make_atlas((sc[1], sc[2], sc[3], *sc_extra)), "cinder-scarab-stride.png")
 
     # Row 1: Votive (amethyst/gold) + shake & falling yellow dust!
-    vo = build_row(1, "votive", 54, 64, 58, bottom_pad=3)
+    vo = build_row(1, "votive", 40, 50, 46, bottom_pad=2)
     save_png(vo[0], "votive.png")
     vo_dust = make_votive_dust_frames(vo[0])
     save_png(make_atlas((vo[1], vo[2], vo[3], *vo_dust)), "votive-stride.png")
 
     # Row 2: Gravehand (jade-patina) + creepy individual finger-drumming!
-    gh = build_row(2, "gravehand", 64, 52, 48, bottom_pad=1)
+    gh = build_row(2, "gravehand", 48, 40, 36, bottom_pad=1)
     save_png(gh[0], "gravehand.png")
     gh_drum = make_gravehand_drum_frames(gh[0])
     save_png(make_atlas((gh[1], gh[2], gh[3], *gh_drum)), "gravehand-stride.png")
 
-    # Row 3: Sepulcher Hound (indigo/bone)
-    sh = build_row(3, "sepulcher-hound", 80, 56, 50, bottom_pad=1)
+    # Row 3: Sepulcher Hound (indigo/bone) + slow ancient statue breathing & ember wisps!
+    sh = build_row(3, "sepulcher-hound", 58, 40, 37, bottom_pad=1)
     save_png(sh[0], "sepulcher-hound.png")
-    sh_extra = (pulse_core(sh[0], boost=0.65, dx=1), pulse_core(sh[0], boost=-0.28, dy=1))
+    sh_extra = make_hound_ancient_frames(sh[0])
     save_png(make_atlas((sh[1], sh[2], sh[3], *sh_extra)), "sepulcher-hound-stride.png")
 
     # Verification preview sheet showing EVERY frame (base + stride/action/dust/finger-drum!) on dark tomb slate!

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from ability_fx import ABILITY_CUES
 from arrow_fx import TAG as BOW_SHOT_TAG, draw_shot
-from battle import (BattleModel, BattleScene, DEN_MOTHER, DRAIN_TOAD, DREG_LOOKOUT, EMBER_WYVERN, EMBERWRAITH, ENEMIES, ENEMY_ROSTER,
+from battle import (BattleModel, BattleScene, DEN_MOTHER, DRAIN_TOAD, DREG_LOOKOUT, DROWNED_COLOSSUS, EMBER_WYVERN, EMBERWRAITH, ENEMIES, ENEMY_ROSTER,
                     PALLBEARER, SILK_SARCOPHAGUS, SPIDERLING, SUMPMAW, _center_y_on_ground)
 from crescendo_textures import sumpmaw_holo_lighting
 from brood_fx import BROOD_DURATION, BroodSilk, brood_shade
@@ -111,6 +111,7 @@ class EnemyMoveLab(FramePlayer):
     WYVERN_DURATION = 7.20
     SUMPMAW_DURATION = 5.20
     PALLBEARER_DURATION = 5.20
+    COLOSSUS_DURATION = 5.40
 
     def __init__(self, canvas, assets):
         self.canvas = canvas
@@ -123,6 +124,7 @@ class EnemyMoveLab(FramePlayer):
         self.sumpmaw_specials = None
         self.sumpmaw_holo_cache = {}
         self.pallbearer_specials = None
+        self.colossus_specials = None
 
     @property
     def foe(self):
@@ -138,6 +140,8 @@ class EnemyMoveLab(FramePlayer):
             return ceil(self.SUMPMAW_DURATION * self.FPS) - 1
         if self.foe is PALLBEARER:
             return ceil(self.PALLBEARER_DURATION * self.FPS) - 1
+        if self.foe is DROWNED_COLOSSUS:
+            return ceil(self.COLOSSUS_DURATION * self.FPS) - 1
         if self.foe is DRAIN_TOAD:
             return ceil((idle_duration(self.foe) + 2*(frog_motion.DURATION+.4)) * self.FPS) - 1
         if ENEMY_MOTIONS[self.foe.sprite].action_poses:
@@ -200,6 +204,9 @@ class EnemyMoveLab(FramePlayer):
             return
         if self.foe is PALLBEARER:
             self._draw_pallbearer(elapsed, dx * self.zoom, dy * self.zoom)
+            return
+        if self.foe is DROWNED_COLOSSUS:
+            self._draw_colossus(elapsed, dx * self.zoom, dy * self.zoom)
             return
         age = elapsed - idle_duration(self.foe)
         strike = age if age >= 0 and ENEMY_MOTIONS[self.foe.sprite].action_poses else None
@@ -308,6 +315,29 @@ class EnemyMoveLab(FramePlayer):
         else:
             label = "Buried Sun · Solar Flare"
             sprite = flare if int(elapsed * 10) % 2 == 0 else opened
+        c.itemconfigure(self.sprite_item, image=sprite)
+        c.coords(self.sprite_item, 480 + dx, self.base_y + dy)
+        c.itemconfigure(self.move_label, text=f"{label}  ·  {self.index+1}/{len(self.MOVES)}")
+
+    def _draw_colossus(self, elapsed, dx, dy):
+        c = self.canvas
+        if self.colossus_specials is None:
+            red = load_enemy_sprite(c, self.assets, replace(DROWNED_COLOSSUS, sprite="drowned-colossus-red.png"))
+            flare = load_enemy_sprite(c, self.assets, replace(DROWNED_COLOSSUS, sprite="drowned-colossus-flare.png"))
+            if self.zoom > 1:
+                red = red.zoom(self.zoom)
+                flare = flare.zoom(self.zoom)
+            self.colossus_specials = (red, flare)
+        red, flare = self.colossus_specials
+        if elapsed < 1.9:
+            label = "Phase 1 · Cyan Tide"
+            sprite = self.frames[enemy_pose_frame(DROWNED_COLOSSUS, elapsed)]
+        elif elapsed < 3.6:
+            label = "Phase 2 · Red Night Awakens"
+            sprite = red
+        else:
+            label = "Red Night Surge · Flare"
+            sprite = flare if int(elapsed * 8) % 2 == 0 else red
         c.itemconfigure(self.sprite_item, image=sprite)
         c.coords(self.sprite_item, 480 + dx, self.base_y + dy)
         c.itemconfigure(self.move_label, text=f"{label}  ·  {self.index+1}/{len(self.MOVES)}")
