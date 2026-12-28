@@ -654,6 +654,7 @@ class BattleIntegrationTests(unittest.TestCase):
         a._play_music = Mock()
         a.party[0]["xp"] = 20
         a.xp = 20
+        a.analects.update({"Quarry Analect": 1, "Echo Analect": 1})
         a._begin_battle(time.monotonic())
         a._update_battle_transition(time.monotonic() + 1)
         m = a.battle.model

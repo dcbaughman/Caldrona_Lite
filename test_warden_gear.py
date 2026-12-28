@@ -91,9 +91,9 @@ class WardenGearTests(unittest.TestCase):
                 self.assertEqual(WARDEN_GEAR[row["id"]].hook_parts, (), row["id"])
         self.assertEqual(sum("skipped_hook" in row for row in GEAR), 5)
 
-    def test_weapons_add_no_live_stats(self):
+    def test_weapons_add_live_strength(self):
         for item_id in WEAPONS:
-            self.assertEqual(CATALOG[item_id].bonuses, {}, item_id)
+            self.assertGreaterEqual(CATALOG[item_id].bonuses.get("strength", 0), 1, item_id)
             self.assertGreater(CATALOG[item_id].atk, 0)
 
 

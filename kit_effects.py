@@ -11,7 +11,7 @@ import math
 from classes import RIQIZAURKEIS, current_job
 from combat_math import CRIT_MULTIPLIER, physical_damage
 from crescendo import add_progress
-from equipment import stat_value
+from equipment import ability_bonus_percent, stat_value
 from stats import RETRI
 from research import PURIFY_CURES, RINSE_CURES
 from statuses import AILMENTS, curable
@@ -88,8 +88,18 @@ class KitMixin:
             self.kit_notes = []
 
     # ------------------------------------------------------------- formulas
+    def _ability_scale(self, amount):
+        ability_id = getattr(self, "_kit_current", None)
+        if not ability_id or amount <= 0:
+            return amount
+        member = self.party[self.actor]
+        from abilities import learned_abilities
+        ability = next((row for row in learned_abilities(member) if row.id == ability_id), None)
+        bonus = ability_bonus_percent(member, getattr(ability, "name", ""))
+        return math.ceil(amount * (100 + bonus) / 100) if bonus else amount
+
     def _spell(self, member, mult, power=4):
-        return max(1, math.ceil(mult * (stat_value(member, "magic") * 2 + power)))
+        return self._ability_scale(max(1, math.ceil(mult * (stat_value(member, "magic") * 2 + power))))
 
     def _blow(self, member, mult, power=2, armor=None, index=None):
         """N x attack on Caleb's combat_math physical curve (same as Attack)."""
@@ -99,7 +109,7 @@ class KitMixin:
             if current_job(member) == "Seer" or self.statuses.has(("enemy", index), "sinking"):
                 armor = 0
         strength = stat_value(member, "strength", RETRI["strength"] + member.get("level", self.level) - 1)
-        return max(1, math.ceil(mult * physical_damage(strength, armor, self.rng.randint(240, 271), power)))
+        return self._ability_scale(max(1, math.ceil(mult * physical_damage(strength, armor, self.rng.randint(240, 271), power))))
 
     # ------------------------------------------------------------ CTB helpers
     def _delay(self, key):
@@ -154,7 +164,7 @@ class KitMixin:
         if ally["hp"] <= 0 or amount <= 0:
             return 0
         before = ally["hp"]
-        ally["hp"] = min(stat_value(ally, "max_hp"), before + int(amount))
+        ally["hp"] = min(stat_value(ally, "max_hp"), before + int(self._ability_scale(amount)))
         gained = ally["hp"] - before
         if credit is not None:
             add_progress(self.party[credit], "Tidecaller", gained)
@@ -599,9 +609,11 @@ class KitMixin:
         if lid == "seer_foretell":
             self._buff(ekey, "foretold", 3, 20, me)
             add_progress(member, "Seer", 1)
-            weaknesses = [element for element in ("fire", "water", "ice") if self.enemy_element_percent(element) > 100]
+            from battle import FORETELL_ELEMENTS
+            weaknesses = [element for element in FORETELL_ELEMENTS if self.enemy_element_percent(element) > 100]
+            resists = [element for element in FORETELL_ELEMENTS if self.enemy_element_percent(element) < 100]
             weak = ("Weak to " + " and ".join(weaknesses) + "!" if weaknesses else
-                    "Resists fire." if self.enemy_element_percent("fire") < 100 else "No weakness.")
+                    "Resists " + " and ".join(resists) + "." if resists else "No weakness.")
             say = f"Foretell marks {foe}. {weak}"
         elif lid == "seer_starfall_omen":
             say = f"{name} hits for {spell(2.2)}!"

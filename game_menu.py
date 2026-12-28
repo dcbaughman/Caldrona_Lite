@@ -10,7 +10,7 @@ from abilities import learned_abilities, lesson_variant
 from classes import BLUE_PATHS as JOBS, EMBLEMS, DESCRIPTIONS, STONE_NAMES, current_job
 from crescendo import MAX_CHARGE, charge, choices_for, equipped_crescendo, is_unlocked, unlock_text
 from equipment import (SLOTS, SLOT_LABELS, STAT_LABELS, available_count, can_wear,
-                       equip, item_for, owned_items, preview_value, stat_value, worn_id)
+                       equip, gear_traits, item_for, owned_items, preview_value, stat_value, worn_id)
 from item_slots import SlotGlint, draw_item_slot
 from items import gear_icon, item_icon
 from loot import loot_inspect
@@ -20,7 +20,8 @@ ITEM_ROW_TOP = 150
 ITEM_ROW_HEIGHT = 42
 VISIBLE_ITEM_ROWS = 6
 ITEM_TAB_Y = 96
-ITEM_TAB_SUPPLIES = (640, 748)
+ITEM_TAB_SUPPLIES = (560, 668)
+ITEM_TAB_KEYS = (688, 748)
 ITEM_TAB_LOOT = (768, 860)
 ITEM_SCROLL_X = 908
 ITEM_SCROLL_TRACK = (142, 362)
@@ -81,6 +82,7 @@ class GameMenu:
         self.crescendo_index = 0
         self.sync_icons = {}
         self.inventory = lambda: {}
+        self.key_inventory = lambda: {}
         self.loot_inventory = lambda: {}
         self.use_item = lambda name, member: "Item unavailable."
         self.gear_inventory = lambda: {}
@@ -235,6 +237,13 @@ class GameMenu:
                     name, _count = entries[self.item_index]
                     self.feedback = loot_inspect(name)
                 return
+            if self.item_tab == "keys":
+                if not entries:
+                    self.feedback = "No key items yet."
+                else:
+                    name, _count = entries[self.item_index]
+                    self.feedback = f"{name}: used on the den gate, not from this list."
+                return
             items = [name for name, _count in entries]
             if not items:
                 self.feedback = "Your pack is empty."
@@ -291,7 +300,9 @@ class GameMenu:
                 self.repeat_at = now
                 self.repeating = False
             if now >= self.repeat_at:
-                self._set_item_tab("loot" if direction == "right" else "supplies")
+                tabs = ("supplies", "keys", "loot")
+                index = tabs.index(self.item_tab) if self.item_tab in tabs else 0
+                self._set_item_tab(tabs[(index + (1 if direction == "right" else -1)) % 3])
                 self.repeat_at = now + (0.09 if self.repeating else 0.24)
                 self.repeating = True
             return
@@ -380,6 +391,9 @@ class GameMenu:
             if ITEM_TAB_Y - 12 <= y <= ITEM_TAB_Y + 12:
                 if ITEM_TAB_SUPPLIES[0] <= x <= ITEM_TAB_SUPPLIES[1]:
                     self._set_item_tab("supplies")
+                    return None
+                if ITEM_TAB_KEYS[0] <= x <= ITEM_TAB_KEYS[1]:
+                    self._set_item_tab("keys")
                     return None
                 if ITEM_TAB_LOOT[0] <= x <= ITEM_TAB_LOOT[1]:
                     self._set_item_tab("loot")
@@ -501,7 +515,9 @@ class GameMenu:
             self.draw()
             return
         if self.detail == 0 and not self.item_targeting:
-            self._set_item_tab("loot" if step > 0 else "supplies")
+            tabs = ("supplies", "keys", "loot")
+            index = tabs.index(self.item_tab) if self.item_tab in tabs else 0
+            self._set_item_tab(tabs[(index + step) % 3])
             return
         if self.detail == CRESCENDO_PAGE:
             self._change_crescendo_member(step)
@@ -689,7 +705,10 @@ class GameMenu:
             description = "All copies are equipped by other party members."
             preview = False
         else:
+            traits = " · ".join(gear_traits(item))
             description = item.description or item.name
+            if traits:
+                description = f"{description} {traits}"
         if browsing and current is not None and selected == current:
             description = "Equipped. " + description
         description_item = text(513, 297, description, 16, muted, anchor="nw", width=396)
@@ -921,11 +940,16 @@ class GameMenu:
         c.create_text(610, 423, text="UP / DOWN MEMBER    LEFT / RIGHT CLASS    CONFIRM TO SYNC", fill="#9adbe8", font=self.font(16), tags=tag)
 
     def _item_entries(self):
-        source = self.loot_inventory() if self.item_tab == "loot" else self.inventory()
-        return list(source.items())
+        if self.item_tab == "loot":
+            source = self.loot_inventory()
+        elif self.item_tab == "keys":
+            source = self.key_inventory()
+        else:
+            source = self.inventory()
+        return [(name, count) for name, count in source.items() if count]
 
     def _set_item_tab(self, tab):
-        if tab not in ("supplies", "loot"):
+        if tab not in ("supplies", "keys", "loot"):
             return
         if self.item_tab != tab:
             self.item_tab = tab
@@ -964,11 +988,14 @@ class GameMenu:
 
     def _draw_item_tabs(self):
         c, tag = self.canvas, self.TAG
-        supplies_on = self.item_tab == "supplies"
-        c.create_text(ITEM_TAB_SUPPLIES[1], ITEM_TAB_Y, text="SUPPLIES", anchor="e",
-                      fill="#ffe37e" if supplies_on else "#9adbe8", font=self.font(16), tags=tag)
-        c.create_text(ITEM_TAB_LOOT[0], ITEM_TAB_Y, text="LOOT", anchor="w",
-                      fill="#ffe37e" if not supplies_on else "#9adbe8", font=self.font(16), tags=tag)
+        for tab, label, x, anchor in (
+            ("supplies", "SUPPLIES", ITEM_TAB_SUPPLIES[1], "e"),
+            ("keys", "KEYS", (ITEM_TAB_KEYS[0] + ITEM_TAB_KEYS[1]) // 2, "center"),
+            ("loot", "LOOT", ITEM_TAB_LOOT[0], "w"),
+        ):
+            c.create_text(x, ITEM_TAB_Y, text=label, anchor=anchor,
+                          fill="#ffe37e" if self.item_tab == tab else "#9adbe8",
+                          font=self.font(16), tags=tag)
 
     def _draw_item_scroll_cues(self, start, count):
         if count <= VISIBLE_ITEM_ROWS:
@@ -1026,17 +1053,20 @@ class GameMenu:
                 self.glint.play(self._slot_box)
             else:
                 self.glint.stop()
-            if self.item_tab == "loot":
+            if self.item_tab in ("loot", "keys"):
                 if items:
                     name, count = items[self.item_index]
                     c.create_text(620, 150, text=name.upper(), anchor="w", fill="#ffe37e",
                                   font=self.font(20, True), tags=tag)
                     c.create_text(620, 182, text=f"Owned  x{count}", anchor="w", fill="#80eaf5",
                                   font=self.font(18), tags=tag)
-                    c.create_text(620, 220, text=loot_inspect(name), anchor="nw", width=240,
+                    detail = (loot_inspect(name) if self.item_tab == "loot"
+                              else "Key item. Use it on the den gate.")
+                    c.create_text(620, 220, text=detail, anchor="nw", width=240,
                                   fill="#ffffff", font=self.font(18), tags=tag)
                 else:
-                    c.create_text(620, 180, text="No loot collected yet.", anchor="w",
+                    empty = "No loot collected yet." if self.item_tab == "loot" else "No key items yet."
+                    c.create_text(620, 180, text=empty, anchor="w",
                                   fill="#ffffff", font=self.font(20), tags=tag)
                 hint = "LEFT/RIGHT tabs · inspect only · cannot use on party"
             elif self.item_targeting:

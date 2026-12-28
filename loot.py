@@ -5,13 +5,17 @@ from dataclasses import dataclass
 from equipment import item_for
 from research import ANALECTS, ECHO_ANALECT, QUARRY_ANALECT, SELVAR_ANALECT
 
-BAZAAR_MATERIALS = {"Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12}
+BAZAAR_MATERIALS = {
+    "Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12,
+    "Toadstone": 8, "Wolf Pelt": 6,
+}
 LOOT_DESCRIPTIONS = {
     "Spider Silk": "Sticky silk gathered from Sunrest spiders.",
     "Echo Wing": "A thin wing from an Echo Bat.",
     "Shale Chip": "A flake of cavern shale.",
     "Brood Silk": "Dense silk spun by the brood.",
-    "Toadstone": "A river-worn stone from the Waterways.",
+    "Toadstone": "A river-worn stone from the grasslands.",
+    "Wolf Pelt": "A coarse pelt from an Ashmane Wolf.",
 }
 ANALECT_DESCRIPTIONS = {
     QUARRY_ANALECT: "Quarry notes. Study them in the Tome to research abilities.",
@@ -25,9 +29,15 @@ BAZAAR = {
     "pickpocket_dirk": (65, {"Spider Silk": 4, "Echo Wing": 3}),
     "silkweave_coat": (46, {"Spider Silk": 3, "Echo Wing": 2}),
     "embersteel_blade": (54, {"Shale Chip": 3, "Echo Wing": 2}),
+    "toadstone_charm": (72, {"Toadstone": 3, "Wolf Pelt": 2}),
 }
-STEAL_ODDS = (0.55, 0.10, 0.03)
-EQUIPPED_STEAL_ODDS = (0.80, 0.30, 0.06)
+STEAL_ODDS = (0.55, 0.10, 0.15)
+EQUIPPED_STEAL_ODDS = (0.80, 0.30, 0.22)
+# First cave kills of these foes guarantee the matching Analect if the party has none.
+ANALECT_GUARANTEES = {
+    QUARRY_ANALECT: ("Ivory Spider", "Rock Crawler"),
+    ECHO_ANALECT: ("Echo Bat",),
+}
 
 
 @dataclass(frozen=True)
@@ -50,14 +60,14 @@ PROFILES = {
         (("Shale Chip", 0.42), ("Potion", 0.10), ("field_guard", 0.025), (QUARRY_ANALECT, 0.008)),
         ("Shale Chip", "Ether", QUARRY_ANALECT)),
     "Cinder Hornet": LootProfile("Regular", 2,
-        (("Remedy", .28), ("Potion", .14), ("Ether", .06), ("lucky_charm", .02)),
-        ("Remedy", "Potion", "Ether")),
+        (("Remedy", .28), ("Potion", .14), ("Toadstone", .22), ("lucky_charm", .02)),
+        ("Remedy", "Potion", "Toadstone")),
     "Ashmane Wolf": LootProfile("Regular", 2,
-        (("Potion", .32), ("Ether", .10), ("Remedy", .08), ("quarry_coat", .025)),
-        ("Potion", "Ether", "Remedy")),
+        (("Wolf Pelt", .34), ("Potion", .32), ("Ether", .10), ("quarry_coat", .025)),
+        ("Wolf Pelt", "Potion", "Ether")),
     "Torshield Ram": LootProfile("Regular", 2,
-        (("Shale Chip", .30), ("Potion", .22), ("Ether", .08), ("field_guard", .02)),
-        ("Potion", "Shale Chip", "Ether")),
+        (("Shale Chip", .30), ("Potion", .22), ("Toadstone", .18), ("field_guard", .02)),
+        ("Potion", "Shale Chip", "Toadstone")),
     "Hollow Weaver": LootProfile("Regular", 2,
         (("Spider Silk", .72), ("Remedy", .28), ("Brood Silk", .24), ("silkweave_coat", .045)),
         ("Spider Silk", "Remedy", "silkweave_coat")),
@@ -98,6 +108,16 @@ def roll_steal(profile, rng, enhanced=False):
 def loot_name(key):
     gear = item_for(key)
     return gear.name if gear else key
+
+
+def guarantee_analects(drops, killed_names, owned):
+    """Grant the first Quarry or Echo Analect after a matching cave kill."""
+    for analect, foes in ANALECT_GUARANTEES.items():
+        if owned.get(analect, 0) or drops.get(analect, 0):
+            continue
+        if any(name in foes for name in killed_names):
+            drops[analect] += 1
+    return drops
 
 
 def loot_inspect(name):

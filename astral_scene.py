@@ -7,6 +7,7 @@ from pathlib import Path
 
 from abilities import remember
 from classes import BLUE_STONE, NOKTAKORO, SENBRANKA, STONE_NAMES, STONE_PATHS, DESCRIPTIONS, EMBLEMS, bind_job, current_job
+from equipment import grant_class_kit
 from den_art import STONE_OUTLINE, black_stone, white_stone
 
 
@@ -230,6 +231,9 @@ class AstralScene:
                 job = self.paths[self.selection]
                 if bind_job(member, job, self.stone):
                     remember(member)
+                    app = getattr(self, "app", None)
+                    if app is not None:
+                        grant_class_kit(member, app.gear_inventory, app.party)
                     self.feedback = f"{member['name']} is bound to {job}."
                 else:
                     self.feedback = "This member is already bound."
