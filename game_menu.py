@@ -4,12 +4,11 @@ from __future__ import annotations
 import tkinter as tk
 from dialogue import portrait_icon
 from statuses import describe
-from pathlib import Path
 from typing import Callable
 
 
 from abilities import learned_abilities, lesson_variant
-from classes import BLUE_PATHS as JOBS, EMBLEMS, DESCRIPTIONS, STONE_NAMES, current_job
+from classes import STONE_NAMES, current_job
 from crescendo import MAX_CHARGE, charge, choices_for, equipped_crescendo, is_unlocked, unlock_text
 from elements import badge, draw_icon, draw_words, element, gear_words, ward_element
 from equipment import (SLOTS, SLOT_LABELS, STAT_LABELS, available_count, can_wear,
@@ -19,6 +18,11 @@ from items import gear_icon, item_icon
 from loot import loot_inspect
 from party_walk import FIGHTERS
 from research import lessons_for
+
+PARTY_TITLES = {
+    "Retri": "Lamplighter", "Temur": "Trainee Inscriptionist",
+    "Seren": "Enchanter of the Order", "Rando": "Talker of Sunrest", "Larvel": "Miner of Sunrest",
+}
 
 ITEM_ROW_TOP = 150
 ITEM_ROW_HEIGHT = 42
@@ -60,7 +64,7 @@ class GameMenu:
         ("Configuration", ""),
         ("Save", "Saving will be added in a later pass."),
         ("Load", "No saved cavern journey exists yet."),
-        ("Sync", "Discover the stone to awaken Astral Sync."),
+        ("Sync", "Every stone found so far, and what each one makes of people."),
         ("Crescendo", "Choose a finishing move for each party member."),
         ("Title Screen", "Leave the cavern and return to the title screen."),
     )
@@ -82,14 +86,12 @@ class GameMenu:
         self.field_leader = lambda: None
         self.set_field_leader = lambda name: None
         self.formation_changed = lambda: None
-        self.sync_unlocked = lambda: False
         self.member_index = 0
-        self.sync_index = 0
         self.crescendo_index = 0
-        self.sync_icons = {}
         self.inventory = lambda: {}
         self.loot_inventory = lambda: {}
         self.story_inventory = lambda: {}                          # {name: what the menu says about it}
+        self.use_story = lambda name: False                        # the few that can be used from here. True if it was
         self.use_item = lambda name, member: "Item unavailable."
         self.gear_inventory = lambda: {}
         self.gear_changed = lambda member: None
@@ -155,7 +157,7 @@ class GameMenu:
             return None
         if self.detail is None and self.selection == 1:
             return "tome"
-        if self.detail is None and self.selection == 8 and self.sync_unlocked():
+        if self.detail is None and self.selection == 8:
             return "sync"
         if self.detail == 2:
             self._equip_activate()
@@ -188,14 +190,11 @@ class GameMenu:
         self.detail = self.selection
         if self.detail == CRESCENDO_PAGE:
             self._change_crescendo_member(0)
-        if self._sync_page() and self.roster():
-            current = self._current_job(self.roster()[self.member_index])
-            self.sync_index = JOBS.index(current) if current in JOBS else 0
         self.draw()
         return None
 
     def _roster_page(self):
-        return self.detail in (0, 3, 4, CRESCENDO_PAGE) or self._sync_page()
+        return self.detail in (0, 3, 4, CRESCENDO_PAGE)
 
     def _change_crescendo_member(self, step):
         roster = self.roster()
@@ -206,17 +205,8 @@ class GameMenu:
             self.crescendo_index = choices_for(member).index(move) if move else 0
         self.feedback = ""
 
-    def _sync_page(self):
-        return self.detail == 8
-
     def _current_job(self, member):
         return current_job(member)
-
-    def _sync_icon(self, job):
-        if job not in self.sync_icons:
-            path = Path(__file__).resolve().parent / "assets" / "sync" / EMBLEMS.get(job, EMBLEMS["Seer"])
-            self.sync_icons[job] = tk.PhotoImage(master=self.canvas, file=str(path)).zoom(2)
-        return self.sync_icons[job]
 
     def _choose_member(self):
         members = self.roster()
@@ -237,6 +227,8 @@ class GameMenu:
         if self.detail == 0:
             entries = self._item_entries()
             if self.item_tab == "story":
+                if entries and self.use_story(entries[self.item_index][0]):
+                    return
                 self.feedback = ("The story takes care of these. They're used where they're needed." if entries else
                                  "Nothing to keep track of yet.")
                 return
@@ -257,12 +249,6 @@ class GameMenu:
                 self.feedback = self.use_item(items[self.item_index], member)
             return
         if self.detail == 3:
-            return
-        if self._sync_page():
-            if not self.sync_unlocked():
-                self.feedback = "Find the blue stone to awaken Sync."
-                return
-            self.feedback = "Open Sync to choose a permanent path."
             return
         active = [p for p in members if p.get("active", True)]
         self.feedback = ""
@@ -314,7 +300,7 @@ class GameMenu:
             return
         if not self.active or (self.detail is not None and not self._roster_page()):
             return
-        directions = ("up", "down", "left", "right") if self._sync_page() or self.detail == CRESCENDO_PAGE else ("up", "down")
+        directions = ("up", "down", "left", "right") if self.detail == CRESCENDO_PAGE else ("up", "down")
         if direction not in directions:
             self.held_direction = None
             self.repeating = False
@@ -334,9 +320,6 @@ class GameMenu:
                     if choices:
                         self.crescendo_index = (self.crescendo_index + step) % len(choices)
                     self.feedback = ""
-            elif self._sync_page() and direction in ("left", "right"):
-                self.sync_index = (self.sync_index + step) % len(JOBS)
-                self.feedback = ""
             elif self._roster_page():
                 if self.detail == 3 and self.status_tab == "abilities":
                     rows = self._status_ability_rows(self.roster()[self.member_index])
@@ -351,9 +334,6 @@ class GameMenu:
                     self.member_index = (self.member_index + step) % len(self.roster())
                     self.ability_index = 0
                 self.feedback = ""
-                if self._sync_page():
-                    current = self._current_job(self.roster()[self.member_index])
-                    self.sync_index = JOBS.index(current) if current in JOBS else 0
             else:
                 self.selection = (self.selection + step) % len(self.OPTIONS)
             self.draw()
@@ -379,14 +359,6 @@ class GameMenu:
                     self.crescendo_index = row
                     self._choose_member()
                     self.draw()
-            return None
-        if self.active and self._sync_page():
-            for index, (cx, cy) in enumerate(((610, 170), (752, 302), (468, 302))):
-                if abs(x-cx) <= 42 and abs(y-cy) <= 42:
-                    self.sync_index = index
-                    self._choose_member()
-                    self.draw()
-                    return None
             return None
         if self.active and self.detail == 0:
             if ITEM_TAB_Y - 12 <= y <= ITEM_TAB_Y + 12:
@@ -799,7 +771,7 @@ class GameMenu:
                     c.create_image(316 + side/2, top + side/2 + 5, image=image, tags=tag)
                 c.create_text(475, top + 20, text=name.upper(), anchor="w", fill="#ffffff",
                               font=self.font(30, True), tags=tag)
-                c.create_text(475, top + 64, text={"Temur": "Mountain Wanderer", "Seren": "Enchanter of the Order", "Rando": "Talker of Sunrest", "Larvel": "Miner of Sunrest"}.get(name, "Skirter"),
+                c.create_text(475, top + 64, text=PARTY_TITLES.get(name, ""),
                               anchor="w", fill="#80eaf5", font=self.font(23), tags=tag)
             c.create_text(315, 425, text=self.whereabouts()[0].upper(), anchor="w",
                           fill="#f5e29b", font=self.font(23), tags=tag)
@@ -811,7 +783,7 @@ class GameMenu:
                 c.create_image(380, 148, image=image, tags=tag)
             c.create_text(475, 88, text="RETRI", anchor="w", fill="#ffffff",
                           font=self.font(37, True), tags=tag)
-            c.create_text(475, 151, text="Skirter", anchor="w", fill="#dcecf0",
+            c.create_text(475, 151, text=PARTY_TITLES["Retri"], anchor="w", fill="#dcecf0",
                           font=self.font(27), tags=tag)
             c.create_text(475, 198, text="PARTY  " + " · ".join(self.party_names()), anchor="w",
                           fill="#80eaf5", font=self.font(26), tags=tag)
@@ -826,12 +798,10 @@ class GameMenu:
             self._draw_configuration()
         elif self.detail == CRESCENDO_PAGE:
             self._draw_crescendo()
-        elif self._sync_page():
-            self._draw_sync()
         elif self._roster_page():
             members = self.roster()
             count = sum(p.get("active", True) for p in members)
-            heading = f"FORMATION  {count} OF {FIGHTERS} FIGHT" if self.detail == 4 else "ASTRAL SYNC"
+            heading = f"FORMATION  {count} OF {FIGHTERS} FIGHT"
             c.create_text(315, 96, text=heading, anchor="w", fill="#ffe37e", font=self.font(30, True), tags=tag)
             start = max(0, self.member_index-3)
             for row, member in enumerate(members[start:start+4]):
@@ -923,28 +893,6 @@ class GameMenu:
         text(328, 406, self.feedback or hint,
              "#ffe37e" if self.feedback else "#9adbe8", 18, anchor="w")
         text(328, 430, "LEFT/RIGHT OR L1/R1 CHANGE MEMBER", "#c5d4ec", 15, anchor="w")
-
-    def _draw_sync(self):
-        c, tag = self.canvas, self.TAG
-        member = self.roster()[self.member_index]
-        current = self._current_job(member) or "Unbound"
-        selected = JOBS[self.sync_index]
-        descriptions = DESCRIPTIONS
-        c.create_text(315, 91, text="ASTRAL SYNC", anchor="w", fill="#ffe37e", font=self.font(30, True), tags=tag)
-        c.create_text(900, 91, text="UNLOCKED" if self.sync_unlocked() else "LOCKED", anchor="e", fill="#80eaf5", font=self.font(20), tags=tag)
-        c.create_text(610, 121, text=f"▲  {member['name']}  ▼   ·   {current}", fill="#ffffff", font=self.font(22), tags=tag)
-        c.create_oval(441, 145, 779, 347, outline="#7288c4", width=3, tags=tag)
-        for index, (job, (x, y)) in enumerate(zip(JOBS, ((610, 170), (752, 302), (468, 302)))):
-            chosen = index == self.sync_index
-            c.create_rectangle(x-37, y-37, x+37, y+37, fill="#d5dfed" if chosen else "#485a96",
-                               outline="#ffe37e" if chosen else "#8799c6", width=3, tags=tag)
-            c.create_image(x, y, image=self._sync_icon(job), tags=tag)
-            c.create_text(x, y+50, text=job.upper(), fill="#ffe37e" if chosen else "#ffffff",
-                          font=self.font(21, chosen), tags=tag)
-        c.create_text(610, 248, text="◀  " + selected.upper() + "  ▶", fill="#ffe37e", font=self.font(23, True), tags=tag)
-        message = self.feedback or (descriptions[selected] if self.sync_unlocked() else "Find the blue stone to awaken Sync.")
-        c.create_text(610, 389, text=message, fill="#ffffff", font=self.font(21), tags=tag)
-        c.create_text(610, 423, text="UP / DOWN MEMBER    LEFT / RIGHT CLASS    CONFIRM TO SYNC", fill="#9adbe8", font=self.font(16), tags=tag)
 
     def _item_entries(self):
         source = {"loot": self.loot_inventory, "story": self.story_inventory}.get(self.item_tab, self.inventory)

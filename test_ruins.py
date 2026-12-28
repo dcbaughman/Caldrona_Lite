@@ -97,13 +97,13 @@ class RuinsWorldTests(unittest.TestCase):
         self.assertLess(*self.order(column, a.player_item))
         self.step("up")
         self.assertEqual(a._world_tile(), (16, 25))
-        # Walking on past keeps the whole party above the ground and below the cordon's fence.
+        # Walking on past keeps the whole party above the ground, and the fence they are south of.
         for direction in ("right", "right", "down", "left"):
             self.step(direction)
-        world = max(self.order(*a.canvas.find_withtag("world")))
-        fence = min(self.order(*a.canvas.find_withtag(a.cordon.TAG)))
+        world = max(self.order(*(a.canvas.find_withtag("world") or a.canvas.find_withtag("living_grass"))))
+        fence = max(self.order(*a.canvas.find_withtag(a.cordon.TAG)))
         for item in (a.player_item, *(follower[0] for follower in a.field_followers.values())):
-            self.assertTrue(world < self.order(item)[0] < fence)
+            self.assertTrue(world < fence < self.order(item)[0])
 
     def test_a_save_made_where_a_ruin_now_stands_still_loads(self):
         a = self.a

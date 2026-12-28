@@ -8,7 +8,10 @@ from unittest.mock import patch
 
 import pygame
 
+import emeric
+from grassland import FROM_TOWN
 import import_townsfolk as I
+import roost
 import townsfolk as F
 import waterway_map
 import windehus
@@ -23,15 +26,25 @@ MAGENTA = (255, 0, 255)
 class PeopleTests(unittest.TestCase):
     def test_everybody_has_a_clear_spot_and_the_town_still_joins_up_round_them(self):
         sizes = {k: tuple(v[2:]) for k, v in json.loads((ASSETS / "town" / "tileset.json").read_text()).items()}
-        street = windehus.floor(sizes)
-        taken = {p.tile for p in F.PEOPLE if p.where == F.STREET}
+        street = windehus.floor(sizes) - emeric.TIED_UP
+        residents = [p for p in F.PEOPLE if p.where == F.STREET]
+        taken = {p.tile for p in residents}
+        self.assertEqual(len(taken), len(residents))
+        self.assertEqual(len(taken), 10)
+        # Even with the full length of each walk occupied, every other
+        # reachable tile must still be accessible to the party.
+        for key, (end, _, _) in F.ROUTES.items():
+            x, y = F.BY_KEY[key].tile
+            route = {(i, y) for i in range(x + 1, end + 1)}
+            self.assertTrue(route and taken.isdisjoint(route), key)
+            taken.update(route)
         self.assertLessEqual(taken, street)
-        self.assertEqual(len(taken), 7)
+        available = street - taken
         seen, todo = {windehus.ARRIVAL}, [windehus.ARRIVAL]
         while todo:
             x, y = todo.pop()
             for t in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                if t in street - taken and t not in seen:
+                if t in available and t not in seen:
                     seen.add(t)
                     todo.append(t)
         whole, todo = {windehus.ARRIVAL}, [windehus.ARRIVAL]
@@ -49,7 +62,8 @@ class PeopleTests(unittest.TestCase):
     def test_everybody_has_something_to_say_whatever_has_happened(self):
         self.assertEqual(len(F.BY_KEY), len(F.PEOPLE))
         for person in F.PEOPLE:
-            self.assertEqual(set(person.says), {F.FOUL, F.CLEAR, F.UPRIVER} if person.key not in ("quest_giver", "fenn") else set(), person.key)
+            self.assertEqual(set(person.says), {F.FOUL, F.CLEAR, F.UPRIVER} if person.key not in ("quest_giver", "fenn", "emeric") else set(), person.key)
+            self.assertTrue(all(isinstance(lines, tuple) for lines in person.says.values()), person.key)   # one line needs its comma
             self.assertTrue(all(line and len(line) < 160 for lines in person.says.values() for line in lines))
         self.assertEqual([F.mood(*s) for s in ((False, None), (True, None), (True, True))], [F.FOUL, F.CLEAR, F.UPRIVER])
 
@@ -69,9 +83,12 @@ class PeopleTests(unittest.TestCase):
         story["tomb"] = {"done": True}
         self.assertIn("the list done", said())
 
-    def test_the_five_drawn_for_the_town_are_in_it(self):
-        here = {p.key for where in (F.STREET, *R.ROOMS) for p in F.arrived(ASSETS, where)}
-        self.assertLessEqual({"innkeep", "bartender", "shopkeeper_m", "shopkeeper_f", "quest_giver"}, here)
+    def test_every_resident_has_a_sheet_and_portrait(self):
+        here = {p.key for where in (F.STREET, F.PORT, *R.ROOMS) for p in F.arrived(ASSETS, where)}
+        self.assertEqual(here, set(F.BY_KEY))
+        for key in here:
+            face = pygame.image.load(ASSETS / "portraits/cast" / f"{key}.png")
+            self.assertEqual(face.get_size(), (128, 128), key)
 
     def test_the_brief_covers_everybody(self):
         brief = (ASSETS / "town" / "people" / "README.md").read_text(encoding="utf-8")
@@ -82,15 +99,60 @@ class PeopleTests(unittest.TestCase):
 
 
 class StandingInTownTests(StoryCase):
-    def setUp(self):
-        super().setUp()
-        # Stand-ins for the pictures: whoever is asked for wears Larvel's.
-        load = self.a._load_player
-        for target, name, new in ((self.a, "_load_player", lambda who="Retri", job=None: load("Larvel" if who in F.BY_KEY else who, job)),
-                                  (F, "arrived", lambda assets, where: [p for p in F.PEOPLE if p.where == where])):
-            p = patch.object(target, name, new)
-            p.start()
-            self.addCleanup(p.stop)
+    def test_portraits_and_lines_at_the_well_pen_ridge_and_inn(self):
+        a, c = self.a, self.a.canvas
+        a.windehus.enter()
+        for key in ("neighbour", "elder", "shepherd", "millhand", "seamstress", "fiddler"):
+            p = F.BY_KEY[key]
+            with self.subTest(key=key):
+                below = p.tile[0], p.tile[1] + 1
+                if p.where == F.STREET:
+                    self.place(below, "up")
+                else:
+                    self.room(p.where, below, "up")
+                a._activate()
+                images = [c.itemcget(i, "image") for i in c.find_withtag(a.dialogue.TAG) if c.type(i) == "image"]
+                face = a.dialogue.portrait(ASSETS / "portraits/cast" / f"{key}.png", None)
+                self.assertIn(str(c._image(face)), images)
+                pages = self.read()
+                self.assertEqual({label for label, _ in pages}, {p.name.upper()})
+                self.assertEqual(" ".join(words for _, words in pages), " ".join(p.says[F.FOUL]))
+
+    def test_bett_yields_to_the_party_and_stops_on_the_tile_addressed(self):
+        a, w = self.a, self.a.windehus
+        w.enter()
+        bett = w.walks["neighbour"]
+        x, y = home = bett.tile
+        near = x + 1, y
+        self.place(near, "left")
+        bett.wait = 0
+        w.animate(100)
+        w.animate(100.05)
+        self.assertIsNone(bett.next)
+        self.place((x + 1, y + 2), "up")
+        self.place((x + 1, y + 1), "up")
+        w.animate(100.10)
+        self.assertEqual(bett.next, near)
+        self.assertTrue(w.at_person(home) and w.at_person(near))
+        a._activate()
+        self.assertEqual(bett.tile, near)
+        self.assertFalse(w.at_person(home))
+        self.assertEqual(a.dialogue_actors["bett"][1], near)
+        for i in range(40):
+            w.animate(101 + i * .05)
+        self.assertEqual(bett.tile, near)
+        self.assertIsNone(bett.next)
+        self.assertEqual(self.read()[0][0], "BETT")
+        for i in range(50):
+            w.animate(104 + i * .05)
+        self.assertEqual(bett.tile, (bett.end, y))
+        for i in range(130):
+            w.animate(107 + i * .05)
+        self.assertEqual(bett.tile, home)
+        self.assertEqual(bett.facing, F.BY_KEY["neighbour"].facing)
+        self.room("inn", (14, 10), "up")
+        self.assertFalse(w.walks)
+        self.assertNotIn("bett", a.dialogue_actors)
 
     def test_talking_over_the_counter(self):
         for room, tile in (("inn", (2, 6)), ("weapons", (8, 6)), ("armour", (9, 7)), ("goods", (8, 6))):
@@ -116,22 +178,41 @@ class StandingInTownTests(StoryCase):
         item, faces = w.folk[who.tile][1], w.folk_faces["neighbour"]
         a._activate()
         self.assertEqual(a.canvas.itemcget(item, "image"), str(faces["down"]))
+        # The callback turns Bett back around. This is still an optional chat.
+        a._flush_pending_music(1)
+        self.assertFalse(a._dialogue_quiet)
         self.read()
         self.assertEqual(a.canvas.itemcget(item, "image"), str(faces[who.facing]))
-        w.leave(windehus_town.FROM_TOWN)
+        w.leave(FROM_TOWN)
         self.assertFalse(w.folk)
         self.assertNotIn("bett", a.dialogue_actors)
 
     def test_what_they_say_follows_the_well_and_the_road(self):
         self.a.windehus.enter()
-        self.place((F.BY_KEY["child"].tile[0], 30), "down")
+        who = F.BY_KEY["neighbour"]
+        self.place((who.tile[0], who.tile[1] + 1), "up")
         for change, how in ((None, F.FOUL), ("water", F.CLEAR), ("road", F.UPRIVER)):
             if change == "water":
                 self.water(**CLEAN)
             elif change == "road":
                 self.story["call_stone_lead"] = True
             self.a._activate()
-            self.assertIn(F.BY_KEY["child"].says[how][0][:30], self.words())
+            self.assertIn(who.says[how][0][:30], self.words())
+            self.read()
+
+    def test_wick_has_only_the_birds_on_his_mind_once_they_are_taken(self):
+        self.a.windehus.enter()
+        self.place((F.BY_KEY["child"].tile[0], 30), "down")
+        self.a._activate()
+        self.assertIn(F.BY_KEY["child"].says[F.FOUL][0][:30], self.words())
+        self.read()
+        self.water(**CLEAN)
+        self.a._activate()
+        self.assertIn(roost.WICK["robbed"][0][:30], self.words())
+        self.read()
+        self.story["roost"] = {**roost.fresh(), "stage": "licensed", "posts": ["windehus"]}
+        self.a._activate()
+        self.assertIn(roost.WICK["home"][0][:30], self.words())
 
 
 class NobodyWithoutAPictureTests(StoryCase):

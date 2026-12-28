@@ -1,9 +1,11 @@
-"""Walking into Windehus from the Sunrest grasslands, around the town, and back out."""
+"""Walking into Windehus from the Sunrest grasslands by the Mill Road, around the town, and back out."""
 import unittest
 from unittest.mock import Mock, patch
 
 from Caldrona_Lite import GRASSLAND_MUSIC
 from grassland import FROM_TOWN, KORWARD, TOWN_ROAD
+import mill_road
+import mill_road_map
 from stats import TEMUR, member
 import test_battle_ui
 import windehus
@@ -21,6 +23,7 @@ class WindehusTownTests(unittest.TestCase):
         a.grass_intro_seen = a.route_map = a.cordon_open = True
         a._change_area(True)
         a.party.append(member("Temur", TEMUR))
+        a.cave_story.update(rider_seen=True, rider_home=True)          # Emeric's own scenes are test_emeric.py's
         a.encounters.step = Mock(return_value=False)
 
     def place(self, x, y, direction="down"):
@@ -38,12 +41,22 @@ class WindehusTownTests(unittest.TestCase):
         self.case.tick()
 
     def walk_in(self):
+        """Out of the fields onto the Mill Road, and off the far end of it. The road itself is test_mill_road.py's."""
         self.place(FROM_TOWN[0], FROM_TOWN[1] + 1, "up")
         self.step("up")
         self.assertFalse(self.a.in_town)
         self.step("up")
+        self.assertTrue(self.a.windehus.road.inside)
+        self.assertEqual(self.a._world_tile(), mill_road_map.FROM_FIELDS)
+        for _ in range(20):
+            if self.a.dialogue.active:
+                self.a._activate()
+        self.place(mill_road_map.FROM_TOWN[0], 1, "up")
+        self.a._area_step_latch = False              # they have let go of the stick since
+        self.step("up")
+        self.assertFalse(self.a.windehus.road.inside)
 
-    def test_the_west_road_runs_north_through_the_cliffs_into_town(self):
+    def test_the_road_runs_north_through_the_cliffs_to_the_mill_road_and_into_town(self):
         a = self.a
         self.assertIn((FROM_TOWN[0], FROM_TOWN[1] - 1), TOWN_ROAD)
         red, green, blue = a.fields_ground.get(7 * 16 + 8, 2 * 16 + 8)       # dirt, not grass, right through the cut
@@ -88,13 +101,13 @@ class WindehusTownTests(unittest.TestCase):
         a = self.a
         self.walk_in()
         house = next(i for i in a.canvas.find_withtag(TAG)
-                     if a.canvas.itemcget(i, "image") == str(a.windehus.sprite("bakery")))
+                     if a.canvas.itemcget(i, "image") == str(a.windehus.sprite("roost")))
 
         def stacked_above_house(item):
             order = a.canvas.find_all()
             return order.index(item) > order.index(house)
 
-        self.place(7, 31, "up")      # beside the bakery's back wall
+        self.place(7, 31, "up")      # beside The Roost's back wall
         self.assertFalse(stacked_above_house(a.player_item))
         self.place(7, 35, "up")      # out front, past its door row
         self.assertTrue(stacked_above_house(a.player_item))
@@ -111,7 +124,7 @@ class WindehusTownTests(unittest.TestCase):
         self.walk_in()
         town = a.windehus
         self.assertIsNotNone(town.sails)
-        self.assertEqual(len(town.birds), 3)
+        self.assertEqual(len(town.birds), 4)                           # the three in the yard, and Claret at her rail
         self.assertEqual(len(town.lamps), 4)
         seen_sails, seen_birds, seen_flames = set(), set(), set()
         for tick in range(120):
@@ -146,10 +159,16 @@ class WindehusTownTests(unittest.TestCase):
         self.place(windehus.ROAD_OUT[-1], windehus.HEIGHT - 1, "down")
         a._play_music.reset_mock()
         self.step("down")
+        self.assertTrue(a.windehus.road.inside)
+        self.assertEqual((a._world_tile(), a.direction), (mill_road_map.FROM_TOWN, "down"))
+        self.assertFalse(a.canvas.find_withtag(TAG))
+        self.place(mill_road_map.FROM_FIELDS[0], mill_road_map.HEIGHT - 2, "down")
+        a._area_step_latch = False
+        self.step("down")
         self.assertFalse(a.in_town)
         self.assertTrue(a.outdoors)
         self.assertIs(a.cave, a.grassland_map)
-        self.assertEqual(a._world_tile(), FROM_TOWN)
+        self.assertEqual(a._world_tile(), mill_road.FIELD_DOORSTEP)
         self.assertEqual(a.direction, "down")
         self.assertFalse(a.canvas.find_withtag(TAG))
         self.assertEqual(a.canvas.itemcget(a.location_label, "text"), "Sunrest Grasslands")

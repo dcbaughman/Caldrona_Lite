@@ -10,7 +10,6 @@ and stays open, the chests pay out once, nothing attacks, and a journey saved do
 The houses (city_rooms.py): every doorway is in the middle of its house and of a tile, everything in a room can
 be walked up to, nothing in one covers whoever stands behind it, and what is found in one is found once."""
 from pathlib import Path
-import random
 import unittest
 from unittest.mock import Mock, patch
 
@@ -197,40 +196,10 @@ class CityMapTests(unittest.TestCase):
 
 
 class RiverKeyTests(unittest.TestCase):
-    def story(self, **more):
-        return {"tomb": dict(tomb_map.fresh_progress(), seals=list(tomb_map.SEAL_ORDER)), **more}
-
-    def test_it_waits_for_odras_vault_and_there_is_only_one(self):
-        early = {"tomb": dict(tomb_map.fresh_progress(), seals=["porch"])}
-        lucky = Mock(random=Mock(return_value=0.0))
-        self.assertFalse(river_key.won(early, lucky) or river_key.won({}, lucky))
-        self.assertNotIn(river_key.TRIES, early)
-        story = self.story()
-        self.assertTrue(river_key.won(story, lucky))
-        self.assertTrue(story[river_key.FLAG])
-        self.assertFalse(river_key.won(story, lucky))
-
-    def test_every_fight_without_it_brings_it_nearer(self):
-        story, unlucky = self.story(), Mock(random=Mock(return_value=.9999))
-        self.assertEqual(river_key.chance(story), 2)
-        for n in range(49):
-            self.assertFalse(river_key.won(story, unlucky))
-            self.assertEqual(river_key.chance(story), 4 + 2 * n)
-            self.assertTrue(river_key.valid(story))
-        self.assertTrue(river_key.won(story, unlucky))               # the fiftieth is certain
-        rng, took = random.Random(3), []
-        for _ in range(4000):
-            story, n = self.story(), 1
-            while not river_key.won(story, rng):
-                n += 1
-            took.append(n)
-        self.assertAlmostEqual(sum(took) / len(took), 8.5, delta=.4)
-        self.assertGreater(sum(n <= 14 for n in took) / len(took), .87)
-
     def test_what_a_save_can_say_of_it(self):
-        self.assertTrue(river_key.valid({}))
-        for bad in ({river_key.TRIES: -1}, {river_key.TRIES: 50}, {river_key.TRIES: True}, {river_key.DOOR: True}):
-            self.assertFalse(river_key.valid(bad), bad)
+        for good in ({}, {river_key.FLAG: True}, {river_key.FLAG: True, river_key.DOOR: True}):
+            self.assertTrue(river_key.valid(good), good)
+        self.assertFalse(river_key.valid({river_key.DOOR: True}))         # a door nobody had the key to
 
 
 class CityArtTests(unittest.TestCase):
@@ -427,10 +396,7 @@ class CityFieldTests(unittest.TestCase):
         with patch.object(river_key, "LENT", True):
             self.assertIn("River Key", carried(a))
             self.assertEqual(self.tomb.hint(face), "UNLOCK")
-            a.encounters.rng = Mock(random=Mock(return_value=0))
-            self.tomb.won()                                  # and there is only the one, so none is dropped
-            self.assertFalse(self.tomb.left_key)
-            for unchanged in (river_key.FLAG, river_key.TRIES, river_key.DOOR):
+            for unchanged in (river_key.FLAG, river_key.DOOR):
                 self.assertNotIn(unchanged, a.cave_story)
             validate(capture(a))
             self.tomb._river_opened()
@@ -440,23 +406,6 @@ class CityFieldTests(unittest.TestCase):
         self.assertIn("It opened", carried(a)["River Key"])
         validate(capture(a))
 
-    def test_a_fight_won_in_the_tomb_can_leave_the_key(self):
-        a = self.a
-        self.town._go_under(self.tomb.enter, town=False)
-        a.encounters.rng = Mock(random=Mock(return_value=.5))
-        self.tomb.won()
-        self.tomb.after_battle()
-        self.assertFalse(a.dialogue.active)
-        self.assertEqual(a.cave_story[river_key.TRIES], 1)
-        a.encounters.rng.random.return_value = .03
-        self.tomb.won()
-        self.tomb.after_battle()
-        self.assertIn("River Key", self.read())
-        self.assertIn("River Key", carried(a))
-        self.tomb.after_battle()
-        self.assertFalse(a.dialogue.active)
-        validate(capture(a))
-
     def test_the_river_door_opens_for_the_key_and_not_before(self):
         a = self.a
         self.town._go_under(self.tomb.enter, town=False)
@@ -464,7 +413,7 @@ class CityFieldTests(unittest.TestCase):
         face = a._facing_tile()
         self.assertEqual(self.tomb.hint(face), "READ")
         a._activate()
-        self.assertIn("might still", self.read())
+        self.assertIn("Between the glyphs is a slot", self.read())
         self.step("up")
         self.assertEqual(a._world_tile(), tomb_map.RIVER_DOOR[0])
         a.cave_story[river_key.FLAG] = True
@@ -574,7 +523,7 @@ class CityFieldTests(unittest.TestCase):
             self.assertNotIn("+", again)
             self.assertTrue(again, key)
             for item, _ in look.finds:
-                self.assertTrue(item in CATALOG or item in ("Gold", "RP", "Potion", "Ether", "Remedy", "Toadstone", "Silver Ore"), item)
+                self.assertTrue(item in CATALOG or item in ("Gold", "RP", "Potion", "Ether", "Greater Potion", "Greater Ether", "Remedy", "Toadstone", "Silver Ore"), item)
         paid = lambda name: sum(count for look in M.LOOKS.values() for item, count in look.finds if item == name)
         self.assertEqual((a.potions - potions, a.gold - gold), (paid("Potion"), paid("Gold")))
         self.assertEqual([person["rp"] for person in a.party], [had + paid("RP") for had in rp])
@@ -741,7 +690,7 @@ class CityFieldTests(unittest.TestCase):
         self.city.sync()
         for tile, (key, rewards) in M.CHESTS.items():
             for item, _ in rewards:
-                self.assertTrue(item in CATALOG or item in ("Ether", "Remedy", "Ember Feather", "Ember Talisman"), item)
+                self.assertTrue(item in CATALOG or item in ("Greater Potion", "Greater Ether", "Remedy", "Ember Feather", "Ember Talisman"), item)
             self.assertEqual(self.city.hint(tile), "OPEN")
             self.assertIn("+", self.use(tile))
             self.assertIn(key, self.city.progress["chests"])
@@ -794,7 +743,7 @@ class CityFieldTests(unittest.TestCase):
         self.assertEqual(a._world_tile(), M.ARRIVAL)
         story = state["cave_story"]
         for bad in (dict(story, city=dict(story["city"], lamps=["songhouse"])), dict(story, river_key=False),
-                    dict(story, river_key_tries=99), dict(story, chapel_stair_open="yes")):
+                    dict(story, chapel_stair_open="yes")):
             with self.assertRaises(SaveError):
                 validate(dict(state, cave_story=bad))
 
@@ -890,7 +839,7 @@ class CityFieldTests(unittest.TestCase):
                 a._close()
         self.assertFalse(a.save_directory.exists())
 
-    def test_the_verse_is_heard_at_the_thorn_and_changes_nothing_after(self):
+    def test_the_verse_is_heard_at_the_thorn(self):
         plain, sung = thorn_song.at_the_thorn(True), thorn_song.at_the_thorn(True, True)
         self.assertEqual([line for line in sung if line not in plain], [("Temur", line) for line in thorn_song.FIRST_VERSE])
         self.assertEqual(plain[-1], sung[-1])

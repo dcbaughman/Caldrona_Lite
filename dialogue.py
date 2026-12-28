@@ -44,6 +44,7 @@ class DialogueBox:
         self.font = font
         self.lines: deque[DialogueLine] = deque()
         self.active = False
+        self.player_initiated = False
         self._on_complete = None
         self.on_speaker = None
         self.portraits: dict[tuple[Path, tuple[int, int, int, int] | None], tk.PhotoImage] = {}
@@ -76,6 +77,7 @@ class DialogueBox:
 
     def clear(self) -> None:
         self.lines.clear()
+        self.player_initiated = False
         self._on_complete = None
         self.active = False
         self.canvas.delete(self.TAG)

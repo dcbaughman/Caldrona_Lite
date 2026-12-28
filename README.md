@@ -12,7 +12,7 @@ Keyboard: arrows or WASD to move, Enter to select, Escape to open or close the i
 
 The opening cavern dialogue introduces Retri, a skirter checking calls for help before a collapse traps him inside. Press Enter, Cross, or click to advance each line. Walking pauses while the panel is open. Internal thoughts are italicized, and longer text is paged to fit the blue, silver-bordered box in `dialogue.py`.
 
-After Shalehorn falls, Retri finds Temur unconscious beside the blue stone in Astral Hollow. Choose Travel with Temur to recruit him or Continue alone to leave him resting there. Talk to him again to recruit him later. Older journeys with an unfinished trail search can trigger this scene by returning to the cleared chamber. The decision persists in saves. Battle turns use an Agility-based CTB queue; supplies can target party members. Allies and enemies recover independently, so faster combatants can act more often. Continue after a party defeat restores the party at the entrance. Use the save sphere outside the Shalehorn entrance to preserve recruitment and journey progress.
+In Astral Hollow, Shalehorn knocks Temur from a ledge. Retri fights alone, then helps Temur to his feet and the two leave together. Older journeys that left him behind find he has caught them up. Older journeys with an unfinished trail search can trigger this scene by returning to the cleared chamber. Battle turns use an Agility-based CTB queue; supplies can target party members. Allies and enemies recover independently, so faster combatants can act more often. Continue after a party defeat restores the party at the entrance. Use the save sphere outside the Shalehorn entrance to preserve journey progress.
 
 Temur has directional world poses and a separate left-facing battle sprite. His world poses share Retri’s visible foot baseline. His dialogue portrait is registered by speaker name, so every Temur line receives it automatically. The party menu displays both members' portraits after recruitment. Generated source art and the prompts are documented in `assets/temur-art-notes.md`.
 
@@ -154,10 +154,9 @@ rank 5 and give the party time to strike back.
 
 Victories also award experience equal to twice the enemy's gold reward. The
 next level requires 30 times the current level in XP; excess carries over.
-Each level adds 8 maximum HP for Retri or 10 for Temur, and 1 Strength.
-Every second level also adds 1 Defense, Magic, Magic Defense, Agility and maximum MP.
-After attunement, Seer gains extra Magic and MP, Sollers gains Agility, Accuracy and Luck,
-and Saint gains HP and Defense. These bonuses apply to future levels only.
+What a level adds depends on who it is (`GROWTH` in `stats.py`): Larvel gains 11 maximum HP
+and Seren 6, and nobody gains Magic as fast as she does. A class adds its own
+on top (`CLASS_GROWTH`), and it counts for every level they already have.
 Only the three who fight earn experience; fainted members display their character's
 standard fainted pose across all classes and remain fainted after victory.
 Continuing after defeat restores the party.
@@ -201,8 +200,11 @@ Fenn, who runs the port's steam crane, is back at his bench across the path from
 once they have gone. Merren takes what the first country gives (silk, wings, shale,
 silver ore), and Fenn takes everything after that: toadstone, the tomb's sunstone
 and ash, Velakanta's bronze and glass, and whatever is added to `BAZAAR_MATERIALS`
-later. Both sell supplies, and each has a Bazaar that opens as things are sold to
-him. `traders.py` holds the two of them, `loot.py` their lists (`MERREN_BUYS`,
+later. Both sell supplies, but only Fenn has the second stage's: the Greater Potion
+(100 HP, or a third of the maximum) and the Greater Ether (20 MP), which the tomb's
+and the city's foes and chests give up as well. Neither has a row in an Items list
+until the party has had one (`consumables.supply_names`). Each trader has a Bazaar
+that opens as things are sold to him. `traders.py` holds the two of them, `loot.py` their lists (`MERREN_BUYS`,
 `BAZAAR`, `SALVAGE`), and `test_traders.py` checks that everything has one buyer.
 No monsters come this far yet. `towpath.py` holds the map and what happens there;
 `prepare_towpath.py` paints it, and `prepare_boats.py` the boats (`assets/towpath/ART.md`).
@@ -217,9 +219,9 @@ Temur go on anyway. In a glade by the river they stop for breath: Temur on
 living in his father's shadow, Retri on the ridge village, Branto and Ena, and
 why he still won't turn back. At a scorched clearing further on they find
 Seren, an enchanter of the High Order, beside the ward-post she set across the
-river last night; the red Call Stone broke it. She can join the party there, or
-wait by the post until asked again. Black thorn grown across the path closes
-the way on, for now. No monsters come here yet. `hushwood.py` holds the map and
+river last night; the red Call Stone broke it, and took her binding with it. She
+joins the party there. Black thorn, grown across the path between two old boundary
+stones, closes the way on. No monsters come here yet. `hushwood.py` holds the map and
 the scenes; `prepare_hushwood.py` paints it (`assets/hushwood/ART.md`).
 
 With Seren along, the thorn turns out to be listening. Temur says the keepers'
@@ -231,6 +233,21 @@ Seren whose breath is in the glass. In the night they see the lamps on Retri's
 ridge, and one that is going the wrong way. `thorn_song.py` has the words,
 `hushwood.py` stages them, `prepare_night_ridge.py` paints the ridge after dark.
 
+The thorn is the main story's lock, and there are two halves to the key:
+
+1. **Odra's Flute.** The Pallbearer guards it in the Keepers' Tomb. Beating him always gives the
+   flute, and the River Key with it.
+2. **The Breath of the Keepers**, five notes. They are Velakanta's: light the three lamps, ring the
+   songhouse's bells, and answer the Drowned Colossus.
+
+The objective line says which is next (`way_on` in `thorn_song.py`). A party that has been to either
+place before it first meets the thorn gets other scenes there, and less walking back. With both, after
+the night by the log, Temur plays the thorn its song: a light under the roots, the old stones, leaves,
+small blue lights, and the whole of it goes back into the ground. The way stays open. It runs a few steps
+on, and the Headwaters beyond are still to be made. `odras_flute.py` says who has what, and
+`prepare_flute.py` draws the flute and makes the notes. A journey saved after beating the Pallbearer is
+given the flute when it is next loaded.
+
 ### The mine's look
 
 The excavation, Astral Hollow and the Lower Workings are dressed the way the lair
@@ -239,7 +256,30 @@ timbering and standing water over them. `prepare_mine.py` draws it in about 5 s
 (`assets/mine/ART.md`). Its paints are in `cave_paint.py`: every prop is edged with a
 darker shade of its own colour, never black. The track leads from the cave mouth
 to the forecourt of Shalehorn's gate, and nothing in the dressing ever blocks a
-tile.
+tile. Whoever walks through the Selvar door to the Crew Refuge goes under its lintel
+(`LowerWorkings.over_the_party`). There is no shortcut out of the refuge: the way back is
+the way in, and the cave mouth stays buried.
+
+### The Mill Road
+
+Between the fields and Windehus (`mill_road.py`; the map is `mill_road_map.py`): 121 tiles of road from one to the other,
+below the mountain and then up past the end of a cliff. Retri was sent for two things, the bearings and the road lamps, and
+this is where the lamps are. The road goes by everything but three set fights; the rest is there for whoever wants it.
+
+- **Wild Grass**, the lower land, has foes of level 6 to 8, and **Mill Country**, the upper one, 9 to 11. Each kind does
+  one thing that can be seen coming (`battle.MillBattle`): a ram lowers its head at somebody, who should guard; a wolf goes
+  for the most hurt; a howler calls a friend, once.
+- **Ten road lamps** to light in passing. The mill pays 25 gold for each after the reunion, and 100 for the beacon.
+- **Cobb**, on top of a cart with a wheel off, halfway. Supplies after that, and the save sphere is next to it. The other
+  cart is in the south-west corner. With its goods back, Brisa sells two more things in Windehus (`arms.OFF_THE_WAGON`).
+- **The beacon** wants its stone. Whoever wrote on **the old watch**, over the bridge, knew where it went: up to **the
+  hollow**, where Harrow is asleep round it (`battle.HarrowBattle`, about level 9). Lit, it lights the rest of the lamps,
+  nothing comes near the road any more, and there is a key behind the glass for **the old stair**, 30 tiles shorter.
+- **The west road** is Retri's way home, four days round the ridge. It is the end of the cave he came in by that fell in.
+  The Sunrest end is open.
+
+Korward's map (M) shows all of it and where the party is. `prepare_mill_road.py` paints the country and recolors its
+animals; `assets/mill-road/ART.md` says which pictures are standing in for ones still to come.
 
 ### Windehus
 
@@ -255,7 +295,7 @@ pictures are made elsewhere: `assets/town/people/README.md` has a prompt for
 each and `python import_townsfolk.py` brings the results in at the game's size.
 Nobody appears until their sheet is there.
 
-Five doors open. The inn's stairs are one straight flight through its back wall:
+Seven doors open. The inn's stairs are one straight flight through its back wall:
 walk onto them and they come out upstairs, where facing a bed rests the party for
 nothing. Everything indoors is drawn to the size of the people who use it
 (`windehus_rooms.py` is the rooms, `prepare_town_rooms.py` draws them).
@@ -276,6 +316,57 @@ rubbing, the key, the red glass chip, Branto's letter, the foreman's last page.
 Each is there for as long as the story says the party has it. To add one, give it
 a name, an icon, a line and a condition there.
 
+### The Roost and riding
+
+What was the bakery is **The Roost**, Nessa's stable. (Hanne bakes at a clay oven at the end of the inn now.) Once
+the well runs clear the Dregs come by night for the Ramoa. Talk to Nessa by the broken pen to take her gran's
+lantern and start the **optional** Drovers' Road rescue. The east trail stays independent of the rescue.
+When the birds are home she opens the book again: a **Riding License**, a whistle, and a cream
+bird for 1200 gold, named by whoever buys her. Both times she walks them there: to the post by the yard to light
+it, and then along the lane to the yard's gate and in at the doors (`roost.py`; the party goes in her footsteps,
+`stage.walk(..., behind=)`). Slate, moss and dusk turn up in the yard as the fifth, sixth and
+eighth lamps on the couriers' line are lit. Nobody but Emeric rides red.
+
+One bird is all they need to buy. Each of theirs is given to one of the party at the counter (giving somebody a bird
+that is somebody else's swaps the two), and Nessa lends a cream one to everybody without (`roost.coat_of`).
+
+- **Riding** (`riding.py`): R, Triangle/Y, or the whistle on the Story page. In the fields, on the towpath and on
+  the Drovers' Road, and nowhere else: she waits in the yard while they are in town, and won't go under a roof or
+  past the Hushwood's stones. Riding up to one of those, they get down, and they come back out on foot until somebody
+  whistles. The yard has a wall they can't get over, and a gate that shuts itself. They get up to nearly twice a walk,
+  and half as many things come out at them (`Riding.counts`: every other tile of a ride is one nothing notices).
+- **In line:** everybody rides, two tiles from one bird to the next. `party_walk.PartyTrail` keeps the line, on foot
+  and mounted: turning round on it, nobody is ever set down on a tile somebody ahead has just taken, and where there
+  is no room behind the leader it looks for some. They talk from the saddle, and get down for a scene that walks
+  them somewhere (`Riding.step_down`, called by `stage.py`).
+- **Roost Posts** (`roost.POSTS`): eight of them, each lit once from the lantern. From any lit one to any other, on
+  the painted board (`roost_board.py`).
+- The counter is `roost_desk.py`. Everything is in `cave_story["roost"]`; `prepare_mounts.py` draws the birds, the
+  posts, the board and the icons.
+
+### The Drovers' Road
+
+West of the fields, through a gate whose chain has been cut (`drovers_gate.py`), over the tops: the High Order's old
+courier road (`drovers_road.py`; the map and its puzzles are `drovers_map.py`). Three dark towers, each lit its own way.
+
+- **First Roost:** the winch wants its handle, and two Rustlers are poking a fire with it. The lamp going up is what
+  lets the bridge down.
+- **Bridge Roost:** three bells, rung in the order the waystones say.
+- **Last Roost:** five mirrors that turn, and one way of standing them that brings the light in. It wakes the camp.
+  If the party aims the mirrors in the dark, the last bell sends the light straight through to Last Roost.
+- **The Dregs:** Burr and Tick by the fire at First Roost, Pim and Midge asleep at the camp, and Ragwort, who is the
+  Drover. Each has a portrait (`prepare_drovers_faces.py`), and those who fight have a small one in the order of turns.
+- **Ragwort, the Drover** (`battle.DroverBattle`): his rope is cut by anybody else's weapon, and halved by a Guard; his birds
+  run through everybody unless he is hit for 360 while they bunch up; at half his HP Admiral walks off, and is never
+  hurt. For an ordinary party, about level 16 or 17. His 620 gold, the Rustlers' 120 and the camp chest's 460
+  pay for a cream Ramoa at The Roost. Nessa calls her a fleecebeak.
+- In the last tower is the line's ledger, and the last thing written in it.
+
+`prepare_drovers.py` paints the road, its props and both backdrops, and `prepare_drovers_cast.py` its creatures. The men
+are drawn with the rest of the Dregs, in `prepare_dregs.py`. `assets/drovers/ART.md` says what is what.
+
+Losing a fight anywhere under Windehus or out past it wakes the party where it came in (`Underground.spawn`).
+
 ### The story between the mill and the thorn
 
 Small scenes that carry it, each played once (their flags are `STORY_FLAGS` in
@@ -293,21 +384,20 @@ Small scenes that carry it, each played once (their flags are `STORY_FLAGS` in
 - **The one Merren saw,** and what he was paid with.
 - **The freight tag** on the towpath's last post, where the Dregs were tied up.
 
-Seren joins at the party's level, already on the Seer's path with five of its
-lessons learned, in the Order's mantle with a starglass rod. She walks with the
-party and fights as a third member. Her art is placeholder, made from Retri's
+Seren joins at the party's level, bound to nothing any more, in the Order's mantle with a
+starglass rod. She walks with the party and fights as a third member. Her art is placeholder, made from Retri's
 sheets by `prepare_seren.py`.
 
 Once Larvel's crew is out of the Lower Workings, his brother Rando asks to come
 along, by the hearth in Windehus Inn, and Larvel walks in wanting to ask the same
 thing. The party picks one on the spot; the other stays with the crew at the inn
 and will trade places whenever he's asked (`brothers.py`). Each has a battle move
-of his own on top of his path's, and something nobody else can do in the field:
+of his own on top of his class's, joins unbound, and has something nobody else can do in the field:
 
-- Rando (Sollers) has Put a Word In: an ally acts next and hits 30% harder. With
+- Rando has Put a Word In: an ally acts next and hits 30% harder. With
   him along Merren takes 15% off, and people in Windehus have things put by for him
   (`townsfolk.FOR_RANDO`).
-- Larvel (Warden) has Shore Up: the next hit on each ally is halved. He digs the six
+- Larvel has Shore Up: the next hit on each ally is halved. He digs the six
   seams of ore in the old mine that nobody else dares to (`ore_seams.py`).
 
 Their battle sheets are made from Retri's by `prepare_brothers.py`. The crew is up to
@@ -334,11 +424,23 @@ and up (`TOMB_ENEMIES` in `battle.py`). `tomb_map.py` holds the map, the seals a
 on the walls; `tomb.py` runs the visit, `seal.py` the puzzle, and
 `prepare_tomb.py` paints it (`assets/tomb/ART.md`).
 
-The low door behind Odra takes the River Key. Only a fight won in the tomb can
-leave it, only once her vault is open, and only once. The first has a 2 in 100
-chance, and each one without it adds 2 to the next: eight or nine fights as a rule,
-50 at the very worst (`river_key.py`). For testing, `LENT` in that file is `True`, so
-the party has the key from the start. Set it to `False` to have to win it.
+Reading Odra's lid wakes the Pallbearer. He leaves her flute behind, and the River Key, which
+opens the low door at her back (`river_key.py`). For testing, `LENT` in that file is `True`, so the
+party has the key from the start. Set it to `False` to have to win it.
+
+### Who somebody is, and undoing a binding
+
+Everybody levels up as themselves. `GROWTH` in `stats.py` says what each person gains, and `KNACK`
+puts it in a few words; a class adds its own on top, for every level they have, whenever they take it. So the same class suits two people differently, and nobody is behind for having waited.
+Seren, Rando and Larvel join unbound. Temur always comes, and so does Seren.
+
+On the west road, the first time the party goes that way with Temur, a man on a maroon bird
+overtakes them: Emeric, who used to be an enchanter of the High Order. In Windehus the bird, Claret, is
+tied outside the red house on the mill ridge, and he is at home. He can undo a binding, for 100 gold
+a level every time (`GOLD_A_LEVEL` in `bindings.py`). What the class gave goes, its gear goes back in
+the pack, and what was learned sleeps until that class is taken again. `emeric.py` has all of it;
+`prepare_rider.py` draws the two of them on the road. His own sprite is a stand-in until he is imported
+(`import_townsfolk.py`).
 
 ### Velakanta, the sunken city
 
@@ -352,8 +454,8 @@ out of it:
 - **The market:** the second lamp wants what is cut on the wall behind it.
 - **The songhouse:** the third has no sockets. It wants five bells rung in the order
   of the verse on the walls. That verse is the start of the keepers' song, which
-  nobody had, and Temur can sing it to the black thorn in the Hushwood. The thorn
-  answers differently, and the story goes on the same with or without it.
+  nobody had. Ringing it wakes the Drowned Colossus, and once that is answered Temur
+  has the five notes the black thorn wants.
 - **The low road:** the keepers' store, and a long stair up. It opens from below into
   the floor of the fallen chapel in the fields, and after that it goes both ways.
 
@@ -365,22 +467,32 @@ find: potions, gold, a little RP, the Riverweave Sash and the Ferryman's Knot
 
 Five chests hold new gear (the Lampwright's Lantern, the Songhouse Mantle, the
 Velakantan Mail and the Riverglass) and an arm for somebody in the party. A great door
-at the top of the city wants the shabti, and stays shut for now. Nothing attacks down
-there. `city_map.py` holds the map, the answers and every word on the walls; `city.py`
+at the top of the city wants the shabti from Den Mother's Lair, and stays shut for now. Nobody
+has to open it: a sixth bell answers the songhouse's five from behind it, and the door, the river
+watch's night book and the shabti's own page in the Story items all point there. `city_map.py` holds the map, the answers and every word on the walls; `city.py`
 runs the visit, and `prepare_city.py` paints it (`assets/city/ART.md`).
 
 ### Astral Hollow
 
 The timber door in the north wall of the northeastern quarry room leads to Astral Hollow.
-Walk into the door or face it and confirm. Inside, Shalehorn stands over a blue stone.
+Face the door and confirm. Shalehorn stamps beside Ondastela and draws blue energy
+from the stone. The second quake sends Temur crashing down if Retri is searching for him.
+Confirm during the entrance to skip ahead to the dialogue.
 Guard with the charge target to expose its flank. Physical attacks then deal
 triple damage until Shalehorn's next action. Quarry Tremor hits
 all standing fighters. During Burrow, use the turn to guard or heal. First Boss plays for
-this encounter. After victory, approach or face the stone to see its reveal and open
-Astral Sync. Use L1/R1 to choose a party member, up/down to choose a path, and
-confirm to review it. The confirmation defaults to Go Back: select Bind only when
-ready. Each member's choice is permanent for the current journey. Select Leave Unattuned
-or press Back to decide later, then return to the stone or use Sync in the menu.
+this encounter. The gate's far side is in the south wall, open and lit: walk out of it, or face it and
+confirm. After victory, approach or face the stone to see its reveal and open
+its classes. The first time, Theo comes in to say what a stone does to people before
+anybody touches it (`stone_warning.py`). Use L1/R1 to choose a party member and
+left/right to choose a class: each page has what it is for, what every level in it adds, what
+it carries, the member's stats with it, and every ability with its level and cost. The
+confirmation defaults to Go Back: select Bind only when ready. A binding holds. Select Not
+today or press Back to decide later, and come back to the stone.
+
+**Sync**, in the menu, is a book of every stone in the game, to read and compare; classes are
+only ever taken at the stones. A stone nobody has found yet shows as ??, and so do its classes
+(`sync_book.py`; `class_page.py` draws the pages for both).
 Seer ignores armor, Sollers earns bonus victory gold, and Saint restores 3 HP on Guard.
 Retri and Temur appear in class-specific outfits during battles after attunement.
 The southern door returns to the quarry. Saving a journey is not yet implemented.
@@ -541,7 +653,8 @@ they can't hold.
 
 The slim right-edge queue shows the current combatant (muted gold pointer) and
 five upcoming turns. Party members use small portraits; monster entries use
-MON A/B/C and bosses use BOSS. Enemy letters also appear in the selected enemy
+MON A/B/C and bosses use BOSS, unless they have a face of their own
+(`assets/portraits/cast/<name>-22.png`). Enemy letters also appear in the selected enemy
 name in the bottom panel; there are no overhead nameplates. The turn number counts individual combatant actions, including
 monster turns. HP and current/maximum MP remain visible throughout battle.
 Choosing actions and targets does not advance battle ticks. Preview assumes
@@ -674,19 +787,22 @@ shrine, and boss door retain their established locations. Mining carts, discarde
 tools, a damaged support, and a lantern/ledger can be inspected by facing them
 and pressing Enter/Cross. Props do not obstruct the corridor backbone.
 
-New Journey starts with Retri at the mine entrance, where he mentions the calls
-for help he heard. He takes two steps into the room, pauses to look left and
+Retri lights the trail for Ena before following Temur into the excavation.
+He takes two steps into the room, pauses to look left and
 right, and takes another step before the cave-in. Falling debris, drifting dust,
 the supplied rock-fall sound, and Retri's startled jump mark the collapse. The
 stone shoulders stay joined to the cave wall as rubble plugs the tunnel. After
-the dust settles, Larvel points Retri toward the lower workings. Temur is still missing.
+the dust settles, Larvel points Retri along the rails toward the blue seam.
+The old landing off the entry shaft holds Temur's survey sketch. Inspecting
+it changes what Retri notices at the damaged inscription.
 
 
-A miner near Shalehorn's door warns about the blue rock, the creature guarding
-it, attacks on anyone who approaches, and structural damage from its digging.
-Approaching the forecourt triggers the warning once; the miner can be spoken to
-again, including after the boss is defeated. He points to the survey exit beyond
-the boss chamber. This does not add a second exit before Shalehorn.
+At the forecourt, speak to Theo for a clue about the sealed stair. The gate
+leads into Shalehorn's chamber. The separate passage southeast of the gate
+leads to the optional level 20 rescue. Follow the four red warning boards
+east, north and east again. Larvel calls out once at the landing. The signal
+rope moves twice each way. Descending takes a separate interaction and
+the return stair brings the party back beside Larvel.
 
 Saves preserve collapse, miner-warning, and inspected-object progress in the
 optional `cave_story` field. Older saves load after the opening without replaying

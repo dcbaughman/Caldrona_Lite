@@ -58,10 +58,10 @@ How edges work:
 - `fence-l|m|r|solo`: a rail fence across a tile.
 - `fence-v`: a fence running north–south.
 - `fence-gate`: a gate in a fence.
-- `lowwall-l|m|r|solo`: a dry-stone garden wall, waist high, under flat coping stones. `lowwall-v` is the same wall running north–south, and `lowwall-corner-l|r` an end of the front wall with one running into the back of it.
+- `lowwall-l|m|r|solo`: a dry-stone garden wall, waist high, under flat coping stones.
 - `hedge-l|m|r|solo`: a clipped hedge, behind the south wall.
 - `gatepost`: one of the pair where the road leaves town.
-- `bed-beans|cabbage|herbs`: a tile of the bakery's kitchen garden. Beds side by side run together.
+- `bed-beans|cabbage|herbs`: a tile of kitchen garden. Beds side by side run together. (Out of use since the bakery became The Roost.)
 
 **Buildings**
 - Two storeys, from the bottom up:
@@ -73,9 +73,9 @@ How edges work:
 - **Doors:** every door in town, the windmill's included, is the same 10 × 20 px opening as the cave gates. A door stands either on the 5 px footing or up a stoop, so doors line up across a street at one of two heights. A door in a house's end column keeps 2 px in from the corner (`windehus.door_px()`), so its frame and lintel sit on the wall.
 - **Doorsteps:** the houses in `windehus.DOORSTEPS` stand on the street. The `doorstep` piece (16 × 11) is two low stone steps up to the 5 px sill, standing 5 px out onto the row below the house.
 - **Stoops:** the houses in `windehus.STOOPS` stand on a cellar plinth (a lit coping over big dressed blocks, with barred cellar vents), so their door sits 12 px up. The `stoop` piece (20 × 24) is four 3 px steps between stone cheeks. It stands out from the door 12 px onto the row below the house, its west cheek shades the steps, and it casts a little shade east.
-- **Weathering:** each house's limewashed plaster is aged to its `wear` (0-1). Flakes are chipped off down to the daub, with a shaded upper edge and a lit lower lip. Grey streaks wash down from the sills and beams, with the odd grimy one, and there are chalky faded patches. Shutter paint is worn to the wood in places. The bakery is the most weathered and the inn the least.
+- **Weathering:** each house's limewashed plaster is aged to its `wear` (0-1). Flakes are chipped off down to the daub, with a shaded upper edge and a lit lower lip. Grey streaks wash down from the sills and beams, with the odd grimy one, and there are chalky faded patches. Shutter paint is worn to the wood in places. The Roost is the most weathered and the inn the least.
 - `buildings.json` lists each building's size in tiles, its door rectangles, and whether it has a stoop.
-- The current set: `inn` (7 wide), `house-red`, `house-slate`, `cottage`, `shop-arms`, `shop-goods` and `bakery`.
+- The current set: `inn` (7 wide), `house-red`, `house-slate`, `cottage`, `shop-arms`, `shop-goods` and `roost`. The Roost is the old bakery, turned into a stable: barn doors two tiles wide and level with the ground (`windehus.BARN_DOORS`), a hay loft over them, and a curled horn on the sign.
 - The `building()` function makes new ones. It takes a width, a roof palette, gables, doors, ground and upper windows, flower boxes, a chimney, a sign icon (`bed`, `mug`, `sword`, `shield`, `flask` or `loaf`) and a ground-floor style.
 
 **Trees**
@@ -114,7 +114,7 @@ How edges work:
 - `barrel`: fits one tile. An oval lid sits in its chime ring over a body that swells at the middle, with staves that narrow toward the sides and three iron hoops that curve round it.
 - `crate` (16 × 22) and `crates` (32 × 32): crates show their lid of boards from above, over a framed plank front with a diagonal brace. `crates` is a stack: a big crate with a small one on its lid, and another in front.
 - `planter-0..2`: a flower box with a lit rim, an inner lip in shade, a board front between corner posts, and its planting lit on the upper left with a bloom spilling over the front.
-- `gourds`: a heap of three ribbed yellow gourds by the red stall. `sacks`: two burlap flour sacks by the bakery, one tied at the neck.
+- `gourds`: a heap of three ribbed yellow gourds by the red stall. `sacks`: two burlap flour sacks by Hanne's oven at the end of the inn, one tied at the neck. `bread-oven-0..`, `bread-table`: the oven, and what came out of it.
 - `bench`: a back of two rails, a seat whose boards catch the light over a shaded edge, and four legs.
 - `signpost`: a squared post with a pointed cap and two arrow boards with real thickness, casting shade on the post.
 - `stump`: an oval cut face with rings inside a bark rim, a furrowed round body, flaring roots and a little moss.
@@ -126,12 +126,12 @@ How edges work:
 
 ## The town
 
-`windehus.py` holds Windehus, a 40 × 38 town. In the Sunrest grasslands, the west road runs on north through a cut in the cliffs and comes into town at the south edge. Walking south off the end of the road leads back to the cut.
+`windehus.py` holds Windehus, a 40 × 43 town. In the Sunrest grasslands, the west road runs on north through a cut in the cliffs and comes into town at the south edge. Walking south off the end of the road leads back to the cut.
 
 It has three terraces:
 - **The mill ridge:** a wood along the top, the tower mill, and three houses on a dirt lane (two of them up stoops).
 - **The inn square:** the inn and brick yard, the flagstone market square with the well and two stalls, the shops, and a raised flower bed.
-- **The road field:** the road in from Sunrest between its gateposts, the bakery and its kitchen garden, the town stone and a fenced hay field with three sheep-birds.
+- **The road field:** the road in from Sunrest between its gateposts, a dirt lane from it to The Roost's brick front with grass between that and the south wall, The Roost and its yard, where the party's own birds stand behind a stone wall 27 px high and a timber gate (`prepare_yard.py`; the gate swings in for whoever comes up to it, and shuts after them), the town stone and a fenced hay field with three sheep-birds. After the Dregs have been there is one bird in it and its gate is in pieces (`fence-gate-broken`); once the lamps are lit there are eight (`windehus.HOME_BIRDS`).
 - **The edges:** `WOODS` along the ridge and down both flanks, planted by `prepare_town_edges.py` with the fields' own pines, and a wall and hedge along the south. Nothing the party can stand on touches the edge of the map except the end of the road.
 
 `draw_ops()` turns the layout into ordered drawing steps that any renderer can follow:

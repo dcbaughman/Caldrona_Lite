@@ -13,6 +13,10 @@ Each room takes its materials and shape from its building outside:
     mill          the ground floor of the tower mill: a round room of rubble stone round the
                   main shaft and its great spur wheel, two pairs of millstones, the sack
                   hoist, flour sacks and a barrow
+    house-red     Emeric's, on the ridge: one room and a hearth, half unpacked, and a bench of colored
+                  glass with somebody behind it who can undo a binding (emeric.py)
+    roost         The Roost: four stalls along the back, tack on the wall, and the counter where the Order's
+                  riding licenses used to be written, and are again (roost.py)
 
 A room is a rectangle of tiles drawn the way the town is, from above and in front: the back
 wall's face fills the two rows under its coping, the side walls show only their tops, and the
@@ -38,9 +42,13 @@ VOID, TOP, FACE, FLOOR, DOORWAY = " ", "#", "W", ".", "D"
 # Things that stand on more than their bottom row: {name prefix: rows}. Every other thing
 # stands on its bottom row only, and the rows above it are behind it (or, for the millstones'
 # spindles, overhead).
-DEEP = {"bed": 2, "millstones": 2, "table": 2}
+DEEP = {"bed": 2, "millstones": 2, "table": 2, "stall": 2}
 # Things the party walks under or past, or that hang on the wall: they block nothing.
 OPEN = ("hoist", "lantern")
+# Where each post's lamp is on the painted line on The Roost's wall, in px from the board's corner. (prepare_town_rooms.py)
+LINE_LAMPS = {"last": (5, 20), "bridge": (11, 16), "first": (17, 20), "windehus": (23, 12), "chapel": (26, 22), "sunrest": (31, 18),
+              "landing": (37, 20), "stones": (43, 16)}
+LINE_ORDER = ("last", "bridge", "first", "windehus", "first", "chapel", "sunrest", "landing", "stones")
 # The mill's great spur wheel turns overhead on its shaft: only the shaft's tile blocks.
 SHAFT = "spurwheel"
 # The mill's floor: an oval in tiles (centre x, centre y, x radius, y radius).
@@ -64,6 +72,7 @@ class Room:
     npc_spots: dict = field(default_factory=dict)
     above: str = ""             # the room this one is upstairs of
     door_wide: int = 1          # how many tiles across its way out is
+    cloth: str = "red"          # its rugs' color: "red" or "maroon"
 
 
 ROOMS = {room.name: room for room in (
@@ -77,7 +86,8 @@ ROOMS = {room.name: room for room in (
                  ("table-b", 5, 10), ("stool", 4, 10), ("stool-r", 7, 10),
                  ("table", 11, 10), ("stool", 10, 10), ("stool-r", 13, 10),
                  ("barrel", 1, 7), ("barrel", 1, 8), ("crate", 1, 11), ("fern", 16, 11)),
-         npc_spots={"innkeeper": (2, 4), "by the hearth": (8, 6), "by the stairs": (13, 5)}),
+         npc_spots={"innkeeper": (2, 4), "by the hearth": (8, 6), "by the stairs": (13, 5),
+                    "by the tables": (14, 9)}),
     Room("inn-upstairs", "Windehus Inn, Upstairs", "inn", 14, 10, door_x=6, floor="planks", wall="plaster",
          windows=(2, 11), rugs=((5, 5, 8, 6),),
          things=(("bed-0", 1, 4), ("nightstand", 2, 3), ("bed-1", 3, 4), ("wardrobe", 6, 3),
@@ -108,6 +118,17 @@ ROOMS = {room.name: room for room in (
                  ("hoist", 4, 5), ("flour-sacks", 3, 11), ("wheelbarrow", 10, 11), ("barrel", 12, 10),
                  ("lantern-0", 4, 2), ("lantern-0", 9, 2)),
          npc_spots={"miller": (9, 9), "by the stones": (4, 9)}),
+    Room("house-red", "The Red House", "house-red", 11, 10, door_x=6, floor="planks", wall="plaster",
+         windows=(3,), decor=(("skeins", 5), ("skeins", 6)), rugs=((3, 6, 6, 7),), cloth="maroon",
+         things=(("bookcase", 1, 3), ("hearth-0", 8, 3), ("counter-glass", 3, 5), ("bed-0", 1, 7), ("stool", 7, 5),
+                 ("crates", 8, 8), ("crate", 9, 6)),
+         npc_spots={"emeric": (4, 4), "visitor": (4, 6)}),
+    Room("roost", "The Roost", "roost", 18, 11, door_x=6, floor="barn", wall="barn", door_wide=2,
+         decor=(("tack", 13), ("line-board", 14)),
+         things=(*(("stall-back", x, 4) for x in (1, 4, 7, 10)), *(("stall-gate", x, 4) for x in (1, 4, 7, 10)),
+                 ("counter-roost", 13, 6), ("saddles", 1, 7), ("feed-bin", 1, 9), ("bales", 10, 9), ("sacks", 12, 9), ("barrel", 16, 9),
+                 ("lantern-0", 3, 2), ("lantern-0", 9, 2)),
+         npc_spots={"roostwarden": (14, 5), "customer": (14, 7)}),
 )}
 
 
@@ -226,6 +247,10 @@ def _door_column(name, sizes):
     return steps[name]
 
 
+def _door_columns(name, sizes):
+    return windehus.BARN_DOORS.get(name) or (_door_column(name, sizes),)
+
+
 def entrances(sizes):
     """{door tile in town: room name}: the tile of each enterable building's door. The party
     faces it from the row below and steps in."""
@@ -233,5 +258,5 @@ def entrances(sizes):
     by_building = {room.building: room.name for room in ROOMS.values() if not room.above}
     for name, tx, bottom, *_ in windehus.OBJECTS:
         if name in by_building:
-            out[(tx + _door_column(name, sizes), bottom)] = by_building[name]
+            out.update({(tx + column, bottom): by_building[name] for column in _door_columns(name, sizes)})
     return out

@@ -22,8 +22,9 @@ class Stride:
     """One step to the next tile, alternating legs on held input. Whoever is stepping counts as being on
     the new tile from the first moment; only the drawing travels, from where it stood (start)."""
 
-    def __init__(self, now, first_beat=0, start=()):
-        self.started = now
+    def __init__(self, now, first_beat=0, start=(), seconds=STEP_SECONDS, reach=1):
+        self.started, self.seconds = now, seconds
+        self.reach = reach                      # how many tiles anybody can cover in it
         self.first_beat = first_beat
         self.start = tuple(start)
         self.beat = 0
@@ -39,24 +40,24 @@ class Stride:
 
     def advance(self, now):
         elapsed = max(0, now - self.started)
-        self.beat = min(STEP_BEATS, int(elapsed * STEP_BEATS / STEP_SECONDS + 1e-8))
-        self.progress = min(1.0, elapsed / STEP_SECONDS + 1e-8)
+        self.beat = min(STEP_BEATS, int(elapsed * STEP_BEATS / self.seconds + 1e-8))
+        self.progress = min(1.0, elapsed / self.seconds + 1e-8)
 
     def between(self, place, goal, tile, unit):
         """Where to draw whoever stands this far back in the line, on the way to goal: on the screen's own
         pixels (unit of them to one of goal's), so nothing round them shivers. Somebody who has just been
-        put in line, more than a tile away, doesn't fly there."""
+        put in line, further off than that, doesn't fly there."""
         if place >= len(self.start):
             return goal
         origin = self.start[place]
-        if max(abs(p - q) for p, q in zip(origin, goal)) > tile:
+        if max(abs(p - q) for p, q in zip(origin, goal)) > tile * self.reach:
             return goal
         return tuple(round((p + (q - p) * self.progress) * unit) / unit for p, q in zip(origin, goal))
 
     def next_start(self, now):
         """When a step straight after this one began: on the dot, so held walking keeps an even pace."""
-        due = self.started + STEP_SECONDS
-        return due if 0 <= now - due < STEP_SECONDS / 2 else now
+        due = self.started + self.seconds
+        return due if 0 <= now - due < self.seconds / 2 else now
 
 
 def stand(root, sprite):
@@ -91,16 +92,17 @@ def stand_behind(canvas, people, props):
         top = item
 
 
-def stack(canvas, items):
+def stack(canvas, items, wide=16, tall=HEIGHT):
     """Draw whoever stands further south over the people behind them. Only a pair that overlaps and is
-    the wrong way round moves, so scenery already slotted between two people stays between them."""
+    the wrong way round moves, so scenery already slotted between two people stays between them.
+    wide, tall: the most room one of them takes up, in their own dots."""
     scale = SPRITE_SCALE * getattr(canvas, "scale_units", 12) / 12
     people = sorted((y, x, item) for item in set(items) if canvas.itemcget(item, "state") != "hidden"
                     for x, y in (canvas.coords(item),))
     order = None
     for front, (y, x, item) in enumerate(people):
         for behind_y, behind_x, behind in people[:front]:
-            if behind_y == y or abs(x - behind_x) >= 16 * scale or y - behind_y >= HEIGHT * scale:
+            if behind_y == y or abs(x - behind_x) >= wide * scale or y - behind_y >= tall * scale:
                 continue
             order = order or canvas.find_all()
             if order.index(item) < order.index(behind):

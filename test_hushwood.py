@@ -183,7 +183,7 @@ class HushwoodFieldTests(unittest.TestCase):
         self.place((M.MEET_AT - 1, 8), "right")
         self.step("right")
         said = self.read()
-        self.assertEqual(self.a.screen, "level_choice")
+        self.assertEqual((self.a.screen, self.wood.progress["seren"]), ("game", "joined"))
         return said
 
     def test_in_past_the_boundary_stones_and_back_out(self):
@@ -230,54 +230,55 @@ class HushwoodFieldTests(unittest.TestCase):
         self.step("right")
         self.assertFalse(a.dialogue.active)
 
-    def test_seren_at_the_ward_post_turned_down_then_asked_along(self):
+    def test_seren_at_the_ward_post_comes_along_there_and_then(self):
         a = self.a
         said = self.meet()
-        self.assertIn("Enchanter of the High Order", said)
-        self.assertIn("Granina's red", said)
-        self.assertEqual(a.windehus.objective(), "Talk to Seren by the broken ward-post")
-        a._back()                                                         # not yet
-        self.assertIn("I'll be here", self.read())
-        self.assertEqual(self.wood.progress["seren"], "waiting")
+        for words in ("Enchanter of the High Order", "Granina's red", "Seren joined the party"):
+            self.assertIn(words, said)
+        self.assertEqual([p["name"] for p in a.party], ["Retri", "Temur", "Seren"])
+        self.assertEqual(a.windehus.objective(), M.OBJECTIVE)
+        self.assertIsNone(self.wood.hint(M.SEREN_AT))
+        self.place((M.SEREN_AT[0] - 1, M.SEREN_AT[1]), "right")
+        self.step("right")
+        self.assertEqual(a._world_tile(), M.SEREN_AT)                      # and her place is free
+
+    def test_a_journey_that_left_her_by_the_post_can_still_go_back_for_her(self):
+        a = self.a
+        a.cave_story["hushwood"] = {"entered": True, "rested": True, "met": True, "seren": "waiting"}
+        self.go_in()
         self.assertEqual([p["name"] for p in a.party], ["Retri", "Temur"])
+        self.assertEqual(a.windehus.objective(), "Talk to Seren by the broken ward-post")
         self.place((M.SEREN_AT[0] - 1, M.SEREN_AT[1]), "right")
         self.step("right")
         self.assertEqual(a._world_tile(), (M.SEREN_AT[0] - 1, M.SEREN_AT[1]))   # she stands in the way
         a._update_interaction_hint()
         self.assertEqual(self.wood.hint(a._facing_tile()), "TALK")
         a._activate()
-        self.assertIn("Made up your mind", self.read())
-        self.assertEqual(a.screen, "level_choice")
-        a._activate()                                                     # come with us
-        self.assertIn("Seren joined the party", self.read())
+        said = self.read()
+        self.assertIn("Seren joined the party", said)
         self.assertEqual(self.wood.progress["seren"], "joined")
         self.assertEqual(a.windehus.objective(), M.OBJECTIVE)
         self.assertIsNone(self.wood.hint(M.SEREN_AT))
         self.step("right")
         self.assertEqual(a._world_tile(), M.SEREN_AT)                      # and her place is free
 
-    def test_seren_joins_at_the_partys_level_on_the_seers_path(self):
+    def test_seren_joins_at_the_partys_level_and_bound_to_nothing(self):
         a = self.a
         self.meet()
-        a._activate()
-        self.read()
         seren = a.party[-1]
         self.assertEqual(seren["name"], "Seren")
         self.assertEqual(seren["level"], 12)
-        self.assertEqual(current_job(seren), "Seer")
-        self.assertEqual(seren.get("attuned_stone"), "first_stone")
+        self.assertIsNone(current_job(seren))                              # the red stone took it with the ward
         self.assertTrue(seren["active"])
         self.assertEqual(seren["equipment"], {"weapon": "starglass_rod", "armor": "order_mantle"})
         self.assertIn("order_mantle", CATALOG)
-        self.assertEqual(seren["researched"][:5], [lesson.id for lesson in kit_for("Seer")[:5]])
+        self.assertGreaterEqual(seren["rp"], sum(lesson.rp for lesson in kit_for("Seer")[:5]))   # enough to start on one
         self.assertGreater(seren["magic"], max(p["magic"] for p in a.party[:2]))
         self.assertEqual(seren["hp"], seren["max_hp"] + CATALOG["order_mantle"].bonuses.get("max_hp", 0))
 
     def test_seren_walks_with_the_party_and_fights_as_a_third(self):
         a = self.a
         self.meet()
-        a._activate()
-        self.read()
         self.place((76, 8), "right")
         for _ in range(3):
             self.step("right")
@@ -287,7 +288,7 @@ class HushwoodFieldTests(unittest.TestCase):
         self.assertEqual(len(scene.party_sprites), 3)
         self.assertTrue(all(image is not None for image in scene.party_sprites))
         self.assertEqual(len({tuple(p) for p in scene.party_positions}), 3)
-        self.assertIs(scene.party_sprites[2], scene.class_sprites[("Seren", "Seer")])
+        self.assertIs(scene.party_sprites[2], scene.seren)
         scene.close()
 
     def three_already(self):
@@ -304,9 +305,7 @@ class HushwoodFieldTests(unittest.TestCase):
     def test_seren_comes_along_when_three_can_already_fight(self):
         a = self.a
         self.three_already()
-        self.meet()
-        a._activate()                                                     # come with us
-        said = self.read()
+        said = self.meet()
         self.assertIn("Seren joined the party", said)
         self.assertNotIn("full", said)
         self.assertEqual([p["name"] for p in a.party], ["Retri", "Temur", "Rando", "Seren"])
@@ -333,8 +332,6 @@ class HushwoodFieldTests(unittest.TestCase):
         a = self.a
         self.three_already()
         self.meet()
-        a._activate()
-        self.read()
         self.place((M.SHRINE[0], M.SHRINE[1] + 1), "up")
         state = validate(capture(a))
         self.assertEqual((state["party"][3]["name"], state["party"][3]["active"]), ("Seren", False))
@@ -356,8 +353,6 @@ class HushwoodFieldTests(unittest.TestCase):
     def test_the_thorns_close_the_way_on(self):
         a = self.a
         self.meet()
-        a._activate()
-        self.read()
         left = min(x for x, _ in M.THORNS)
         self.place((left - 1, 8), "right")
         self.step("right")
@@ -372,8 +367,6 @@ class HushwoodFieldTests(unittest.TestCase):
     def test_a_journey_saved_in_the_glade_is_picked_up_there_with_seren(self):
         a = self.a
         self.meet()
-        a._activate()
-        self.read()
         self.place((M.SHRINE[0], M.SHRINE[1] + 1), "up")
         spot = a._world_tile()
         self.assertEqual(self.wood.hint(M.SHRINE), "SAVE")

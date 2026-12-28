@@ -162,10 +162,10 @@ LAMPS = (
 
 # What each chest holds. Keys are saved, so never rename one.
 CHESTS = {
-    (12, 26): ("scriptorium", (("keepers_band", 1), ("Ether", 2))),
+    (12, 26): ("scriptorium", (("keepers_band", 1), ("Greater Potion", 2))),
     (47, 26): ("waking", (("Ember Feather", 2), ("Remedy", 2))),
     (10, 36): ("struck", (("chisel_charm", 1),)),
-    (43, 20): ("undercroft", (("Ether", 3), ("Ember Talisman", 1))),
+    (43, 20): ("undercroft", (("Greater Ether", 2), ("Ember Talisman", 1))),
     (23, 6): ("vault_west", (("lullaby_veil", 1),)),
     (36, 6): ("vault_east", (("odras_chime", 1), ("Ember Feather", 1))),
 }

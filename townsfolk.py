@@ -4,11 +4,12 @@ Their pictures come from outside: a sheet in assets/field-cast under their key i
 (prepare_field_cast.py draws some; for the rest, assets/town/people/README.md has a brief for an image
 generator and import_townsfolk.py brings the results in). Until somebody's sheet is there they simply
 aren't: nobody is drawn, nothing is in the way, and nothing needs changing when they arrive. Harl can't be
-missing, since his shop needs him, so <key>-stand-in.png does until smith.png is there.
+missing, since his shop needs him, so <key>-stand-in.png does until smith.png is there. Nor can Emeric, who
+undoes bindings in the red house: emeric.py speaks for him.
 
 What they say follows the well and the road: while the water is foul, once it runs clear, and once
 Temur's father has sent the party upriver. Orrin, who keeps the town's list, names whatever on it is
-still to be done (the_list).
+still to be done (the_list). Lighting the beacon on the Mill Road is the talk of the town for a day (FROM_THE_ROAD).
 """
 from dataclasses import dataclass
 
@@ -73,7 +74,8 @@ PEOPLE = (
         UPRIVER: ("If you see my cousin's barge out past the weir, tell him he owes me for a whole wheel.",)},
         "a dark-skinned woman of about thirty, black hair in a long braid, a sky-blue headscarf and dress, a white apron, gold hoop earrings"),
     Person("neighbour", "Bett", STREET, (21, 21), "left", {
-        FOUL: ("Don't bother with the bucket. I come every morning to check. I don't know what I think will be different.",),
+        FOUL: ("Don't bother with the bucket. I come every morning to check.",
+               "I don't know what I think will be different."),
         CLEAR: ("I just keep pulling it up. Look at it. You can see right to the bottom.",),
         UPRIVER: ("My lad's named his bucket after you. Retri. It leaks a bit.",)},
         "a tired, kind woman of about forty, sandy hair in a loose bun, a faded lavender dress, a grey shawl"),
@@ -82,7 +84,7 @@ PEOPLE = (
         CLEAR: ("There. That's the sound. You don't know it's gone till it's gone.",),
         UPRIVER: ("The miller's boy, going past the stones? Well. His grandfather only ever went as far as the stones, and he was a brave man.",)},
         "a very old, stooped man, long white moustache, a flat grey cap, a patched moss-green coat, a wooden walking stick"),
-    Person("baker", "Hanne", STREET, (2, 35), "right", {
+    Person("baker", "Hanne", STREET, (8, 23), "down", {
         FOUL: ("Four gold the barrel, and a loaf still costs two. You tell me how long that lasts.",),
         CLEAR: ("That's a proper crust. Hear it? Bad water makes bread that won't talk to you.",),
         UPRIVER: ("Rando has me bake the good bread. Says it's for his brother. Says it every time.",)},
@@ -92,10 +94,52 @@ PEOPLE = (
         CLEAR: ("That one's Button. That one's Admiral. That one bites.",),
         UPRIVER: ("Are you really going in the Hushwood? If you see something, will you tell me what it was? Mum won't.",)},
         "a child of about eight, messy ginger hair, scabbed knees, a too-big mustard jumper with rolled sleeves, brown short trousers"),
+    Person("shepherd", "Nessa", STREET, (22, 33), "left", {
+        FOUL: ("For the mill, take both flights of steps and turn right at the top.",
+               "Mind your coat on the way past. That little ewe can undo a button at a trot."),
+        CLEAR: ("Wick's named her Button. He says it's on account of those big brown eyes.",
+                "That's very kind of him. I've sewn six back on this week."),
+        UPRIVER: ("If you're going east, tell Hans I've found his glove.",
+                  "I'll have the other one when Button lets go.")},
+        "a sheep-bird keeper with brown skin, a black ponytail tied in red, a cream fleece mantle and a scarlet scarf over a green tunic"),
+    Person("seamstress", "Maud", STREET, (6, 12), "down", {
+        FOUL: ("Old Tam paid me a cup of clean water to patch one elbow.",
+               "I did both. He'll never think to look behind him."),
+        CLEAR: ("Tam's just brought me a whole bucket. Says I owe him a pair of trousers.",),
+        UPRIVER: ("I used to stitch Temur's name inside his coat in case he lost it.",
+                  "Last time he brought it in, he'd added a little map of the way home.")},
+        "a sharp-eyed elderly seamstress with a silver bun, gold hairpins, low round spectacles and an embroidered plum shawl over a rose blouse"),
+    Person("millhand", "Birk", STREET, (27, 12), "down", {
+        FOUL: ("Tobin's in the mill. He lets me work the sails now. Won't let me tip a sack.",
+               "I dropped one. In fairness to him, he was under it."),
+        CLEAR: ("Hanne came up for flour before dawn. Said she'd bake till the sacks ran out.",
+                "I've been sneaking full ones back beside her oven."),
+        UPRIVER: ("Temur puts his ear to the millstone when it stops. Says he can hear the hill.",
+                  "I never could. Till this morning.")},
+        "a freckled young mill hand with straw-blond curls, wheat tucked in a floppy indigo cap and a leather apron over an ivory shirt"),
+    Person("fiddler", "Jory", "inn", (14, 9), "left", {
+        FOUL: ("They used to toss coins in my hat. Now they pass it round for water.",
+               "I still play. It's a good hat."),
+        CLEAR: ("This one's called Four Gold a Barrel.",
+                "Stamp both feet when the cart tips over. Bram does it sitting down."),
+        UPRIVER: ("I tried playing a round by myself down at the river last night.",
+                  "Something came in on the second bar. A good deal lower than me.")},
+        "a grinning dark-skinned fiddler with black curls, a pointed goatee, a feathered red beret, a gold scarf and a mulberry doublet"),
     Person("fenn", "Fenn", PORT, (43, 4), "down", {},
         "a wiry man of about thirty, sandy hair and a day's beard, a blue wool cap with brass goggles pushed up on it, a charcoal coat with a broad blue collar edged in brass"),
+    Person("emeric", "Emeric", "house-red", (4, 4), "down", {},
+        "a lean man of about fifty, dark hair going grey at the temples, a wide maroon hat with a gold band, a long maroon travelling cloak over dark clothes"),
 )
 BY_KEY = {person.key: person for person in PEOPLE}
+
+# Short walks along one row. At the far end, turn to the pen, the stall
+# or the mill. At the near end, resume the pose in PEOPLE.
+# key: (far column, facing there, seconds stopped at each end)
+ROUTES = {
+    "shepherd": (24, "right", 3.4),
+    "neighbour": (24, "up", 4.8),
+    "millhand": (30, "right", 2.7),
+}
 
 
 def mood(clear, sent_upriver):
@@ -154,6 +198,19 @@ FOR_RANDO = {
                      ("Rando", "I know a man who could. He's got no conversation, but he could."),
                      ("Orrin", "Don't tell anybody I told you. I've written it down that I didn't.")),
                     ()),
+}
+
+
+# What gets up to town from the Mill Road, the first time each of them is spoken to after it: {key: (what has happened, lines)}.
+FROM_THE_ROAD = {
+    "child": ("beacon", ("The big light's back! Mum says I'm not to look straight at it.", "I looked straight at it.")),
+    "elder": ("beacon", ("I can see the beacon from here, if I lean. I've been leaning all morning.",)),
+    "millhand": ("beacon", ("I was up on the top sail when the beacon came on. You can see all ten lamps from there, like a street.",
+                            "I nearly waved. I needed that hand.")),
+    "cheesemonger": ("beacon", ("My aunt walked up from Sunrest last night, after dark, by herself. She says she whistled the whole way.",)),
+    "quest_giver": ("beacon", ("Road lamps, ten. Beacon, one.", "I hadn't even written it down yet. I'm writing it down now, so that I can cross it off.")),
+    "shopkeeper_f": ("goods", ("Cobb's iron came up on the mill's cart. Four breastplates, and every one of them smells of cheese.",
+                               "It's good iron, though. Have a look.")),
 }
 
 

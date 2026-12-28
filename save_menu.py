@@ -40,7 +40,8 @@ class SaveMenu:
                 place='Sunrest Grasslands' if state['outdoors'] else 'Astral Hollow' if state['in_chamber'] else 'Sunrest Excavation'
                 tile = (int(state['x'] // 16), int(state['y'] // 16))
                 if state.get('below'):
-                    place = {'towpath': 'The Towpath', 'tomb': "Keepers' Tomb", 'hushwood': 'The Hushwood'}.get(state['below'], 'Old Waterway')
+                    place = {'towpath': 'The Towpath', 'tomb': "Keepers' Tomb", 'hushwood': 'The Hushwood',
+                             'city': 'Velakanta', 'drovers': "The Drovers' Road", 'mill_road': 'The Mill Road'}.get(state['below'], 'Old Waterway')
                 elif not state['outdoors'] and tile in DEN_FLOOR:
                     place = den_location(tile)
                 text(292,y,f'{party}  ·  Lv {state["party"][0]["level"]}  ·  {state["gold"]} gold',20,anchor='w')

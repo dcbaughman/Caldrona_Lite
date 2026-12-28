@@ -20,6 +20,7 @@ from crescendo import LOADOUTS, MAX_CHARGE, UNLOCKS
 from ember_wyvern_fx import PHASE_NAMES as WYVERN_PHASE_NAMES, TRANSITION_SECONDS, EmberWyvernArt
 from enemy_motion import (MOTIONS as ENEMY_MOTIONS, enemy_pose_frame, idle_duration, idle_offset,
                           load_brood_shades, load_enemy_frames, lunge_offset)
+from enemy_skill_fx import ENEMY_SKILL_CUES, draw_preview as draw_enemy_skill_preview
 from quarry_floor import QuarryFloor
 from player_motion import MOTIONS, PlayerMotionArt, STYLES, WEAPON_CHOICES, sword_slot
 from shalehorn_fx import ShalehornEffects
@@ -110,8 +111,35 @@ class EnemyMoveLab(FramePlayer):
     WYVERN_HEAT_AT = 4.10
     WYVERN_DURATION = 7.20
     SUMPMAW_DURATION = 5.20
-    PALLBEARER_DURATION = 5.20
-    COLOSSUS_DURATION = 5.40
+    PALLBEARER_DURATION = 7.40
+    COLOSSUS_DURATION = 7.80
+    LAB_MOB_SKILLS = {
+        "cinder-scarab.png": ("solar_carapace", "rending_horn"),
+        "votive.png": ("buried_flame", "wick_lash"),
+        "gravehand.png": ("knuckle_crush", "seal_grip"),
+        "sepulcher-hound.png": ("tomb_fang", "gilded_pounce"),
+        "chime-wraith.png": ("sunken_toll", "cold_echo"),
+        "kiln-drowned.png": ("amphora_slam", "silt_surge"),
+        "sluice-eel.png": ("quay_lash", "lamp_lure"),
+        "watch-husk.png": ("boat_hook_thrust", "undertow_sweep"),
+        "dreg-rustler.png": ("trip_rope",),
+        "dreg-burr.png": ("trip_rope",),
+    }
+    PALLBEARER_TIMELINE = (
+        (0.0, 1.0, "stone_slam", 0),
+        (1.0, 2.1, "ash_censer", 0),
+        (2.1, 3.2, "solar_seal", 1),
+        (3.2, 4.7, "buried_sun", 2),
+        (4.7, 5.9, "twin_crush", 1),
+        (5.9, 7.4, "choir_hush", 1),
+    )
+    COLOSSUS_TIMELINE = (
+        (0.0, 1.1, "gauntlet_slam", 0),
+        (1.1, 2.4, "colossus_toll", 0),
+        (2.4, 3.8, "censer_deluge", 0),
+        (3.8, 5.2, "red_windup", 1),
+        (5.2, 7.8, "red_surge", 2),
+    )
 
     def __init__(self, canvas, assets):
         self.canvas = canvas
@@ -125,6 +153,8 @@ class EnemyMoveLab(FramePlayer):
         self.sumpmaw_holo_cache = {}
         self.pallbearer_specials = None
         self.colossus_specials = None
+        self.enemy_fx_textures = {}
+        self.dummy_hero = None
 
     @property
     def foe(self):
@@ -144,6 +174,10 @@ class EnemyMoveLab(FramePlayer):
             return ceil(self.COLOSSUS_DURATION * self.FPS) - 1
         if self.foe is DRAIN_TOAD:
             return ceil((idle_duration(self.foe) + 2*(frog_motion.DURATION+.4)) * self.FPS) - 1
+        if self.foe.sprite in self.LAB_MOB_SKILLS:
+            skills = self.LAB_MOB_SKILLS[self.foe.sprite]
+            total = idle_duration(self.foe) + sum(ENEMY_SKILL_CUES[k].duration_ms / 1000 + 0.25 for k in skills)
+            return ceil(total * self.FPS) - 1
         if ENEMY_MOTIONS[self.foe.sprite].action_poses:
             return ceil((idle_duration(self.foe) + .85) * self.FPS) - 1
         return ceil(idle_duration(self.foe) * self.FPS) - 1
@@ -151,6 +185,7 @@ class EnemyMoveLab(FramePlayer):
     def mount(self, now, font, ink, muted):
         c, foe = self.canvas, self.foe
         c.delete(self.TAG)
+        c.delete("lab_enemy_fx")
         self.brood_silk.clear()
         c.create_text(480, 114, text=foe.name.upper(), fill=ink, font=font(28, True), tags=self.TAG)
         c.create_rectangle(222, 148, 738, 406, fill="#202b3c", outline="#65748b", width=2, tags=self.TAG)
@@ -158,6 +193,11 @@ class EnemyMoveLab(FramePlayer):
             self.wyvern_floor = c.create_rectangle(223, self.GROUND, 737, 405, fill="#3c2529",
                                                    outline="", state="hidden", tags=self.TAG)
         c.create_line(270, self.GROUND, 690, self.GROUND, fill="#526177", width=2, tags=self.TAG)
+        self.has_skill_demo = foe.sprite in self.LAB_MOB_SKILLS or foe in (PALLBEARER, DROWNED_COLOSSUS)
+        if self.has_skill_demo and self.dummy_hero is None and (self.assets / "retri.png").exists():
+            self.dummy_hero = tk.PhotoImage(master=c, file=str(self.assets / "retri.png")).zoom(2)
+        if self.has_skill_demo and self.dummy_hero is not None:
+            c.create_image(650, self.GROUND - self.dummy_hero.height() // 2, image=self.dummy_hero, tags=self.TAG)
         if foe.sprite not in self.images:
             preview_foe = replace(foe, sprite_scale=(3, 2)) if foe is EMBER_WYVERN else foe
             frames = load_enemy_frames(c, self.assets, preview_foe)
@@ -246,6 +286,28 @@ class EnemyMoveLab(FramePlayer):
             mouth = (x + sprite.width() * .06, y + sprite.height() * .18)
             self.brood_silk.draw(age, self.sprite_item, mouth, self.broodlings)
         self.canvas.itemconfigure(self.sprite_item, image=sprite)
+        self.canvas.delete("lab_enemy_fx")
+        if self.foe.sprite in self.LAB_MOB_SKILLS:
+            self._draw_mob_skill(elapsed, x, y)
+
+    def _draw_mob_skill(self, elapsed, x, y):
+        c = self.canvas
+        foe_x = 390 + (x - 480)
+        c.coords(self.sprite_item, foe_x, y)
+        age = elapsed - idle_duration(self.foe)
+        if age < 0:
+            self.canvas.itemconfigure(self.move_label, text=f"{ENEMY_MOTIONS[self.foe.sprite].label}  ·  {self.index+1}/{len(self.MOVES)}")
+            return
+        cursor = age
+        for fx_id in self.LAB_MOB_SKILLS[self.foe.sprite]:
+            cue = ENEMY_SKILL_CUES[fx_id]
+            span = cue.duration_ms / 1000 + 0.25
+            if cursor < span:
+                draw_enemy_skill_preview(c, self.TAG, fx_id, min(cue.duration_ms, cursor * 1000),
+                                         (foe_x, y), ((650, self.GROUND - 28),), self.enemy_fx_textures)
+                self.canvas.itemconfigure(self.move_label, text=f"Skill · {cue.name}  ·  {self.index+1}/{len(self.MOVES)}")
+                return
+            cursor -= span
 
     def _draw_wyvern(self, elapsed, dx, dy):
         if elapsed >= self.WYVERN_HEAT_AT:
@@ -298,6 +360,7 @@ class EnemyMoveLab(FramePlayer):
 
     def _draw_pallbearer(self, elapsed, dx, dy):
         c = self.canvas
+        c.delete("lab_enemy_fx")
         if self.pallbearer_specials is None:
             opened = load_enemy_sprite(c, self.assets, replace(PALLBEARER, sprite="pallbearer-open.png"))
             flare = load_enemy_sprite(c, self.assets, replace(PALLBEARER, sprite="pallbearer-flare.png"))
@@ -306,21 +369,29 @@ class EnemyMoveLab(FramePlayer):
                 flare = flare.zoom(self.zoom)
             self.pallbearer_specials = (opened, flare)
         opened, flare = self.pallbearer_specials
-        if elapsed < 1.7:
-            label = "Sealed · Seam Pulse"
+        px, py = 395 + dx, self.base_y + dy
+        fx_id, mode = "stone_slam", 0
+        fx_t = 0.0
+        for start, end, key, st in self.PALLBEARER_TIMELINE:
+            if start <= elapsed < end:
+                fx_id, mode, fx_t = key, st, (elapsed - start) * 1000
+                break
+        if mode == 0:
             sprite = self.frames[enemy_pose_frame(PALLBEARER, elapsed)]
-        elif elapsed < 3.4:
-            label = "Split Open · Detached Hands"
+        elif mode == 1:
             sprite = opened
         else:
-            label = "Buried Sun · Solar Flare"
             sprite = flare if int(elapsed * 10) % 2 == 0 else opened
         c.itemconfigure(self.sprite_item, image=sprite)
-        c.coords(self.sprite_item, 480 + dx, self.base_y + dy)
+        c.coords(self.sprite_item, px, py)
+        cue = draw_enemy_skill_preview(c, self.TAG, fx_id, fx_t, (px, py),
+                                       ((650, self.GROUND - 28), (622, self.GROUND - 60)), self.enemy_fx_textures)
+        label = f"Skill · {cue.name}" if cue else "Sealed"
         c.itemconfigure(self.move_label, text=f"{label}  ·  {self.index+1}/{len(self.MOVES)}")
 
     def _draw_colossus(self, elapsed, dx, dy):
         c = self.canvas
+        c.delete("lab_enemy_fx")
         if self.colossus_specials is None:
             red = load_enemy_sprite(c, self.assets, replace(DROWNED_COLOSSUS, sprite="drowned-colossus-red.png"))
             flare = load_enemy_sprite(c, self.assets, replace(DROWNED_COLOSSUS, sprite="drowned-colossus-flare.png"))
@@ -329,17 +400,23 @@ class EnemyMoveLab(FramePlayer):
                 flare = flare.zoom(self.zoom)
             self.colossus_specials = (red, flare)
         red, flare = self.colossus_specials
-        if elapsed < 1.9:
-            label = "Phase 1 · Cyan Tide"
+        px, py = 385 + dx, self.base_y + dy
+        fx_id, mode, fx_t = "gauntlet_slam", 0, 0.0
+        for start, end, key, st in self.COLOSSUS_TIMELINE:
+            if start <= elapsed < end:
+                fx_id, mode, fx_t = key, st, (elapsed - start) * 1000
+                break
+        if mode == 0:
             sprite = self.frames[enemy_pose_frame(DROWNED_COLOSSUS, elapsed)]
-        elif elapsed < 3.6:
-            label = "Phase 2 · Red Night Awakens"
+        elif mode == 1:
             sprite = red
         else:
-            label = "Red Night Surge · Flare"
             sprite = flare if int(elapsed * 8) % 2 == 0 else red
         c.itemconfigure(self.sprite_item, image=sprite)
-        c.coords(self.sprite_item, 480 + dx, self.base_y + dy)
+        c.coords(self.sprite_item, px, py)
+        cue = draw_enemy_skill_preview(c, self.TAG, fx_id, fx_t, (px, py),
+                                       ((650, self.GROUND - 28), (622, self.GROUND - 60)), self.enemy_fx_textures)
+        label = f"Skill · {cue.name}" if cue else "Cyan Tide"
         c.itemconfigure(self.move_label, text=f"{label}  ·  {self.index+1}/{len(self.MOVES)}")
 
 

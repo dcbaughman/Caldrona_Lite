@@ -3,6 +3,8 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock
 
+from battle import BattleModel, TOMB_ENEMIES
+import city_map
 from classes import SENBRANKA
 from grassland import FROM_TOWN, GrasslandInstance
 from river import BLOCKED as DEEP_WATER
@@ -65,6 +67,7 @@ class SpillwayTests(unittest.TestCase):
         a._play_music = Mock()
         a.grass_intro_seen = a.route_map = a.cordon_open = True
         a.cave_story.update(gate_key=True, town_gate_open=True, culvert_gate_open=True)   # test_gates.py has them shut
+        a.cave_story["rider_home"] = True                                                # and test_emeric.py has him
         a._change_area(True)
         a.party.append(member("Temur", TEMUR))
         initialize_research(a.party[-1])
@@ -137,7 +140,7 @@ class SpillwayTests(unittest.TestCase):
         self.assertEqual(a._world_tile(), CLIFF_DOORSTEP)
         self.assertEqual(a.canvas.itemcget(a.location_label, "text"), "Sunrest Grasslands")
         self.assertFalse(a.canvas.find_withtag(TAG))
-        self.assertTrue(a.chunk_items)
+        self.assertTrue(a.chunk_items or a.meadow_wind.covers())         # the living grass is the fields' ground
         self.assertTrue(validate(capture(a)))
 
     def test_water_moves_and_only_where_it_can_be_seen(self):
@@ -256,6 +259,49 @@ class SpillwayTests(unittest.TestCase):
                 stone.animate((frame + .5) * stones.LOOP_SECONDS[name] / count)
                 looks.add(c.itemcget(stone.item, "image"))
             self.assertEqual(len(looks), count)
+
+
+class LosingTests(unittest.TestCase):
+    """A party that is beaten anywhere under the town, or out past it, wakes up somewhere it can walk away from."""
+
+    def setUp(self):
+        self.case = test_battle_ui.BattleIntegrationTests()
+        self.case.setUp()
+        self.addCleanup(self.case.tearDown)
+        self.a = self.case.app
+        self.a._play_music = self.a._play_sfx = Mock()
+
+    def test_losing_never_leaves_them_nowhere(self):
+        a, town = self.a, self.a.windehus
+        for name in ("deep", "east", "tomb", "hushwood", "city", "drovers"):
+            with self.subTest(level=name):
+                level = getattr(town, name)
+                town._go_under(level.enter, town=False)
+                a.dialogue.clear()
+                a.screen = "battle"
+                party = a.party[:3]
+                a.battle.model = BattleModel(TOMB_ENEMIES[0], party=party, hp=1)
+                party[0]["hp"] = 0
+                a._finish_battle("defeat")
+                self.assertTrue(level.inside)
+                self.assertTrue(level.walkable(a.x, a.y), a._world_tile())
+                self.assertTrue(all(person["hp"] > 0 for person in party))
+                a._update_world(force=True)
+                a.screen = "game"
+                level.leave()
+
+    def test_losing_in_a_room_of_the_city_wakes_them_in_the_street(self):
+        a, city = self.a, self.a.windehus.city
+        a.windehus._go_under(city.enter, town=False)
+        a.dialogue.clear()
+        x, y = city_map.ROOM_DOOR["inn"]
+        a.x, a.y = (x + .5) * 16, (y - .5) * 16
+        city._frame(a._world_tile())
+        self.assertIsNotNone(city.camera)
+        a.screen = "battle"
+        a.battle.model = BattleModel(TOMB_ENEMIES[0], party=a.party[:3], hp=1)
+        a._finish_battle("defeat")
+        self.assertIsNone(city.camera)                       # the view goes with them
 
 
 if __name__ == "__main__":

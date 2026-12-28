@@ -1,26 +1,28 @@
-"""Somebody new for the party: at everybody else's level, already on their path, with their own things."""
-from abilities import attune, remember
-from classes import bind_job
+"""Somebody new for the party: at everybody else's level, bound to no stone yet, with their own things."""
+from abilities import remember
 from equipment import stat_value
-from research import initialize_research, kit_for
+from research import KITS, UNBOUND_POOL, initialize_research, kit_for, lessons_for
 from stats import grow, member
 
 
-def enlist(party, name, base, job, stone, gear, *, lessons=5):
+def head_start(level, lessons=5):
+    """Enough RP for the first few lessons of whichever class they take, as if they'd been earning it all along."""
+    return max(sum(lesson.rp for lesson in kit_for(job)[:lessons] if lesson.level <= level) for job in KITS)
+
+
+def enlist(party, name, base, gear):
     """A new member, ready to walk with this party. Nothing is added to it yet."""
     level = max(p.get("level", 1) for p in party)
     person = member(name, base)
-    bind_job(person, job, stone)
-    attune(person, stone)
     grow(person, 1, level)
     person["level"], person["xp"] = level, 0
     person["equipment"] = dict(gear)
     person["hp"], person["mp"] = stat_value(person, "max_hp"), stat_value(person, "max_mp")
     initialize_research(person)
-    for lesson in kit_for(job)[:lessons]:
-        if lesson.level <= level and lesson.id not in person["researched"]:
+    for lesson in lessons_for(person):
+        if lesson.id in UNBOUND_POOL and lesson.level <= level and lesson.id not in person["researched"]:
             person["researched"].append(lesson.id)
-    person["rp"] = max(person["rp"], 4)
+    person["rp"] = max(person["rp"], head_start(level))
     remember(person)
     return person
 

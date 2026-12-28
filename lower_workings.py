@@ -12,11 +12,10 @@ import time
 import tkinter as tk
 from math import hypot
 
-from cave_story import ENTRY
 from departures import Departure
 from dialogue import DialogueLine
 from research import SELVAR_ANALECT
-from side_drift import STAIRWELL_TILES
+from side_drift import DRIFT_ROOM, STAIRWELL, STAIRWELL_TILES, in_drift
 
 TILE = 16
 
@@ -65,8 +64,10 @@ HALLS = (
     ((23, 72), (27, 72), 3),
 )
 
-# The Selvar door fills the two-row wall between the Seal Hall and the Crew Refuge.
+# The Selvar door fills the two-row wall between the Seal Hall and the Crew Refuge: both tiles of it are the way through,
+# and its pillars stand in the wall half a tile out to either side.
 DOOR = (31, 66)
+DOOR_PILLAR, LINTEL_RISE = 8, 2
 DOOR_TILES = frozenset((DOOR[0] + dx, DOOR[1] + dy) for dx in (0, 1) for dy in (0, 1))
 _BASE = set().union(*(tiles for _, tiles in ROOM_TILES), *(_hall(*hall) for hall in HALLS))
 OPEN_FLOOR = frozenset(_BASE | DOOR_TILES)
@@ -78,10 +79,7 @@ STAIR_UP = (8, 46)
 STAIR_UP_TILES = frozenset((STAIR_UP[0] + dx, STAIR_UP[1] + dy) for dx in (0, 1) for dy in (0, 1))
 ARRIVAL = (8, 48)
 CHARCOAL = (10, 49)
-DRIFT_RETURN = (16, 17)  # just south of the stairwell in the side drift
-ENTRANCE_LANDING = (ENTRY[0], ENTRY[1] + 1)
-SHORTCUT = (35, 63)
-SHORTCUT_LANDING = (35, 64)
+DRIFT_RETURN = (STAIRWELL[0], STAIRWELL[1] + 2)
 
 CRACK = (15, 72)
 CRACK_TILES = frozenset((CRACK[0] + dx, CRACK[1] + dy) for dx in (0, 1) for dy in (0, 1))
@@ -98,8 +96,8 @@ CACHE_LOOT = (("Ether", 1), ("Remedy", 2))
 CINDER_COATS = 2
 HESK_REFUGE = (32, 64)
 REFUGE_CREW = ((29, 64), (31, 64), (34, 64))
-LARVEL_DRIFT = (19, 16)
-HESK_DRIFT = (19, 17)
+LARVEL_DRIFT = (STAIRWELL[0] - 1, STAIRWELL[1] + 1)
+HESK_DRIFT = (LARVEL_DRIFT[0], DRIFT_RETURN[1])
 
 # Ledger pages, in trail order. Main pages lead to the crew; side pages are extra history.
 PAGES = {
@@ -233,7 +231,7 @@ class LowerWorkings:
         art = assets / "mine-polish" / "workings"
         self.images = {name: tk.PhotoImage(master=app.root, file=str(art / f"{name}.png")).zoom(scale)
                        for name in ("stair-up", "ledger-post", "ledger-post-bare",
-                                    "selvar-door", "selvar-door-open", "floor-crack", "wyvern-rubble", "charcoal", "shortcut",
+                                    "selvar-door", "selvar-door-open", "selvar-lintel", "floor-crack", "wyvern-rubble", "charcoal",
                                     *(f"stele-{key}{tail}" for key in RUBBINGS for tail in ("", "-rubbed")))}
         c = app.canvas
         self.stair_item = c.create_image(0, 0, image=self.images["stair-up"], anchor="nw", tags=("workings",))
@@ -241,7 +239,7 @@ class LowerWorkings:
         self.crack_item = c.create_image(0, 0, image=self.images["floor-crack"], anchor="nw", tags=("workings",))
         self.cache_item = c.create_image(0, 0, image=app.chest_images[0], tags=("workings",))
         self.charcoal_item = c.create_image(0, 0, image=self.images["charcoal"], tags=("workings",))
-        self.shortcut_item = c.create_image(0, 0, image=self.images["shortcut"], anchor="s", tags=("workings",))
+        self.lintel_item = c.create_image(0, 0, image=self.images["selvar-lintel"], anchor="nw", tags=("workings",))
         self.page_items = {key: c.create_image(0, 0, anchor="sw", tags=("workings",)) for key in PAGES}
         self.stele_items = {key: c.create_image(0, 0, anchor="s", tags=("workings",)) for key in RUBBINGS}
         larvel = app._load_player("Larvel")
@@ -254,10 +252,11 @@ class LowerWorkings:
                                  for i in range(len(REFUGE_CREW)))
         self.crew_items = tuple(c.create_image(0, 0, image=image, tags=("workings", "world_party"))
                                 for image in self.crew_images)
-        for item in (self.stair_item, self.door_item, self.crack_item, self.cache_item, self.charcoal_item, self.shortcut_item,
+        for item in (self.stair_item, self.door_item, self.crack_item, self.cache_item, self.charcoal_item,
                      *self.page_items.values(), *self.stele_items.values(), self.larvel_item, self.hesk_item, *self.crew_items):
             c.tag_lower(item, "player")
         self.boss_pending = False
+        self.warning_active = False
         self.rescue_scene = False
         self.knocker_noise = assets / "audio" / "shalehorn-scrape.wav"
         self.rumble_noise = assets / "audio" / "selvar-rumble.wav"
@@ -310,7 +309,7 @@ class LowerWorkings:
         s = self.state
         if tile in STAIR_UP_TILES or tile == CACHE:
             return True
-        if tile == SHORTCUT or (tile == CHARCOAL and not s["charcoal"]):
+        if tile == CHARCOAL and not s["charcoal"]:
             return True
         if any(tile == spot for spot, _, _ in PAGES.values()) or any(tile == spot for spot, _, _ in RUBBINGS.values()):
             return True
@@ -326,8 +325,7 @@ class LowerWorkings:
     def blocks_cavern(self, tile):
         """Larvel and Hesk stand in the side drift."""
         return ((tile == LARVEL_DRIFT and self.larvel_at_drift())
-                or (tile == HESK_DRIFT and self.hesk_at_drift())
-                or (tile == ENTRY and self.stage == "complete"))
+                or (tile == HESK_DRIFT and self.hesk_at_drift()))
 
     # --- the map -----------------------------------------------------------------
     def location(self):
@@ -342,8 +340,6 @@ class LowerWorkings:
 
     def hint(self, tile):
         if self.here():
-            if tile == SHORTCUT and self.stage == "complete":
-                return "SHORTCUT"
             if tile == CHARCOAL and not self.state["charcoal"]:
                 return "TAKE"
             if tile in STAIR_UP_TILES:
@@ -359,8 +355,6 @@ class LowerWorkings:
                 if tile == spot:
                     return "RUB" if key not in self.state["rubbings"] else "INSPECT"
             return None
-        if self._in_cavern() and tile == ENTRY and self.stage == "complete":
-            return "SHORTCUT"
         if self._in_cavern() and self.blocks_cavern(tile):
             return "TALK"
         if self._in_cavern() and tile in STAIRWELL_TILES and self.stage != "unstarted":
@@ -372,9 +366,6 @@ class LowerWorkings:
         a = self.app
         tile = a._facing_tile()
         if self._in_cavern():
-            if tile == ENTRY and self.stage == "complete":
-                self._move_to(SHORTCUT_LANDING, "down")
-                return True
             if tile == LARVEL_DRIFT and self.larvel_at_drift():
                 self._talk_to_larvel()
                 return True
@@ -395,9 +386,6 @@ class LowerWorkings:
         if not self.here():
             return False
         s = self.state
-        if tile == SHORTCUT and self.stage == "complete":
-            self._move_to(ENTRANCE_LANDING, "down")
-            return True
         if tile == CHARCOAL and not s["charcoal"]:
             s["charcoal"] = True
             a._update_world()
@@ -442,44 +430,61 @@ class LowerWorkings:
         a, s = self.app, self.state
         if s["stage"] == "unstarted":
             s["stage"] = "started"
-            a.dialogue.show([
-                DialogueLine("Larvel", "That lamp down there is ours. My crew ran when the floor started knocking."),
-                DialogueLine("Larvel", "Something down there breathes fire. Only take that stair if you're ready for a real challenge."),
-                DialogueLine("", "Recommended level: 20."),
-                DialogueLine("Larvel", "The stair collapsed past the first landing. There's a crawlway left, but I can't fit with this rig on."),
-                DialogueLine("Retri", "I can. Getting into places like that is what a skirter's for."),
-                DialogueLine("Larvel", "Hesk keeps our ledger. Hesk will have pinned pages at the turns. Follow them."),
-                DialogueLine("Larvel", "I'll hold the signal rope up here. Bring them back to me."),
-            ])
+            self.warning_active = True
+            a.keys.clear()
+            a.held_direction = None
+            if a._world_tile()[0] < LARVEL_DRIFT[0]:
+                a.direction = "right"
             a._update_world()
+            a.dialogue.show([
+                DialogueLine("Larvel", "Hold it! See that lamp down there? Watch the rope."),
+            ], on_complete=self._signal)
         elif s["stage"] == "started":
-            a.dialogue.show([DialogueLine("Larvel", "Only go down if you're ready for a challenge. Follow Hesk's pages. I've got the rope."),
-                             DialogueLine("", "Recommended level: 20.")])
+            a.dialogue.show([DialogueLine("Larvel", "Follow Hesk's pages. I've got the rope. Watch for the Wyvern."),
+                             DialogueLine("", "Optional rescue  ·  Recommended level 20")])
         elif s["stage"] == "rescued":
-            lines = [
-                DialogueLine("Hesk", "Told you the pages would work."),
-                DialogueLine("Larvel", "You brought every one of them back. I won't forget it, skirter."),
-                DialogueLine("Larvel", "Take my pit lantern. Its flame holds, even in the worst dark."),
-                DialogueLine("", "Received the Pit Lantern."),
-            ]
-            if len(s["pages"]) == len(PAGES):
-                lines += [
-                    DialogueLine("Retri", "Hesk's ledger says someone paid your foreman to cut through the Selvar stones."),
-                    DialogueLine("Larvel", "A buyer who signs with a slashed mark... Those same slashes are cut across the old seal."),
-                    DialogueLine("Retri", "Then someone wanted that thing awake."),
-                ]
+            self._welcome_back()
+
+    def _signal(self):
+        self.app.side_drift.signal()
+        self.app.dialogue.show([
+            DialogueLine("", "Two sharp tugs. Larvel pulls twice in answer."),
+            DialogueLine("Larvel", "Hesk. Four of them made it to the refuge. They've got a stone door."),
+            DialogueLine("Retri", "What's on this side of it?"),
+            DialogueLine("Larvel", "An Ember Wyvern. I felt the heat through my boots up here."),
+            DialogueLine("Larvel", "When it wakes again, that door's all they've got."),
+            DialogueLine("Larvel", "The stair's gone past the landing. I can't fit through the crawl."),
+            DialogueLine("Larvel", "Come back with help. Hesk pins ledger pages at the turns. Follow those."),
+            DialogueLine("", "Optional rescue  ·  Recommended level 20"),
+        ], on_complete=self._end_warning)
+
+    def _welcome_back(self):
+        a, s = self.app, self.state
+        lines = [
+            DialogueLine("Hesk", "Told you the pages would work."),
+            DialogueLine("Larvel", "You brought every one of them back. I won't forget it, lamplighter."),
+            DialogueLine("Larvel", "Take my pit lantern. Its flame holds, even in the worst dark."),
+            DialogueLine("", "Received the Pit Lantern."),
+        ]
+        if len(s["pages"]) == len(PAGES):
             lines += [
-                DialogueLine("Larvel", "We dug through to the old cave mouth. You can cut straight between the refuge and the entrance now."),
-                DialogueLine("Larvel", "I'm taking the crew home to Sunrest. My brother Rando will want to hear all of it."),
-                DialogueLine("Larvel", "Look in at the inn at Windehus. He's there, making a nuisance of himself. He won't believe you got through that crawl."),
+                DialogueLine("Retri", "Hesk's ledger says someone paid your foreman to cut through the Selvar stones."),
+                DialogueLine("Larvel", "A buyer who signs with a slashed mark... Those same slashes are cut across the old seal."),
+                DialogueLine("Retri", "Then someone wanted that thing awake."),
             ]
-            a.dialogue.show(lines, on_complete=self._crew_leaves)
+        lines += [
+            DialogueLine("Larvel", "I'm taking the crew home to Sunrest. My brother Rando will want to hear all of it."),
+            DialogueLine("Larvel", "Look in at the inn at Windehus. He's there, making a nuisance of himself. He won't believe you got through that crawl."),
+        ]
+        a.dialogue.show(lines, on_complete=self._crew_leaves)
+
+    def _end_warning(self):
+        self.warning_active = False
 
     def _crew_leaves(self):
         a = self.app
         self.state["stage"] = "complete"
         a._receive_loot(PIT_LANTERN, 1)
-        a.cave_story["entrance_collapsed"] = False
         a._update_world(force=True)
         Departure(a, (("Larvel", LARVEL_DRIFT), ("Hesk", HESK_DRIFT)),
                   lambda tile: a._can_walk_world((tile[0]+.5)*TILE, (tile[1]+.5)*TILE))
@@ -557,7 +562,11 @@ class LowerWorkings:
         self.rescue_scene = False
         self.app._update_world()
         walkers = [("Hesk", HESK_REFUGE), *((f"Crew{i}", tile) for i, tile in enumerate(REFUGE_CREW))]
+        # Start at the doorway and work outwards. Otherwise the miner on
+        # the far left steps through the one still waiting beside Hesk.
+        walkers.sort(key=lambda actor: abs(actor[1][0] - HESK_REFUGE[0]))
         Departure(self.app, walkers, self.walkable)
+        self.over_the_party()                           # the crew go out under it too
 
     def _move_to(self, tile, direction):
         a = self.app
@@ -572,8 +581,13 @@ class LowerWorkings:
 
     # --- the Ember Wyvern ----------------------------------------------------------
     def on_step(self, tile, now):
-        """Wake the Ember Wyvern when Retri crosses the gallery."""
+        """Larvel calls across the landing. Only the gallery below wakes the Wyvern."""
         a, s = self.app, self.state
+        if in_drift(tile) and self._in_cavern():
+            if tile[0] >= DRIFT_ROOM[0] and self.stage == "unstarted" and self.larvel_at_drift():
+                self._talk_to_larvel()
+            # Keep this warning passage clear of random battles, including on the way out.
+            return True
         if s["knocker"] or self.boss_pending or not self.here():
             return False
         if tile not in dict(ROOM_TILES)["Knocking Gallery"] or tile[0] < KNOCKER_TRIGGER_X:
@@ -700,6 +714,14 @@ class LowerWorkings:
         a.chunk_cache.clear()
 
     # --- drawing -------------------------------------------------------------------
+    def over_the_party(self):
+        """The Selvar door's lintel goes over whoever walks under it. Run after the field has put the party in order."""
+        c = self.app.canvas
+        if self.here():
+            for walkers in ("world_party", "departure"):
+                if c.find_withtag(walkers):
+                    c.tag_raise(self.lintel_item, walkers)
+
     def render(self, camera):
         a, c = self.app, self.app.canvas
         cx, cy = camera
@@ -712,10 +734,10 @@ class LowerWorkings:
 
         place(self.stair_item, STAIR_UP[0] * TILE, STAIR_UP[1] * TILE, here)
         place(self.charcoal_item, (CHARCOAL[0] + .5) * TILE, (CHARCOAL[1] + .5) * TILE, here and not s["charcoal"])
-        place(self.shortcut_item, (SHORTCUT[0] + .5) * TILE, (SHORTCUT[1] + 1) * TILE, here and self.stage == "complete")
         # Once read, the door stays in the wall as an open doorway the party walks through.
         c.itemconfigure(self.door_item, image=self.images["selvar-door-open" if self.door_open() else "selvar-door"])
-        place(self.door_item, DOOR[0] * TILE, DOOR[1] * TILE, here)
+        place(self.door_item, DOOR[0] * TILE - DOOR_PILLAR, DOOR[1] * TILE, here)
+        place(self.lintel_item, DOOR[0] * TILE - DOOR_PILLAR - 1, DOOR[1] * TILE - LINTEL_RISE, here)
         c.itemconfigure(self.crack_item, image=self.images["wyvern-rubble" if s["knocker"] else "floor-crack"])
         place(self.crack_item, CRACK[0] * TILE, CRACK[1] * TILE, here)
         c.itemconfigure(self.cache_item, image=a.chest_images[int(s["cache"])])

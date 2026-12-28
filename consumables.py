@@ -1,10 +1,12 @@
 """Restoratives shared by the field menu, merchant, and battle."""
 from equipment import stat_value
-from stats import POTION_HEAL, POTION_SHARE
+from stats import GREATER_POTION_HEAL, GREATER_POTION_SHARE, POTION_HEAL, POTION_SHARE
 
 SUPPLIES = {
     "Potion": (10, "Restores 30 HP, or a fifth of the maximum if that is more."),
+    "Greater Potion": (45, "Restores 100 HP, or a third of the maximum if that is more."),
     "Ether": (18, "Restores up to 8 MP."),
+    "Greater Ether": (80, "Restores up to 20 MP."),
     "Ember Feather": (30, "Revives a fainted ally at 25% HP."),
     "Remedy": (12, "Cures Poison, Frozen, Darkness, Silence, and Webbed."),
     "Pitch Torch": (8, "A pitch-soaked torch. Fire loosens the silk on the den gate."),
@@ -14,6 +16,22 @@ SUPPLIES = {
 RARE_SUPPLIES = {
     "Ember Talisman": "Revives a fainted ally at full HP. Not sold.",
 }
+
+# The bottles for the road past Windehus. Fenn sells them (traders.py), and the tomb and Velakanta give them up (loot.py).
+SECOND_STAGE = ("Greater Potion", "Greater Ether")
+RESTORES = {                    # what each fills, how much of it, and the share of the maximum it never falls under (None: no share)
+    "Potion": ("hp", POTION_HEAL, POTION_SHARE),
+    "Greater Potion": ("hp", GREATER_POTION_HEAL, GREATER_POTION_SHARE),
+    "Ether": ("mp", 8, None),
+    "Greater Ether": ("mp", 20, None),
+}
+
+
+def supply_names(held):
+    """The rows of an Items list, in order. They stay put as things are used up, and the second stage's bottles
+    have no row until the party has had one."""
+    return tuple(name for name in (*SUPPLIES, *RARE_SUPPLIES) if name not in SECOND_STAGE or name in held)
+
 
 def item_gain_text(name, count=1):
     return f"+{count} {name}"
@@ -41,11 +59,13 @@ def apply_supply(name, member, ailments=None):
         return True, f"{target}'s ailments are cleansed."
     if name == "Pitch Torch":
         return False, "The torch is for the silk on the den gate."
-    if name not in ("Potion", "Ether"):
+    if name not in RESTORES:
         return False, "That supply cannot be used."
-    key, amount = ("mp", 8) if name == "Ether" else ("hp", max(POTION_HEAL, stat_value(member, "max_hp") // POTION_SHARE))
-    current = member.get(key, 0)
-    restored = min(amount, stat_value(member, f"max_{key}") - current)
+    key, amount, share = RESTORES[name]
+    most, current = stat_value(member, f"max_{key}"), member.get(key, 0)
+    if share:
+        amount = max(amount, most // share)
+    restored = min(amount, most - current)
     if restored <= 0:
         return False, f"{target} already has full {key.upper()}."
     member[key] = current + restored

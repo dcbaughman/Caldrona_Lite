@@ -37,3 +37,22 @@ grass itself, or the painter to change how it is spread. The game no longer draw
 `road*.png` and `road-edge-*.png`: every road is Windehus's dirt (`prepare_town_tiles.dirt_texture`).
 
 After changing the meadow run `prepare_meadow.py`, then `prepare_town_tiles.py`, which bakes the town on it.
+
+## The fence round the shelter
+
+`fence-west.png`, `fence-east.png`, `fence-side.png`, `fence-gate.png` and `fence-gate-open.png` are drawn by
+`prepare_fences.py`: split rails on sawn posts, in the wood of the Roost Posts, with the watch's red round the two
+posts of the gate. A front run is one picture. It stands on the ground: whoever is north of it goes behind, whoever is
+south of it goes in front (`Cordon.cover_walkers`). Run `prepare_woods.py` after it; the panel across the old trail is
+built from the same posts.
+
+## Living grass
+
+The grass that moves in the Sunrest fields, on the Mill Road and on the Drovers' Road is not a picture. `living_grass.py` grows every tuft by
+rule on the green parts of the painted ground, and bends it in the wind and round people's legs. `field_grass.py` says where
+it is long: by the `"` tiles of the Mill Road's map, and in drifts out in the open in the fields and on the moor. The moor has its own: thin
+and cold, with sprigs of heather standing on the painted cushions of it, and bog cotton for daisies. Repaint the ground, the river
+or the woods and the grass follows them; there is nothing to generate again. The pines round the fields and along the
+Mill Road are grown the same way and stand in the same wind (`living_trees.py`; where they stand is in `pines.txt`, in `assets/woods` and
+`assets/mill-road`). `python grass_lab.py` opens a small meadow to
+try changes in. Where it can't be drawn (it needs Windows and pygame), the game uses the breeze in `grass_wind.py`.

@@ -3,7 +3,7 @@
 from cave_story import ENTRY_SHOULDERS
 from depths import DEN_FLOOR
 from lower_workings import WORKINGS_FLOOR
-from side_drift import DRIFT_HALL, DRIFT_ROOM
+from side_drift import DRIFT_PATH, DRIFT_ROOM
 
 TILE = 16
 
@@ -33,11 +33,17 @@ class CavernInstance:
             self._hall(start, end, 3)
         self.floor.add((28, 24))  # Clear the rock spur where the two workings meet.
         self._hall((47, 28), (55, 28), 3)
-        # Larvel's side drift, off the shaft down to the lower workings.
-        self._hall(*DRIFT_HALL, 1)
+        # The old stair landing remains accessible as a survey nook, even on old saves.
+        self._hall((12, 16), (14, 16), 1)
+        self._room(15, 14, 20, 19)
+        for start, end in zip(DRIFT_PATH, DRIFT_PATH[1:]):
+            self._hall(start, end, 3)
         self._room(*DRIFT_ROOM)
         self.floor.difference_update(ENTRY_SHOULDERS)
         self.public_floor = self.floor.copy()
+        # The drift passes above the Hollow. Light cannot spill between the two.
+        self.hollow_floor = {(x, y) for x, y in self.public_floor if x >= 64 and y >= 9}
+        self.excavation_floor = self.public_floor - self.hollow_floor
         self.floor.update(DEN_FLOOR)
         self.floor.update(WORKINGS_FLOOR)
         self.blocked = set()

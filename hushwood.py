@@ -9,9 +9,11 @@ that follows them, so Retri and Temur walk it. West to east, which is upriver:
     the ward-post    a clearing run down to the bank, scorched black round an Order ward-post with
                      its glass head cracked through; an enchanter's skiff stove in at the water;
                      Seren, of the High Order, who set the ward last night and felt the stone break it
-    the thorns       black thorn grown right across the path in a night; the way on is past it
+    the thorns       black thorn grown right across the path in a night, between two old boundary stones
 With Seren along, the thorns listen, and somebody answers; then back at the glade it gets dark
-(thorn_song.py has the words). No monsters come this far yet.
+(thorn_song.py has the words). Once Temur has Odra's flute and the five notes for it, he plays them to
+the thorn (asking()), it goes back into the ground, and the path is open for good: a few steps on, and
+as far as this goes until the Headwaters are made. No monsters come this far yet.
 
 MAP draws it one character a tile, WIDTH x HEIGHT, from the top-left:
     T  trees            ,  the path           <  the way back to the towpath
@@ -24,8 +26,8 @@ from math import sin
 import time
 
 import brothers
-from classes import BLUE_STONE
 from dialogue import DialogueLine
+import odras_flute
 from recruits import enlist, own_what_is_worn, welcome
 from spillway import Underground
 from stats import SEREN, restore_party
@@ -42,11 +44,11 @@ MAP = (
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTYTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "T,,,,,,,,,,,,,,,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "<,,,,,,,,,,,,,,,,,,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTxxTT",
+    "<,,,,,,,,,,,,,,,,,,TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTYxxTT",
     "T,,,,,,,,,,,,,,,,,,,,,TTTTTTTTTTTgggggggggTTTTTTTTTTT,,,,,TTggggggggggggTT,,,,,,,,,,,,xxdd",
     "TTTTTTYTTTTTTTTT,,,,,,,,,TTTTTggghgggggggggggTTTT,,,,,,,,,gggggggggggggggg,,,,,,,,,,,,xxdd",
     "TTTTTTTTTTTTTTTTTTT,,,,,,,,,,gggggggggggggggg,,,,,,,,TTTTTggggggzzzzzggggg,,,,,,,,,,,,xxdd",
-    "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,ggggggglllgggggg,,,,TTTTTTTTTgggggzzzOzzzggggTTTTTTTTTTTTxxTT",
+    "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,ggggggglllgggggg,,,,TTTTTTTTTgggggzzzOzzzggggTTTTTTTTTTTYxxTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTT,,,,,gggggggggggggggTTTTTTTTTTTTTTgggggzzzzzggggTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTkkgggggggggggkkTTTTTTTTTTTTTkkkggggggggKKkkkTTTTTTTTTTTTTTTT",
     "kkkkkkkkkkkkkkkkkkTTTTTTTTTTkk~~~~~~~~~~~~~~~kTTTTTTTTTTTkk~~~~~~~~~~~~~~kkkTTTTTTTTTTkkkk",
@@ -66,7 +68,6 @@ WALKED = ",gz"                   # what the party walks on
 WET = "~"                        # where the water moves
 LEAD = 22                        # the camera looks this far (px) below the party, toward the water
 NAME = "Seren"
-OPTIONS = ("Ask Seren to come with us", "Not yet")
 OBJECTIVE = "Follow the red Call Stone upriver, with Seren"
 
 
@@ -86,11 +87,13 @@ def one(mark):
 WAY_BACK = one("<")                       # stepping onto it walks back out to the towpath
 ARRIVAL = (WAY_BACK[0] + 2, WAY_BACK[1])   # two steps in, so whoever follows has room behind
 STONES = tuple(sorted(marks("Y")))
+OLD_STONES = tuple(tile for tile in STONES if tile[0] > WIDTH // 2)      # the two the thorn has grown between
 SHRINE = one("h")
 LOG = tuple(sorted(marks("l")))
 POST = one("O")
 SKIFF = tuple(sorted(marks("K")))
 THORNS = marks("x")
+BEYOND = marks("d")                         # the path past it, with nowhere to go yet
 SEREN_AT = (POST[0] - 1, POST[1])           # where she stands, by the post, till she joins
 REST_AT = min(x for x, _ in marks("g"))     # the first step onto the glade's moss
 MEET_AT = 58                                # into the ward-post's clearing
@@ -104,6 +107,13 @@ BY_THE_LOG = 41                             # coming back west through the glade
 SHUT_SECONDS = .9                           # the view closing over, or opening again
 DARK_SECONDS = 1.1                          # and how long it stays shut
 NIGHT = "hushwood_night"
+# The asking: when each of the five notes is played, how long the thorn takes going down after the last, when the
+# mountain answers, and how long it is all given. In seconds.
+NOTE_AT = (0.3, 2.5, 4.7, 6.9, 9.1)
+SINK_SECONDS, ECHO_AT, ANSWER_AT, ASKED = 3.0, 12.3, 13.4, 16.6
+SINKS, LEAF_STAGES = 9, 3                   # as many pictures of each as prepare_hushwood.py draws
+MOTES, MOTE = 46, "hushwood_mote"           # the blue it lets go of at the fourth
+MOTE_INKS = ("#5aa0dc", "#8cc8f0", "#b4e1ff")
 # The lamps in night-ridge.png, native px (prepare_night_ridge.py paints the posts and the trail for them).
 LAMP_POSTS = ((92, 41), (127, 37))
 GREEN_WALK = ((120, 63), (292, 75))
@@ -138,9 +148,8 @@ def valid_progress(p):
 
 
 def recruit(app):
-    """Seren joins: at the party's level, already on the Seer's path, five of its lessons learned,
-    in the High Order's mantle with a starglass rod."""
-    seren = enlist(app.party, NAME, SEREN, "Seer", BLUE_STONE, {"weapon": "starglass_rod", "armor": "order_mantle"})
+    """Seren joins: at the party's level, bound to nothing any more, in the High Order's mantle with a starglass rod."""
+    seren = enlist(app.party, NAME, SEREN, {"weapon": "starglass_rod", "armor": "order_mantle"})
     app._recruit(seren)
     own_what_is_worn(app.party, app.gear_inventory)
     return seren
@@ -161,9 +170,15 @@ class Hushwood(Underground):
         self.seren_item = None
         self.seren_frames = None
         self.choice = 0
-        self.asking = NAME             # what the open choice is about: Seren coming along, or the chip
         self.thorn_rows = []           # (canvas item, row)
         self.glow = None               # the chip, alight
+        self.held_flute = None         # Odra's flute, at Temur's mouth
+        self.glow_root = None          # the light in the ground under the thorn, during the asking
+        self.old_stones = []           # the canvas items of OLD_STONES
+        self.playing = None            # [when the asking began, notes played, what the thorn looks like, answered]
+        self.water_sound = None        # the river, by itself, while the music is out
+        self.quiet = {name: assets / "audio" / f"{name}.wav" for name in ("river-quiet", "mountain-answer")}
+        self.notes = [assets / "audio" / f"flute-{word}.wav" for word in odras_flute.NOTES]
         self.shutter = None            # [when, seconds shut before it moves, 1 closing or -1 opening, what next]
         self.night = None              # the ridge after dark: {"lamps": [(item, phase)], "green": item or None, ...}
 
@@ -185,6 +200,10 @@ class Hushwood(Underground):
 
     def location(self):
         return "The Hushwood"
+
+    @property
+    def thorn_open(self):
+        return bool(self.story.get(odras_flute.OPEN))
 
     def objective(self):
         p = self.progress
@@ -211,8 +230,15 @@ class Hushwood(Underground):
     def exit_at(self, tile):
         return tile == WAY_BACK
 
+    def arrive(self, x, y, direction):
+        self.floor = floor() | (THORNS | BEYOND if self.thorn_open else frozenset())
+        super().arrive(x, y, direction)
+
     def leave(self):
         super().leave()
+        self._hush()
+        self.app.canvas.delete(MOTE)
+        self.playing = self.glow_root = None
         self.shrine_item = self.seren_item = self.glow = None
         self.shutter = self.night = None
         self.app.canvas.delete(NIGHT)
@@ -220,8 +246,13 @@ class Hushwood(Underground):
     # --- what stands here --------------------------------------------------------------------------
     def _stand(self):
         a = self.app
+        self.old_stones = []
         for x, y in STONES:
-            yield (y + 1) * TILE, self._image(self.scaled("boundary"), (x + .5) * TILE, (y + 1) * TILE, "s")
+            old = (x, y) in OLD_STONES
+            item = self._image(self.scaled("boundary-lit-2" if old and self.thorn_open else "boundary"), (x + .5) * TILE, (y + 1) * TILE, "s")
+            if old:
+                self.old_stones.append(item)
+            yield (y + 1) * TILE, item
         x, y = POST
         yield (y + 1) * TILE, self._image(self.scaled("ward-post"), (x + .5) * TILE, (y + 1) * TILE, "s")
         x0, y0 = LOG[0]
@@ -230,7 +261,7 @@ class Hushwood(Underground):
         yield (y0 + 1) * TILE, self._image(self.scaled("skiff"), (x0 + len(SKIFF) / 2) * TILE, (y0 + 1) * TILE - 2, "s")
         left = min(x for x, _ in THORNS)
         self.thorn_rows = []
-        for n, row in enumerate(sorted({y for _, y in THORNS})):
+        for n, row in enumerate([] if self.thorn_open else sorted({y for _, y in THORNS})):
             item = self._image(self.scaled(f"thorns-{n % 5}"), (left + 1) * TILE, (row + 1) * TILE + 2, "s")
             self.thorn_rows.append((item, row))
             yield (row + 1) * TILE, item
@@ -283,6 +314,12 @@ class Hushwood(Underground):
             return True
         if tile[0] >= HEARD_FROM and p["seren"] == "joined" and not self.story.get("thorns_answered"):
             self.at_the_thorn()
+            return True
+        if tile[0] >= HEARD_FROM and self.can_ask():
+            self.asking()
+            return True
+        if tile[0] == WIDTH - 1 and self.thorn_open:
+            self.look_up_the_river()
             return True
         if (tile in GLADE and tile[0] <= BY_THE_LOG and self.story.get("thorns_answered")
                 and not self.story.get("glade_truth")):
@@ -360,7 +397,7 @@ class Hushwood(Underground):
                      (NAME, "You're going after it. Through the Hushwood, on foot, with no ward and no light."),
                      ("Retri", "That's the plan."),
                      (NAME, "It's a terrible plan. ...I'd rather not be on it alone."),
-                     then=self.offer)
+                     then=self.seren_joins)
 
         self.say(("", "The trees give onto a clearing run down to the water. The ground round a tall carved post is scorched black, and the post's glass head is cracked straight through."),
                  then=walk_up)
@@ -403,6 +440,7 @@ class Hushwood(Underground):
             self.say(*thorn_song.the_gap(verse), then=wakes)
 
         def wakes():
+            self._put_flute_away()
             self._light_chip()
             self._rumble()
             a._play_music(self.dread, fade_ms=2200)
@@ -411,7 +449,7 @@ class Hushwood(Underground):
         def answers():
             self._part_thorn(0)
             self._rumble()
-            self.say(*thorn_song.averil(bool(self.story.get("trail_search"))), then=dark)
+            self.say(*thorn_song.averil(bool(self.story.get("trail_search")), flute), then=dark)
 
         def dark():
             self._rumble()
@@ -420,20 +458,197 @@ class Hushwood(Underground):
                 self.places = [place for place in self.places if place[0] != self.glow]
                 self.glow = None
             a._start_area_music()
-            self.say(*thorn_song.GONE_DARK, then=lambda: self.offer("chip"))
+            self.say(*thorn_song.GONE_DARK, then=self.offer)
 
         verse = bool(self.story.get("keepers_verse"))
-        lines = thorn_song.at_the_thorn(self._tomb_done(), verse)
-        touch = next(i for i, (who, words) in enumerate(lines) if words.startswith("He lays his palm"))
+        flute, song = odras_flute.held(self.story), odras_flute.knows_song(self.story)
+        lines = thorn_song.at_the_thorn(self._tomb_done(), verse, flute, song)
+        touch = next(i for i, line in enumerate(lines) if line in (thorn_song.TOUCH, thorn_song.LIFTS))
         row = a._world_tile()[1]
         face = min(x for x, y in THORNS if y == row) - 1
 
         def up_to_it():
             back = {name: ((face - 1 - n, row), "right") for n, name in
                     enumerate(person["name"] for person in a._field_party() if person["name"] != "Temur")}
-            a.stage.walk({"Temur": ((face, row), "right"), **back}, lambda: self.say(*lines[touch:], then=gives))
+            a.stage.walk({"Temur": ((face, row), "right"), **back}, asks)
+
+        def asks():
+            if not flute:
+                self.say(*lines[touch:], then=gives)
+                return
+            self._hold_flute()
+            self.say(lines[touch], then=lambda: (a._play_sfx(self.notes[0 if song else -1], volume=.6), self.say(*lines[touch + 1:], then=gives)))
 
         self.say(*lines[:touch], then=up_to_it)
+
+    # The Breath of the Keepers: he asks it properly.
+    def can_ask(self):
+        """Whether Temur has everything the thorn wants, and nothing is keeping him from it."""
+        return (bool(self.story.get("glade_truth")) and not self.thorn_open and odras_flute.ready(self.story)
+                and self.with_temur())
+
+    def asking(self):
+        """The music goes, and leaves the river. They come up to the thorn, and say what they say."""
+        a = self.app
+        row = sorted({y for x, y in marks(",") if x == HEARD_FROM})[1]
+        face = min(x for x, _ in THORNS) - 1
+        places = {"Temur": (face - 1, row), "Retri": (face - 2, row + 1), NAME: (face - 2, row - 1)}
+        spare = iter(((face - 3, row), (face - 4, row)))
+        marks_ = {person["name"]: (places.get(person["name"]) or next(spare), "right") for person in a._field_party()}
+
+        def silence():
+            self._hush(900)
+            a.stage.walk({"Temur": ((face, row), "right")}, self._play, others="stay")
+
+        a._fade_music(2.6)
+        self._river_alone()
+        a.stage.walk(marks_, lambda: self.say(*thorn_song.approach(bool(self.story.get("chapel_stair_open"))), then=silence), others="stay")
+
+    def _river_alone(self):
+        a = self.app
+        if a.pygame is None:
+            return
+        try:
+            if not a.pygame.mixer.get_init():
+                a.pygame.mixer.init()
+            self.water_sound = a.pygame.mixer.Sound(str(self.quiet["river-quiet"]))
+            self.water_sound.set_volume(.8 * a.audio_settings.effects)
+            self.water_sound.play(loops=-1, fade_ms=2200)
+        except (a.pygame.error, OSError):
+            self.water_sound = None
+
+    def _hush(self, fade_ms=200):
+        if self.water_sound is not None:
+            self.water_sound.fadeout(fade_ms)
+            self.water_sound = None
+
+    def _temur_at(self):
+        a = self.app
+        follower = a.field_followers.get("temur")
+        return follower[2][:2] if follower and a._field_party()[0]["name"] != "Temur" else (a.x, a.y)
+
+    def _hold_flute(self):
+        x, y = self._temur_at()
+        self.held_flute = self._image(self.scaled("flute-held"), x + 1, y - 1, "nw")
+        self.drawn = None
+        self.app._update_world()
+
+    def _forget(self, item):
+        self.app.canvas.delete(item)
+        self.places = [place for place in self.places if place[0] != item]
+
+    def _put_flute_away(self):
+        if self.held_flute is not None:
+            self._forget(self.held_flute)
+            self.held_flute = None
+
+    def _play(self):
+        a = self.app
+        self._hold_flute()
+        rows = sorted(row for _, row in self.thorn_rows)
+        self.glow_root = self._image("", (min(x for x, _ in THORNS) + 1) * TILE, (sum(rows) / len(rows) + .5) * TILE, "center")
+        for item in (item for _, item in self.standing):
+            a.canvas.tag_raise(item, self.glow_root)
+        self.drawn = None
+        a.screen = "level_scene"
+        a.keys.clear()
+        a.held_direction = None
+        a.canvas.itemconfigure(a.interaction_hint, state="hidden")
+        self.playing = [time.monotonic(), 0, "", 0]
+
+    def _play_on(self, now):
+        """However far into the five notes this is: everything the wood is doing about it."""
+        a, c = self.app, self.app.canvas
+        began, played, look, answered = self.playing
+        t = max(0.0, now - began)
+        due = sum(t >= at for at in NOTE_AT)
+        if due > played:
+            self.playing[1] = due
+            a._play_sfx(self.notes[due - 1], volume=.8)
+            if due == 5:
+                self._rumble()
+        if answered < 1 and t >= ECHO_AT:
+            self.playing[3] = 1
+            a._play_sfx(self.notes[-1], volume=.22)
+        if answered < 2 and t >= ANSWER_AT:
+            self.playing[3] = 2
+            a._play_sfx(self.quiet["mountain-answer"], volume=.95)
+            self._rumble()
+        since = [t - at for at in NOTE_AT]
+        # One: a pulse under the roots, and with every note after it. It goes as the thorn does.
+        beat = min((s for s in since if s >= 0), default=9)
+        bright = 0 if since[0] < 0 else 3 if beat < .5 else 2 if beat < 1.0 else 1
+        if since[4] > SINK_SECONDS * .5:
+            bright = 0 if since[4] > SINK_SECONDS * .8 else 1
+        shown = since[0] >= 0 and since[4] < SINK_SECONDS
+        c.itemconfigure(self.glow_root, image=self.scaled(f"root-glow-{bright}") if shown else "")
+        # Two: the old stones.
+        if since[1] >= 0:
+            for item in self.old_stones:
+                c.itemconfigure(item, image=self.scaled(f"boundary-lit-{min(2, int(since[1] / .35))}"))
+        # Three: its leaves. Five: back into the ground.
+        if since[4] >= 0:
+            step = int(since[4] / SINK_SECONDS * SINKS)
+            wants = "gone" if step >= SINKS else f"-down-{step}" if step else f"-leaf-{LEAF_STAGES}"
+        else:
+            wants = f"-leaf-{min(LEAF_STAGES, 1 + int(since[2] / .4))}" if since[2] >= 0 else ""
+        if wants != look:
+            self.playing[2] = wants
+            for n, (item, _) in enumerate(self.thorn_rows):
+                c.itemconfigure(item, image="" if wants == "gone" else self.scaled(f"thorns-{n % 5}{wants}"))
+        self._motes(since[3])
+        if t >= ASKED:
+            self._asked()
+
+    def _motes(self, since):
+        """Four: small blue lights off the leaves, up into the trees."""
+        c, s = self.app.canvas, self.scale
+        c.delete(MOTE)
+        if since < 0:
+            return
+        (cx, cy), left = self.app.world_camera, min(x for x, _ in THORNS) * TILE
+        top = min(y for _, y in THORNS) * TILE
+        for n in range(MOTES):
+            wait, life = (n * 37 % 100) / 100 * 5.2, 2.6 + (n * 53 % 100) / 100 * 1.8
+            age = (since - wait) / life
+            if not 0 <= age < 1:
+                continue
+            x = left - 6 + (n * 61 % 100) / 100 * 44 + sin(age * 5 + n) * (3 + 7 * age)
+            y = top + 6 + (n * 29 % 100) / 100 * 76 - age * (34 + n % 5 * 7)
+            size = s * (2 if n % 3 == 0 and age < .6 else 1)
+            x, y = round(x - cx) * s, round(y - cy) * s
+            c.create_rectangle(x, y, x + size, y + size, fill=MOTE_INKS[2 if age < .35 else 1 if age < .7 else 0], outline="", tags=MOTE)
+
+    def _asked(self):
+        """The way is open, and stays open."""
+        a = self.app
+        self.playing = None
+        self.story[odras_flute.OPEN] = True
+        a.canvas.delete(MOTE)
+        self._forget(self.glow_root)
+        self.glow_root = None
+        gone = {item for item, _ in self.thorn_rows}
+        self.standing = [thing for thing in self.standing if thing[1] not in gone]
+        for item in gone:
+            self._forget(item)
+        self.thorn_rows = []
+        for item in self.old_stones:
+            a.canvas.itemconfigure(item, image=self.scaled("boundary-lit-2"))
+        self.floor = floor() | THORNS | BEYOND
+        self._put_flute_away()
+        a.screen = "game"
+        a.next_step_at = time.monotonic()
+        a._update_world()
+        self.say(*thorn_song.ANSWERED, then=lambda: (a._start_area_music(), a.stage.release()))
+
+    def look_up_the_river(self):
+        """As far as the path goes, for now: a look at the rest of it, and back a few steps."""
+        a, first = self.app, not self.story.get("headwaters_seen")
+        self.story["headwaters_seen"] = True
+        row = a._world_tile()[1]
+        leader = a._field_party()[0]["name"]
+        self.say(*(thorn_song.FIRST_LOOK if first else thorn_song.LOOK_AGAIN), thorn_song.TO_COME,
+                 then=lambda: a.stage.walk({leader: ((WIDTH - 5, row), "left")}, a.stage.release))
 
     # Back by the log: whose breath is in the glass. Then night, and the ridge.
     def by_the_log(self):
@@ -462,7 +677,7 @@ class Hushwood(Underground):
             self.story["glade_truth"] = True
             a._update_world()
             a._start_area_music()
-            self._shutters(-1, lambda: self.say(*thorn_song.MORNING, then=a.stage.release), hold=DARK_SECONDS)
+            self._shutters(-1, lambda: self.say(*thorn_song.morning(self.story), then=a.stage.release), hold=DARK_SECONDS)
 
         self._sit(lambda: self.say(*thorn_song.by_the_log(self.story.get("trail_search"), self.story.get("red_chip_kept")),
                                    then=lambda: self._shutters(1, nightfall)))
@@ -510,6 +725,8 @@ class Hushwood(Underground):
     def _cover(self):
         """The night, and the shutters over it, hide the wood and its labels while they're up."""
         super()._cover()
+        if self.held_flute is not None:
+            self.app.canvas.tag_raise(self.held_flute)
         if self.glow is not None:
             self.app.canvas.tag_raise(self.glow)
 
@@ -531,10 +748,22 @@ class Hushwood(Underground):
             self._animate_night(now)
             self._raise_night()
 
-    def offer(self, about=NAME):
-        """Ask her along, or not yet; or whether to keep the chip."""
+    def seren_joins(self):
+        """She comes, whatever anybody thinks of it. What the stone did to her is hers to tell."""
         a = self.app
-        self.asking = about
+        self.progress["seren"] = "joined"
+        self._remove_seren()
+        a.stage.join(NAME, SEREN_AT, "left", lambda: recruit(a))
+        self.say(("Retri", "Then come with us."),
+                 (NAME, "Keep up, then. And keep your voices down. The wood's been listening since the stone went by."),
+                 (NAME, "One thing you ought to know. I was bound, until last night. A Seer, eleven years. The red stone took that when it took the ward."),
+                 ("Temur", "It can do that?"),
+                 (NAME, "It wasn't meant to. So I've got a rod, a cloak and my wits. If we pass a stone, I'd be glad of it."),
+                 *welcome(a, NAME), then=a.stage.release)
+
+    def offer(self):
+        """Whether to keep the chip."""
+        a = self.app
         a._update_world()
         a.screen = "level_choice"
         a.keys.clear()
@@ -543,37 +772,19 @@ class Hushwood(Underground):
 
     def select(self, choice):
         self.choice = choice
-        self.app.dialogue.draw_choice(thorn_song.CHIP_OPTIONS if self.asking == "chip" else OPTIONS, choice)
+        self.app.dialogue.draw_choice(thorn_song.CHIP_OPTIONS, choice)
 
     def decline(self):
-        """The back button: not yet, for Seren. The chip has to be decided one way or the other."""
-        if self.asking != "chip":
-            self.select(1)
-            self.choose()
+        """The back button does nothing here: the chip has to be decided one way or the other."""
 
     def choose(self):
         a = self.app
         a.dialogue.clear()
         a.screen = "game"
-        if self.asking == "chip":
-            self.asking = NAME
-            self.story["thorns_answered"] = True
-            if self.choice == 0:
-                self.story["red_chip_kept"] = True
-            self.say(*(thorn_song.LEFT if self.choice else thorn_song.KEPT), then=a.stage.release)
-        elif self.choice == 0:
-            self.progress["seren"] = "joined"
-            self._remove_seren()
-            a.stage.join(NAME, SEREN_AT, "left", lambda: recruit(a))
-            self.say(("Retri", "Then come with us."),
-                     (NAME, "Keep up, then. And keep your voices down. The wood's been listening since the stone went by."),
-                     *welcome(a, NAME), then=a.stage.release)
-        else:
-            self.progress["seren"] = "waiting"
-            if self.seren_item is not None:
-                a.canvas.itemconfigure(self.seren_item, image=self.seren_frames["left"][0])
-            self.say(("Retri", "Not yet. Give us a moment."),
-                     (NAME, "Take it. I'll be here. This post's the only thing in the wood that's on my side."), then=a.stage.release)
+        self.story["thorns_answered"] = True
+        if self.choice == 0:
+            self.story["red_chip_kept"] = True
+        self.say(*(thorn_song.LEFT if self.choice else thorn_song.KEPT), then=a.stage.release)
 
     def _remove_seren(self):
         if self.seren_item is not None:
@@ -586,6 +797,9 @@ class Hushwood(Underground):
     def hurry_scene(self):
         if self.shutter is not None:
             self.shutter[0] -= self.shutter[1] + SHUT_SECONDS + 1      # and a little more, past any rounding
+        elif self.playing is not None:                                 # on to the next note, or to the end
+            t = time.monotonic() - self.playing[0]
+            self.playing[0] -= next((at for at in (*NOTE_AT, ANSWER_AT, ASKED) if at > t), t) - t + .01
 
     def _move_shutter(self, now):
         started, hold, way, then = self.shutter
@@ -603,12 +817,18 @@ class Hushwood(Underground):
     def update_scene(self, now):
         if self.shutter is not None:
             self._move_shutter(now)
+        elif self.playing is not None:
+            self._play_on(now)
 
     def hint(self, tile):
         if tile == SHRINE:
             return "SAVE"
         if tile == SEREN_AT and self.seren_item is not None:
             return "TALK"
+        if self.thorn_open and tile in THORNS:
+            return None
+        if tile in THORNS and self.can_ask():
+            return "PLAY"
         if tile in STONES or tile == POST or tile in SKIFF or tile in THORNS or tile in LOG:
             return "INSPECT"
         return None
@@ -620,9 +840,11 @@ class Hushwood(Underground):
             a._open_save_slots("save")
         elif tile == SEREN_AT and self.seren_item is not None:
             if self.progress["met"]:
-                self.say((NAME, "Made up your mind?"), then=self.offer)
+                self.say((NAME, "Made up your mind?"), then=self.seren_joins)
             else:
                 return False
+        elif tile in OLD_STONES:
+            self.say(*(thorn_song.OLD_STONE_LIT if self.thorn_open else thorn_song.OLD_STONE))
         elif tile in STONES:
             self.say(("", "Another boundary stone. This side of it is cut too: YOU WERE TOLD."))
         elif tile == POST:
@@ -631,8 +853,13 @@ class Hushwood(Underground):
         elif tile in SKIFF:
             self.say(("", "A narrow skiff in ivory paint, pulled up on the bank, a blue glass bead on its prow. Its planks are stove in."),
                      (NAME, "They rammed it on the way past. Vetch laughed the whole time."))
+        elif tile in THORNS and self.thorn_open:
+            return False
+        elif tile in THORNS and self.can_ask():
+            self.asking()
         elif tile in THORNS and self.story.get("thorns_answered"):
-            self.say(*thorn_song.thorn_again(self._tomb_done(), bool(self.story.get("keepers_verse"))))
+            self.say(*thorn_song.thorn_again(self._tomb_done(), bool(self.story.get("keepers_verse")), odras_flute.held(self.story),
+                                             odras_flute.knows_song(self.story)))
         elif tile in THORNS:
             self.say(("", "Black thorn, grown right across the path. The stems are thick as a wrist, and still wet."),
                      ("Temur", "Nobody planted this. It grew."),

@@ -346,7 +346,7 @@ class FieldTests(BrotherCase):
 
 class MoveTests(BrotherCase):
     def cast(self, name, ability, **kw):
-        person = enlist([member("Retri", RETRI)], name, B.STATS[name], *B.PATH[name], B.GEAR[name])
+        person = enlist([member("Retri", RETRI)], name, B.STATS[name], B.GEAR[name])
         party = [person, member("Retri", RETRI), member("Temur", TEMUR)]
         for p in party:
             p["hp"] = p["max_hp"] = 400

@@ -5,6 +5,7 @@ import time
 import tkinter as tk
 from dialogue import DialogueLine
 from field_actors import BEATS_PER_TILE, SPRITE_SCALE, walk_frame
+from side_drift import WARNINGS
 from stats import TEMUR, member
 
 ENTRY = (8, 3)
@@ -12,7 +13,6 @@ TILE = 16
 HOLLOW_TEMUR = (69, 15)
 MINER_APPROACH = (10, 13)
 INTRO_STOP = (9, 7)
-RECRUIT_OPTIONS = ("Travel with Temur", "Continue alone")
 ENTRY_SHOULDERS = ((7, 3), (9, 3))
 MINER=(48,7)
 MINER_NAME = "Theo"
@@ -24,10 +24,12 @@ SEAL_LIGHT_SECONDS = 1.2
 SEAL_RUMBLE_AT = .98
 SEAL_SCENE_SECONDS = 1.7
 SIGNS={
+ **WARNINGS,
+ 'survey_sheet':((16,15),'survey-sheet',"A survey of the old stair, pinned down with a lump of charcoal."),
  'dropped_tools':((7,5),'tools',"A pick and a snapped brace. Whoever left these was in a hurry."),
  'abandoned_cart':((9,28),'cart-loaded',"The cart is still loaded. Deep gouges score the wood, far wider than a pick."),
- 'last_lantern':((35,24),'ledger-lamp',"A lantern still burns beside an abandoned shift ledger. The last entry reads: 'Blue seam. Keep clear.'"),
- 'blue_ore_cart':((25,5),'cart-ore',"Only ordinary ore remains. Every note about the blue stone has been crossed out."),
+ 'last_lantern':((35,24),'ledger-lamp',"Last shift. 'Blue seam. Every time the light comes up, the knocking stops.'"),
+ 'blue_ore_cart':((25,5),'cart-ore',"Someone's struck out every entry for blue ore. The ink comes off on my thumb."),
  'broken_support':((44,7),'broken-prop',"This support was smashed from below. Something heavy has been digging under the workings."),
 }
 
@@ -72,7 +74,6 @@ class CaveStory:
   self.shift = 0
   self.started = 0
   self.walk = None
-  self.choice = 0
   art = assets / "mine-polish"
   self.images = {
    name: tk.PhotoImage(master=app.root, file=str(art / f"{name}.png")).zoom(scale)
@@ -81,6 +82,7 @@ class CaveStory:
   self.images.update((name, tk.PhotoImage(master=app.root, file=str(assets / "mine" / f"{name}.png")).zoom(scale))
                      for name in {sign[1] for sign in SIGNS.values()})        # prepare_mine.py's
   self.stair_frames = load_world_strip(app.root, art / "glyph-stair.png", scale)
+  self.temur_drop, self.temur_impact = load_world_strip(app.root, art / "temur-fall.png", SPRITE_SCALE)
   self.fracture_frames = load_world_strip(app.root, art / "selvar-fracture.png", scale, width=3*TILE)
   self.stair_frame = 0
   self.fracture_frame = 0
@@ -146,7 +148,7 @@ class CaveStory:
   for key,tile in [('entry',ENTRY),('miner',MINER)]+[(key,value[0]) for key,value in SIGNS.items()]:
    baseline = tile[1] * 16 + (12 if key == "entry" else 16)
    c.coords(self.items[key], ((tile[0] + .5 + WIDE.get(key, 0) / 2) * 16 - cx) * s, (baseline - cy) * s)
-   c.itemconfigure(self.items[key],state='hidden' if a.outdoors else 'normal')
+   c.itemconfigure(self.items[key],state='hidden' if a.outdoors or a.in_chamber or a._in_den() else 'normal')
   shown = "normal" if a.cave_story["trail_search"] and not a.outdoors else "hidden"
   x, y = SEALED_STAIR
   c.coords(self.stair_item, ((x + .5) * TILE - cx) * s, ((y + 1) * TILE - cy) * s)
@@ -184,8 +186,9 @@ class CaveStory:
   if a.boss_cleared:
    lines=[DialogueLine(MINER_NAME,"The shaking has stopped. You drove it off! There's an old survey opening beyond the blue seam. It should lead outside.")]
   elif a.cave_story["trail_search"]:
-   lines = [DialogueLine(MINER_NAME, "I heard boots on the old stair. Then that purple glyph lit up and sealed the arch."),
-            DialogueLine(MINER_NAME, "Hear that scraping? Shalehorn's still guarding the blue seam. The shrine will see you right if you're going through.")]
+   lines = [DialogueLine(MINER_NAME, "Your friend took the stair on the right. That purple light shut him in."),
+            DialogueLine(MINER_NAME, "The stair runs over Shalehorn's chamber. You can get underneath by the gate."),
+            DialogueLine(MINER_NAME, "Use the shrine first. When he dips his horns, brace yourself.")]
   else:
    lines=[DialogueLine(MINER_NAME,"Don't go through that door unprepared. We uncovered a blue rock, and Shalehorn came straight for it."),
           DialogueLine(MINER_NAME,"It guards that stone. Anyone who gets near it is attacked. Its digging and charges are tearing the cave apart."),
@@ -195,6 +198,10 @@ class CaveStory:
 
  def maybe_warn(self):
   a=self.app
+  if a.cave_story["trail_search"] and not a.outdoors and not a.in_chamber and not a.boss_cleared:
+   x, y = a._world_tile()
+   if 41 <= x <= 48 and 5 <= y <= 11:
+    self.play_scrape()
   if (not a.outdoors and not a.in_chamber and not a.cave_story["trail_search"]
       and not a.cave_story['miner_warned'] and a.x/16>=45 and a.y/16<=10):
    self.warning();return True
@@ -219,7 +226,19 @@ class CaveStory:
   key = sign_at(tile)
   if key is None:return False
   if key not in a.cave_story['inspected']:a.cave_story['inspected'].append(key)
-  a.dialogue.show([DialogueLine('Retri',SIGNS[key][2],thought=True)])
+  if key == "survey_sheet" and a.cave_story["trail_search"]:
+   a.dialogue.show([
+    DialogueLine("", "The paper's folded in quarters. A charcoal sketch of the stair beside the blue seam."),
+    DialogueLine("", "In the margin, in Temur's hand, \"Father's copy has one more line. Check the stone.\""),
+    DialogueLine("Retri", "He folds everything that way. Even his lunch.", thought=True),
+   ])
+  elif key in WARNINGS:
+   text = SIGNS[key][2]
+   if key == "drift_rope" and a.lower_workings.stage in ("rescued", "complete"):
+    text = "A stroke through the four tallies. Underneath, in the same chalk, 'All up.'"
+   a.dialogue.show([DialogueLine("", text)])
+  else:
+   a.dialogue.show([DialogueLine('Retri',SIGNS[key][2],thought=True)])
   return True
 
  def begin_seal_pulse(self):
@@ -254,7 +273,10 @@ class CaveStory:
   self.app.dialogue.show(
    [
     DialogueLine("Retri", "I think it says, ‘May the spirit of the mountain sleep.’", thought=True),
-    DialogueLine("Retri", "Fresh cuts cross the old carving. There's a charcoal smear beside the stair. Temur must have copied the seal.", thought=True),
+    DialogueLine("Retri", "The letters are worn smooth. These cuts still have stone dust in them.", thought=True),
+    DialogueLine("Retri", "Right through the last line. Just where Temur marked his sketch."
+                 if "survey_sheet" in self.app.cave_story["inspected"] else
+                 "Charcoal on the edge. Temur got a rubbing before the stair sealed.", thought=True),
    ],
    on_complete=self.hide_closeup,
   )
@@ -364,8 +386,9 @@ class CaveStory:
   a.dialogue.show([
    DialogueLine("Larvel", "You hurt? I heard the roof come down. Larvel. I work this seam."),
    DialogueLine("Retri", "I'm fine. Did you see someone carrying folded papers?"),
-   DialogueLine("Larvel", "Aye. Took the lower workings. I'll check the side drift for the rest of my crew."),
-   DialogueLine("Retri", "Thanks. I'll find Temur."),
+   DialogueLine("Larvel", "Aye. Left a sheet in the survey nook. Follow the rails to the blue seam."),
+   DialogueLine("Larvel", "I'm off to the side drift for my crew. Keep clear of the red signs."),
+   DialogueLine("Retri", "If you see him, tell him I've lit the lamp."),
   ], on_complete=lambda: self._walk_away("larvel", INTRO_STOP, self._larvel_leaves))
 
  def _larvel_leaves(self, now):
@@ -378,7 +401,7 @@ class CaveStory:
   item, _, faces = a.dialogue_actors["temur"]
   a.dialogue_actors["temur"] = (item, INTRO_STOP, faces)
   a.direction = "right"
-  self.offer_temur(after_collapse=True)
+  self.meet_temur(after_collapse=True)
 
  def place_hollow_temur(self):
   a = self.app
@@ -386,6 +409,13 @@ class CaveStory:
   item, _, faces = a.dialogue_actors["temur"]
   a.dialogue_actors["temur"] = (item, HOLLOW_TEMUR, faces)
   a.canvas.itemconfigure(item, image=faces["right"])
+
+ @property
+ def fallen_temur(self):
+  # Turn the battle pose to face Retri at the foot of the ledge.
+  if not hasattr(self, "_fallen_temur"):
+   self._fallen_temur = self.app.battle.temur_fainted.subsample(-1, 1)
+  return self._fallen_temur
 
  def rescue_temur(self):
   """Only the trail opening leaves Retri searching after the boss."""
@@ -398,22 +428,6 @@ class CaveStory:
   a.held_direction = None
   a.direction = "up"
   a._update_world()
-  # Flat on the ground with his head toward Retri: beard, spilled ponytail, a corner of paper in the fist.
-  palette = dict(zip("BCGHLYbfhklnorstw", (
-   "5058a8 e0d8bc ffe888 514052 936157 f8bb30 303878 f8c088 282033 "
-   "181420 8098d0 b0b8d8 984828 602830 c86838 8c4438 fff8dc").split()))
-  sprite = tk.PhotoImage(master=a.root, width=36, height=16)
-  rows = (
-   "..............kkkkkk........", "............kkHLHHLLkk......", "..kkkk.kkkkkHhHHHHLLHhk.....",
-   ".kYwCCkbkBlkHLfsffsHLHHk....", "kookCnbBYBBkLHffkffHHLHkk...", "kkrnkbbBYBBkHLffkfffHHkkkk..",
-   "kYwwCkbBGBBkLtffffffHhYLHhk.", "kookCnbbYBBkLtffffffHhYHLHhk", "kkrnkkbbYBbkHLffkfffHhkhHhhk",
-   ".kkkkkkkkbbkLHffkffHhhk.khhk", ".....kwwwfskkHHfsfsHhhk..kk.", ".....kCCwookkkhhHHhhkk......",
-   "......kkkkk...kkkkkk........")
-  for y,row in enumerate(rows,2):
-   for x,ink in enumerate(row):
-    if ink != ".":
-     sprite.put("#"+palette[ink], (x,y))
-  self.fallen_temur = sprite.zoom(SPRITE_SCALE)
   a.canvas.itemconfigure(a.temur_item, image=self.fallen_temur, state="normal")
   a.canvas.itemconfigure(a.cave_objective, text="Help Temur")
   a.dialogue.show([
@@ -497,20 +511,24 @@ class CaveStory:
    DialogueLine("Retri", "Easy. Hold on to my arm."),
    DialogueLine("Temur", "...Did I get dust on the rubbing?"),
    DialogueLine("Retri", "It's fine. You got the whole mountain on you, though."),
-   DialogueLine("Temur", "I got as far as the blue stone. Then the floor came up under me."),
+   DialogueLine("Temur", "I was on the ledge above you. The stair sealed up behind me."),
    DialogueLine("Retri", "You said you'd be quick."),
    DialogueLine("Temur", "I was. Getting back took a little longer."),
-   DialogueLine("Temur", "I can walk. Room for one more?"),
-  ], on_complete=self.open_choice)
+   DialogueLine("", "He opens the rubbing. Three deep slashes run through the last line of the prayer."),
+   DialogueLine("Retri", "I saw those cuts. They were fresh." if "corrupted_seal" in a.cave_story["inspected"]
+                else "Did the quake do that?"),
+   DialogueLine("Temur", "Each one stops at the same letter. I need to show Father."),
+   DialogueLine("Retri", "Windehus, then. I still owe the miller a bag of bearings."),
+  ], on_complete=self.temur_joins)
 
- def offer_temur(self, after_collapse=False):
+ def meet_temur(self, after_collapse=False):
+  """Temur, wherever he has turned up. He comes along: this is as much his story as Retri's."""
   a = self.app
   a.screen = "game"
   a.temur_story = "offering"
   a._update_world()
   if a.cave_story["trail_search"] and a.boss_cleared:
-   a.dialogue.show([DialogueLine("Temur", "Papers packed. Ready to head out together?")],
-                   on_complete=self.open_choice)
+   a.dialogue.show([DialogueLine("Temur", "Papers packed. Let's head out together.")], on_complete=self.temur_joins)
    return
   if after_collapse:
    lines = [
@@ -520,68 +538,27 @@ class CaveStory:
    ]
   elif a.boss_cleared:
    lines = [
-    DialogueLine("Temur", "The miner says you drove Shalehorn off. Mind if I come with you?"),
+    DialogueLine("Temur", "The miner says you drove Shalehorn off. I'm coming with you."),
    ]
   else:
    lines = [
     DialogueLine("Temur", "I felt the cave-in. Are you looking for the miners too?"),
     DialogueLine("Retri", "Yes. And another way outside."),
    ]
-  lines.append(DialogueLine("Temur", "I'm Temur. Want to travel together?"))
-  a.dialogue.show(lines, on_complete=self.open_choice)
+  lines.append(DialogueLine("Temur", "I'm Temur. Two of us stand a better chance than one."))
+  a.dialogue.show(lines, on_complete=self.temur_joins)
 
- def open_choice(self):
-  self.app.screen = "temur_choice"
-  self.choice = 0
-  self.draw_choice()
-
- def draw_choice(self):
-  self.app.dialogue.draw_choice(RECRUIT_OPTIONS, self.choice)
-
- def navigate_choice(self, direction):
-  if direction in ("up", "down"):
-   choice = 0 if direction == "up" else 1
-   if choice != self.choice:
-    self.choice = choice
-    self.draw_choice()
-
- def click_choice(self, x, y):
-  if 300 <= x <= 660 and 411 <= y < 495:
-   self.choice = min(1, int((y - 411) // 42))
-   self.confirm_choice()
-
- def confirm_choice(self):
+ def temur_joins(self):
   a = self.app
-  a.dialogue.clear()
-  a.screen = "game"
   rescue = a.cave_story["trail_search"] and a.boss_cleared
-  if rescue and self.choice != 0:
-   a.temur_story = "waiting"
-   a._update_world()
-   a.dialogue.show([
-    DialogueLine("Retri", "Catch your breath. I'll go on ahead."),
-    DialogueLine("Temur", "I'll be here by the blue stone if you need me."),
-   ], on_complete=self._finish_opening)
-   return
-  if self.choice == 0:
-   a.temur_story = "joined"
-   a.stage.join("Temur", a.temur_tile, "right" if a.temur_tile[0] < a._world_tile()[0] else "left",
-                lambda: a._recruit(member("Temur", TEMUR)))
-   a.dialogue.show([
-    DialogueLine("Retri", "Together this time. Let's take a look at that blue stone." if rescue
-                 else "I'm Retri. Let's find a way out."),
-    DialogueLine("", "Temur joined the party!"),
-   ], on_complete=self._finish_opening)
-  else:
-   a.dialogue.show([
-    DialogueLine("Retri", "Thanks, but I'll go on alone."),
-    DialogueLine("Temur", "Fair enough. If you make it to Sunrest, look for me there."),
-   ], on_complete=self.temur_departs)
-
- def temur_departs(self):
-  a = self.app
-  a.temur_story = "departing"
-  self._walk_away("temur", a.temur_tile, self._temur_leaves)
+  a.temur_story = "joined"
+  a.stage.join("Temur", a.temur_tile, "right" if a.temur_tile[0] < a._world_tile()[0] else "left",
+               lambda: a._recruit(member("Temur", TEMUR)))
+  a.dialogue.show([
+   DialogueLine("Retri", "Together this time. Let's take a look at that blue stone." if rescue
+                else "I'm Retri. Let's find a way out."),
+   DialogueLine("", "Temur joined the party!"),
+  ], on_complete=self._finish_opening)
 
  def _walk_away(self, actor, start, on_complete):
   beats = []
@@ -592,12 +569,6 @@ class CaveStory:
   exit_y = max(13, math.ceil((cy + 180 + TILE / 2) / TILE))
   beats.append(((10, exit_y), "down", (exit_y - 7) * .20))
   self._start_walk(actor, start, tuple(beats), on_complete)
-
- def _temur_leaves(self, now):
-  a = self.app
-  a.temur_story = "declined"
-  a.canvas.itemconfigure(a.temur_item, state="hidden")
-  self._finish_opening()
 
  def _finish_opening(self):
   a = self.app

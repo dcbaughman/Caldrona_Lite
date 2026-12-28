@@ -123,6 +123,14 @@ class SupportTests(unittest.TestCase):
         apply_supply("Potion", high)
         self.assertEqual((low["hp"], high["hp"]), (31, 1 + high["max_hp"] // 5))
 
+    def test_a_greater_potion_is_no_better_than_the_saints_best_at_the_tomb_and_past_it(self):
+        for level in (25, 30, 34):
+            who = person(None, level, "Temur")
+            who["hp"], most = 1, stat_value(who, "max_hp")
+            apply_supply("Greater Potion", who)
+            self.assertGreater((who["hp"] - 1) / most, .3)
+            self.assertLess((who["hp"] - 1) / most, self._healed("Saint", "saint_restoration", level) + .1)
+
     def test_setting_something_up_is_quicker_than_a_blow(self):
         ranks = {move.id: move.action_rank for job in KITS for move in kit_for(job)}
         for move in ("seer_foretell", "weaver_read_the_strand", "weaver_black_thread", "corsair_bearing",

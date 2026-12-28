@@ -20,6 +20,7 @@ import sys
 import pygame
 
 import prepare_seren
+from fallen_poses import companion
 from prepare_party_portraits import small
 
 ROOT = Path(__file__).resolve().parent / "assets"
@@ -67,11 +68,13 @@ def pieces(name):
     poses = pygame.Surface((32, 20 * 32), pygame.SRCALPHA)
     poses.blit(load("battle/party-profiles/poses.png"), (0, 0), (RETRI_COLUMNS[job] * 32, 0, 32, 20 * 32))
     profile, sword, layers, motion = (battle(folder) for folder in ("party-profiles", "sword-layers", "equipment-layers", "player-motion"))
+    companion(profile, name, job, look["cloth"])
+    companion(cells(poses, (32, 32), look), name, job, look["cloth"])
     mid, tiny = small(load(f"portraits/cast/{name}.png"), look["face"])
     return {
         f"field-cast/{name}-{job}.png": load(f"field-cast/{name}.png"),
         f"battle/party-profiles/{name}-{job}.png": profile, f"battle/party-profiles/{name}-unbound.png": profile,
-        f"battle/party-profiles/{name}-poses.png": cells(poses, (32, 32), look),
+        f"battle/party-profiles/{name}-poses.png": poses,
         f"battle/sword-layers/{name}-{job}.png": sword, f"battle/sword-layers/{name}.png": sword,
         f"battle/equipment-layers/{name}-{job}.png": layers, f"battle/equipment-layers/{name}.png": layers,
         f"battle/player-motion/{name}-{job}.png": motion, f"battle/player-motion/{name}-unbound.png": motion,

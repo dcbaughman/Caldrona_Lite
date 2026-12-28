@@ -44,7 +44,7 @@ class WoodsMapTests(unittest.TestCase):
         self.assertEqual(len(WOODS_MAP), H)
         for row in WOODS_MAP:
             self.assertEqual(len(row), W)
-            self.assertLessEqual(set(row), set("T=F-S."))
+            self.assertLessEqual(set(row), set("T=F-S.:GP,"))
 
     def test_the_party_never_meets_a_wall_it_cannot_see(self):
         floor = GrasslandInstance().floor
@@ -56,12 +56,12 @@ class WoodsMapTests(unittest.TestCase):
         for x in range(W):
             self.assertIn((x, H - 1), WOODS | RIVER)
         for y in range(CLIFFS, H):
-            self.assertIn((0, y), WOODS | RIVER)
+            self.assertIn((0, y), WOODS | RIVER | woods.WEST_UNDER_TREES)
             self.assertIn((W - 1, y), WOODS | TRAIL_UNDER_TREES)
 
     def test_the_woods_leave_no_dead_end_pockets(self):
         floor = GrasslandInstance().floor
-        for tile in floor - set(TRAIL_INSIDE):               # (the trail on into the East Woods is no pocket)
+        for tile in floor - set(TRAIL_INSIDE) - set(woods.WEST_INSIDE):    # (the ways out, east and west, are no pockets)
             if any(step in WOODS for step in beside(tile)):
                 walled = [step for step in beside(tile) if step not in floor]
                 self.assertLess(len(walled), 3, f"{tile} is a pocket in the woods")
@@ -78,7 +78,7 @@ class WoodsMapTests(unittest.TestCase):
 
     def test_all_the_open_field_is_still_one_piece(self):
         floor = GrasslandInstance().floor
-        self.assertEqual(BLOCKED & floor, set(TRAIL_INSIDE))    # only through the fence, once it opens
+        self.assertEqual(BLOCKED & floor, set(TRAIL_INSIDE) | set(woods.WEST_INSIDE))    # only through the fence, and the old gate
         self.assertEqual(floor - reach((GATE[0], GATE[1] + 1), floor), set())
         for tile in ((11, 15), (18, 30), (26, 37), (21, 30), (45, 26), (48, 8)):
             if tile not in DEEP_WATER:
@@ -101,6 +101,19 @@ class WoodsMapTests(unittest.TestCase):
         self.assertIn((x, y + 1), WOODS)                             # so there is no way round it
         self.assertNotIn(WAYSTONE, floor)
         self.assertLessEqual(max(abs(WAYSTONE[0] - fork[0]), abs(WAYSTONE[1] - fork[1])), 1)
+
+    def test_the_drovers_road_leaves_the_field_by_a_gate_with_no_way_round_it(self):
+        floor = GrasslandInstance().floor
+        x, y = woods.WEST_GATE
+        self.assertTrue(woods.TRACK_WEST <= floor)
+        self.assertIn((x + 1, y), woods.TRACK_WEST | set(ROAD))
+        self.assertEqual(woods.WEST_INSIDE, ((x, y), (x - 1, y)))
+        self.assertEqual(woods.DROVERS_WEST, (x - 2, y))
+        self.assertEqual(woods.WEST_PILLARS, {(x, y - 1), (x, y + 1)})
+        shut = floor - {woods.WEST_GATE}
+        self.assertNotIn((x - 1, y), reach((GATE[0], GATE[1] + 1), shut))
+        for pillar in woods.WEST_PILLARS:                            # and trees beyond both its posts
+            self.assertNotIn(pillar, floor)
 
     def test_any_mark_can_be_taken_off_the_map_to_open_the_way(self):
         opened = [row.replace("F", "=").replace("-", "=").replace("S", ".") for row in WOODS_MAP]
@@ -138,7 +151,7 @@ class WoodsLookTests(unittest.TestCase):
 
     def test_nothing_solid_stands_where_the_party_walks(self):
         floor = GrasslandInstance().floor
-        for tile in floor - TRAIL - set(TRAIL_INSIDE):
+        for tile in floor - TRAIL - set(TRAIL_INSIDE) - woods.TRACK_WEST - set(woods.WEST_INSIDE):
             # Only the trees' soft shade reaches the open ground; never a needle or a trunk.
             self.assertLess(max(tile_alpha(self.cover, tile)), 128, tile)
 

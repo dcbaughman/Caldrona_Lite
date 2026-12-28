@@ -34,9 +34,10 @@ class RoomLayoutTests(unittest.TestCase):
         return floor, seen
 
     def test_the_inn_the_three_shops_and_the_mill_open(self):
-        self.assertEqual(set(r.ROOMS), {"inn", "inn-upstairs", "weapons", "armour", "goods", "mill"})
+        self.assertEqual(set(r.ROOMS), {"inn", "inn-upstairs", "weapons", "armour", "goods", "mill", "house-red", "roost"})
         entrances = r.entrances(self.town_sizes)
-        self.assertEqual(sorted(entrances.values()), sorted(name for name, room in r.ROOMS.items() if not room.above))
+        # One tile of doorway each, and two for The Roost, whose door a bird goes in at.
+        self.assertEqual(sorted(entrances.values()), sorted([name for name, room in r.ROOMS.items() if not room.above] + ["roost"]))
         town_floor = windehus.floor(self.town_sizes)
         for door, name in entrances.items():
             # The door is part of its building, faced from open street below it.

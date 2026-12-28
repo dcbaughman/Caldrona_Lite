@@ -4,7 +4,7 @@ Once Larvel's crew is out of the Lower Workings, Rando has something to ask by t
 Larvel walks in on it wanting to ask the same thing. The party picks. Whoever is left stays at the inn, and
 will trade places with his brother whenever he's asked.
 
-What each brings, whatever path he is on:
+Neither is bound to a stone when he joins. What each brings, whatever path he takes:
     Rando     battle: Put a Word In (research.SIGNATURES). field: Merren's prices come down, and people in
               Windehus have something put by for him (townsfolk.FOR_RANDO)
     Larvel    battle: Shore Up. field: he can dig the seams in the old mine that nobody else can (ore_seams.py)
@@ -12,10 +12,9 @@ What each brings, whatever path he is on:
     cave_story: brothers_asked, once they have; brother_home, whoever has been along and gone back, as he was
 """
 import windehus_rooms
-from classes import NOKTAKORO, SENBRANKA
 from equipment import available_count, stat_value
 from recruits import enlist, own_what_is_worn, welcome
-from stats import LARVEL as LARVEL_STATS, RANDO as RANDO_STATS, grow
+from stats import KNACK, LARVEL as LARVEL_STATS, RANDO as RANDO_STATS, grow
 
 RANDO, LARVEL = "Rando", "Larvel"
 OTHER = {RANDO: LARVEL, LARVEL: RANDO}
@@ -25,7 +24,6 @@ DOORWAY = (9, 11)
 # Where the party stands to hear it, in field order. The way up from the door is left clear.
 MARKS = (((8, 7), "up"), ((7, 7), "up"), ((7, 6), "right"))
 STATS = {RANDO: RANDO_STATS, LARVEL: LARVEL_STATS}
-PATH = {RANDO: ("Sollers", NOKTAKORO), LARVEL: ("Warden", SENBRANKA)}
 GEAR = {RANDO: {"weapon": "steel_dirk", "armor": "leather_vest", "accessory": "lucky_charm"},
         LARVEL: {"weapon": "crowsbeak_watch_hammer", "armor": "cinder_coat"}}
 DISCOUNT = 15                   # percent off Merren's prices with Rando there to do the talking
@@ -246,7 +244,7 @@ class Brothers:
                 tx, ty, text=words, anchor="nw", fill=colour, font=d.font(size, bold), tags=d.TAG, **k)
             text(x + 176, y + 26, name.upper(), "#f7d58c" if chosen else "#ffffff", 27, True)
             text(x + 176, y + 62, title, "#80eaf5", 20)
-            text(x + 176, y + 92, PATH[name][0], "#c9cfdd", 18)
+            text(x + 176, y + 92, KNACK[name], "#c9cfdd", 18)
             for n, line in enumerate(field):
                 text(x + 26, y + 176 + n * 25, line, "#ffffff", 17)
             text(x + 26, y + 238, move, "#f7d58c", 18, True)
@@ -295,7 +293,7 @@ class Brothers:
 
     # --- who is in the party ------------------------------------------------------------------------------------
     def _fresh(self, name):
-        return enlist(self.app.party, name, STATS[name], *PATH[name], GEAR[name])
+        return enlist(self.app.party, name, STATS[name], GEAR[name])
 
     def recruit(self, name):
         """He joins, and his things with him."""

@@ -25,7 +25,7 @@ TILE_SECONDS = .42                   # an unhurried patrol
 TURN_SECONDS = 1.8                   # how long he stands at each end of his beat
 LOOK_SECONDS = 1.2                   # and at the trail's mouth, looking down it
 DRAG_SECONDS = 1.1                   # the fence is heavier than it looks
-NAME = "Sentry"
+NAME = "Hans"
 # Where he stands once the trail is open, beside its mouth: the north side, or the south if the
 # party is standing there when he opens it.
 POSTS = (((53, 17), "down"), ((53, 19), "up"))
@@ -33,7 +33,7 @@ FENCE_ART = Path(__file__).resolve().parent / "assets" / "woods"
 OPENING = (
     (NAME, "Same answer as before. East trail's closed by order of the Windehus watch."),
     ("Temur", "My father sent us\u2014the miller. We're the ones who cleared the waterway under town."),
-    ("", "The sentry eyes them both, then softens a fraction."),
+    ("", "Hans eyes them both, then softens a fraction."),
     (NAME, "Word came down from the square an hour ago. Half the town's standing round the well like they've never seen clean water before."),
     ("Rando", "That was us. Well, it was them. I've been very supportive."),
     ("Larvel", "Whoever nailed this fence up wants telling about bracing."),
@@ -48,7 +48,7 @@ OPENING = (
     (NAME, "Whatever's under that tarp, it had the watch jittery enough to nail this fence up in the first place."),
 )
 OPENED = (
-    ("", "The sentry unhooks the bar and drags the fence rail clear of the trail mouth."),
+    ("", "Hans unhooks the bar and drags the fence rail clear of the trail mouth."),
     (NAME, "Trail's open. If you run into whoever's poling that boat, don't wait for the watch to come bail you out."),
     ("Temur", "We won't. Come on, Retri\u2014let's see how far upriver they got."),
 )

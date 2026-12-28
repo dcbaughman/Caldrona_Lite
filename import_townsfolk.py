@@ -367,8 +367,11 @@ PORTRAIT_PROMPT = (
 PLACES = {"innkeep": "by the stairs in the inn", "bartender": "behind the bar in the inn", "smith": "behind the counter at the weaponsmith's",
           "shopkeeper_f": "behind the counter at the armourer's", "shopkeeper_m": "behind the counter in General Goods",
           "quest_giver": "on the square, by the well", "greengrocer": "by the red stall", "cheesemonger": "by the blue stall", "neighbour": "at the well", "elder": "beside the bench on the square",
-           "baker": "by her flour sacks, on the bakery's step", "child": "watching the sheep-birds through the fence",
-          "fenn": "at his bench on the towpath, across from the port's steam crane"}
+          "baker": "between her oven and her table, in the inn's yard", "child": "watching the sheep-birds through the fence",
+          "shepherd": "between the south road and the sheep-bird pen", "seamstress": "outside the cottage on the ridge",
+          "millhand": "on the lane by the windmill", "fiddler": "beside the tables on the right in the inn",
+          "fenn": "at his bench on the towpath, across from the port's steam crane",
+          "emeric": "in the red house on the mill ridge, and on the west road, riding"}
 
 
 def reference(folder=PEOPLE, cast=ROOT / "field-cast"):
@@ -391,6 +394,23 @@ AS_HARL = {(146, 118, 114): (78, 78, 94), (98, 76, 80): (52, 52, 66), (60, 48, 5
            (208, 196, 170): (116, 74, 46), (246, 238, 220): (146, 96, 58), (224, 216, 188): (146, 96, 58), (176, 184, 216): (88, 54, 38)}
 
 
+# Emeric until emeric.png comes in: Orrin's sheet, with the hat and the cloak maroon and the silver hair gone dark.
+AS_EMERIC = {(124, 164, 222): (206, 96, 96), (56, 86, 150): (150, 44, 58), (34, 50, 98): (106, 30, 44), (20, 28, 56): (60, 18, 30),
+             (168, 164, 188): (118, 112, 124), (110, 107, 130): (72, 62, 70), (60, 58, 76): (44, 36, 44)}
+
+
+def rider_stand_in(cast=ROOT / "field-cast"):
+    """Write emeric-stand-in.png. Bringing in an emeric.png of his own puts it out of a job."""
+    out = pygame.image.load(str(cast / "quest_giver.png")).copy()
+    for y in range(out.get_height()):
+        for x in range(out.get_width()):
+            r, g, b, a = out.get_at((x, y))
+            if a:
+                out.set_at((x, y), (*AS_EMERIC.get((r, g, b), (r, g, b)), a))
+    pygame.image.save(out, str(cast / "emeric-stand-in.png"))
+    return out
+
+
 def stand_in(cast=ROOT / "field-cast"):
     """Write smith-stand-in.png. Bringing in a smith.png of his own puts it out of a job."""
     art = pygame.image.load(str(cast / "bartender.png"))
@@ -410,8 +430,9 @@ def stand_in(cast=ROOT / "field-cast"):
 
 def brief(folder=PEOPLE):
     lines = ["# People for Windehus", "",
-             f"{len(townsfolk.PEOPLE)} people have a place in town or on the road out of it, a reason to be there and things to say. Nobody appears until their "
-             "picture is in the game, so they can come one at a time, in any order. Those marked *in the game* already have a sprite.", "",
+             f"{len(townsfolk.PEOPLE)} people live in town or work along the road. Their field sheets are in "
+             "`assets/field-cast` and dialogue portraits in `assets/portraits/cast`. Each pair uses the same key.", "",
+             "Edit `prepare_field_cast.py` to change a hand-drawn walk cycle. To import replacement art from outside the game, follow these steps.", "",
              "1. In your generator, attach `style-reference.png` from this folder and paste a sprite prompt from below.",
              "2. Save the result in this folder under the name given, such as `smith.png`.",
              "3. From the project folder, run `.venv-py312\\Scripts\\python.exe import_townsfolk.py`, then look at `preview.png` here. "
@@ -444,7 +465,8 @@ def main(args):
         return
     if "--stand-in" in args:
         stand_in()
-        print("Harl's stand-in is in", ROOT / "field-cast")
+        rider_stand_in()
+        print("Harl's and Emeric's stand-ins are in", ROOT / "field-cast")
         return
     unknown = [a for a in args if a not in townsfolk.BY_KEY]
     if unknown:
@@ -452,6 +474,9 @@ def main(args):
         return
     print("Looking in", PEOPLE)
     done = bring_in(keys=args or None)
+    if "emeric" in done:                                     # and into the saddle
+        import prepare_rider
+        prepare_rider.draw()
     print(f"{len(done)} came in. See preview.png in that folder, then reopen the game." if done else
           "Nobody new came in. Save a picture there as, say, smith.png, and run this again.")
 

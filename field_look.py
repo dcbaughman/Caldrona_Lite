@@ -12,7 +12,7 @@ import tkinter as tk
 from grassland import RIDGE, TOWN_ROAD
 from old_city import PAVED
 from river import RIVER
-from woods import BLOCKED as WOODS_BLOCKED, TRAIL
+from woods import BLOCKED as WOODS_BLOCKED, TRACK_WEST, TRAIL
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 TILE = 16
@@ -28,7 +28,7 @@ MOUNTAIN = frozenset(({(x, y) for x in range(FIELD[0]) for y in range(3)} | set(
 LAYERS = (
     ("mountain", ASSETS / "mountain" / "cover.png", _around(MOUNTAIN, 1)),
     ("old city", ASSETS / "old_city" / "ground.png", _around(PAVED, 1)),
-    ("woods", ASSETS / "woods" / "cover.png", _around(WOODS_BLOCKED, 1) | TRAIL),
+    ("woods", ASSETS / "woods" / "cover.png", _around(WOODS_BLOCKED, 1) | TRAIL | TRACK_WEST),
 )
 
 

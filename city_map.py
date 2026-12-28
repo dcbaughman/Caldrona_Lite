@@ -178,7 +178,7 @@ DRESSING = (
 STREET_LOOKS = {
     "handcart": Look(across(11, 12, 51),
                      (("", "A handcart, packed to the top, at the foot of a stair it was never going to fit up."),),
-                     (("Potion", 2), ("Ether", 1)), "SEARCH", (("", "A handcart with a chair tied on the back. They must have carried what they could."),)),
+                     (("Greater Potion", 2), ("Ether", 1)), "SEARCH", (("", "A handcart with a chair tied on the back. They must have carried what they could."),)),
     "upturned boat": Look(tuple((x, y) for x in (40, 41, 42) for y in (53, 54)),
                           (("", "A boat hauled out to be tarred. The brush is still standing in the pot."),)),
     "store shelves": Look((*across(47, 48, 41), *across(53, 54, 41)),
@@ -201,14 +201,14 @@ LAMPS = (
 
 # What each chest holds: in the houses, and then in the streets. Keys are saved, so never rename one.
 IN_CHESTS = {
-    "avenue": (("Ether", 2), ("Remedy", 2)),
+    "avenue": (("Greater Potion", 2), ("Remedy", 2)),
     "potters": (("Ember Feather", 2), ("Ember Talisman", 1)),
     "lampwrights": (("lampwrights_lantern", 1),),
 }
 CHESTS = {
     **{inside(key, (room.chest[:2],))[0]: (room.chest[2], IN_CHESTS[room.chest[2]]) for key, room in INSIDE.items() if room.chest},
-    (41, 44): ("songhouse", (("songhouse_mantle", 1), ("Ether", 2))),
-    (50, 41): ("store", (("velakantan_mail", 1), ("riverglass", 1), ("Ether", 3))),
+    (41, 44): ("songhouse", (("songhouse_mantle", 1), ("Greater Ether", 2))),
+    (50, 41): ("store", (("velakantan_mail", 1), ("riverglass", 1), ("Greater Ether", 3))),
 }
 
 

@@ -163,4 +163,26 @@ class StatusSceneTests(unittest.TestCase):
         self.scene.confirm(1);self.scene.confirm(1)
         self.assertFalse(m.statuses.has(('party',0),'silence'));self.assertEqual(m.supplies['Remedy'],0)
 
+    def test_magic_command_and_spells_gray_out_when_silenced(self):
+        p=hero();p.update(job='Seer',researched=['seer_starfall_omen','seer_lunar_drop','seer_mind_flare'])
+        m=BattleModel(ENEMIES[0],party=[p]);self.scene.start(m,0)
+        # Normal state: nothing grayed out.
+        self.scene.draw_status()
+        self.assertFalse(self.a.canvas.find_withtag('battle_silenced_command'))
+        # Silenced: top-level Magic command is grayed out.
+        m.statuses.apply(('party',0),'silence');self.scene.draw_status()
+        muted=[self.a.canvas.itemcget(i,'text') for i in self.a.canvas.find_withtag('battle_silenced_command')]
+        self.assertEqual(muted,['Magic'])
+        # Inside Magic submenu: spells + MP cost grayed out, description prefixed with Silenced.
+        self.scene.ability_menu=True;self.scene.ability_page='Magic';self.scene.selection=0
+        self.scene._describe_selection();self.scene.draw_status()
+        muted=[self.a.canvas.itemcget(i,'text') for i in self.a.canvas.find_withtag('battle_silenced_command')]
+        self.assertEqual(set(muted),{'Starfall Omen','Lunar Drop'})
+        self.assertTrue(all(self.a.canvas.itemcget(i,'fill')=='#7e7a8c'
+                            for i in self.a.canvas.find_withtag('battle_cost')))
+        self.assertTrue(m.message.startswith('Silenced'))
+        # Abilities submenu stays normal under Silence.
+        self.scene.ability_page='Abilities';self.scene.selection=0;self.scene.draw_status()
+        self.assertFalse(self.a.canvas.find_withtag('battle_silenced_command'))
+
 if __name__=='__main__':unittest.main()

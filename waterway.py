@@ -43,6 +43,7 @@ class Waterway(Underground):
         """furniture(name) gives one of the town's own barrels, crates or beds at screen scale."""
         super().__init__(app, assets / "waterway", scale, lanterns, size=(M.WIDTH, M.HEIGHT), floor=M.floor(),
                          strips=M.strips(), lamps=M.LANTERNS)
+        self.cast_dir = assets / "portraits" / "cast"
         self.lullaby = assets / "audio" / "crew-bunks.mp3"
         self.bunks_open = False
         self.furniture = furniture
@@ -200,10 +201,12 @@ class Waterway(Underground):
             show(name, not p["gang"])
         show("sumpmaw", not p["boss"], image=self.eyes[0])
         actors = a.dialogue_actors
-        if p["gang"]:
-            actors.pop("vetch", None)
-        else:
-            actors["vetch"] = self.items["vetch"], M.VETCH, self.people["vetch"]
+        for speaker, key, tile in (("vetch", "vetch", M.VETCH), ("knuck", "dreg0", M.DREGS[0]),
+                                   ("louse", "dreg1", M.DREGS[1])):
+            if p["gang"]:
+                actors.pop(speaker, None)
+            else:
+                actors[speaker] = self.items[key], tile, self.people[key]
 
     def _place(self):
         super()._place()
@@ -214,7 +217,8 @@ class Waterway(Underground):
         self.items.clear()
         self.bunks_open = False
         self.turning = self.pending = self.aftermath = self.camera = self.pan = None
-        self.app.dialogue_actors.pop("vetch", None)
+        for speaker in ("vetch", "knuck", "louse"):
+            self.app.dialogue_actors.pop(speaker, None)
 
     # --- coming and going --------------------------------------------------------------------------
     landing = (M.STAIR[0], M.STAIR[1] + 1)
@@ -388,19 +392,30 @@ class Waterway(Underground):
         a.walk_frame = 0
         a._update_world()
 
+    def _gang_portraits(self, defeated=False):
+        captain = "vetch-defeated" if defeated else "vetch"
+        for name, key in (("Vetch", captain), ("Knuck", "dreg0"), ("Louse", "dreg1")):
+            portrait = self.cast_dir / f"{key}.png"
+            if portrait.is_file():
+                self.app.dialogue.register_portrait(name, portrait)
+
     def _meet_gang(self):
+        self._gang_portraits()
         self._look_at(M.VETCH)
         self.say(("", "An orange sash hangs over a bunk. A man in moss green tips a pail of slag into the channel."),
                  ("Vetch", "Shop's shut. Buy your water up top, same as everybody."),
                  ("Retri", "You live down here. Why foul your own water?"),
                  ("Vetch", "We keep a clean cistern. Windehus pays four gold a barrel."),
                  ("Temur", "My father drinks from that well."),
-                 ("", "The Lookout lashes a toad. A red spark jumps from his clasp to its eyes."),
+                 ("Knuck", "Louse, you said nobody could get past that gate."),
+                 ("Louse", "I said nobody could get past it quiet, Knuck. I heard 'em."),
+                 ("", "Louse lashes a toad. A red spark jumps from his clasp to its eyes."),
                  ("Retri", "Let it go. You've got the whole river hauling for you."),
                  ("Vetch", "Four gold... Make it eight. And take their packs."),
                  then=lambda: self._fight("gang"))
 
     def _gang_beaten(self):
+        self._gang_portraits(defeated=True)
         self._look_at(M.VETCH)
         self.say(("Vetch", "Enough! Take the crank. Take it!"),
                  ("", item_gain_text("Sluice Crank")),
@@ -409,6 +424,7 @@ class Waterway(Underground):
                  ("Vetch", "A chip for each whip. One crack and every toad in the tunnels pulls for us."),
                  ("Temur", "And who pulls your strings, Vetch?"),
                  ("Vetch", "Before the stone, I'd split a silver six ways. Now I count the coins in my boys' pockets while they sleep."),
+                 ("Knuck", "We know, Cap. Took to sleeping on our purses."),
                  ("", "His hand closes around the glowing clasp."),
                  ("Vetch", "Take the whole run. Just let me keep my chip. And stay out of the sump."),
                  ("Retri", "What's down there?"),

@@ -108,7 +108,7 @@ class FieldRiver:
     def render(self, camera):
         a, c, s = self.app, self.app.canvas, self.scale
         cx, cy = camera
-        visible = a.outdoors and not a.in_town
+        visible = a.outdoors and not a.in_town and not a.meadow_wind.covers()      # the living grass paints the river too
         self.shown = []
         for strip in self.strips:
             (left, top, right, bottom), item, pictures = strip

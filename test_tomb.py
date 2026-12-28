@@ -342,6 +342,8 @@ class TombFieldTests(unittest.TestCase):
         self.assertIn("the mountain, dreaming", said)
         self.assertIn("The Dregs went upriver", said)
         self.assertTrue(self.tomb.progress["done"])
+        self.assertEqual(self.town.objective(), "Find the first keeper")   # and here he comes
+        a.cave_story["pallbearer_defeated"] = True
         self.assertEqual(self.town.objective(), towpath.HUSHWOOD_OBJECTIVE)
         self.assertEqual(towpath.upriver_objective(a.cave_story), towpath.HUSHWOOD_OBJECTIVE)
 
@@ -372,7 +374,7 @@ class TombFieldTests(unittest.TestCase):
         self.tomb.sync()
         for tile, (key, rewards) in M.CHESTS.items():
             for item, _ in rewards:
-                self.assertTrue(item in CATALOG or item in ("Potion", "Ether", "Remedy", "Ember Feather", "Ember Talisman"), item)
+                self.assertTrue(item in CATALOG or item in ("Potion", "Ether", "Greater Potion", "Greater Ether", "Remedy", "Ember Feather", "Ember Talisman"), item)
             self.face(tile)
             self.assertEqual(self.tomb.hint(tile), "OPEN")
             a._activate()

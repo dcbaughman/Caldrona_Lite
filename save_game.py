@@ -8,13 +8,17 @@ from pathlib import Path
 import tempfile
 from crescendo import MAX_CHARGE, choices_for
 from classes import JOBS
+from cave_story import SIGNS
 from stats import PARTY_NAMES
 from depths import DEN_CHESTS
 from old_city import CHEST_IDS as FIELD_CHEST_IDS
 from lower_workings import PAGES, RUBBINGS, STAGES
 import tomb_map
 import city_map
+import drovers_map
+import mill_road_map
 import river_key
+import roost
 import hushwood
 import ore_seams
 import townsfolk
@@ -36,7 +40,9 @@ STORY_FLAGS = ('well_told', 'rando_met', 'rando_page', 'merren_stranger', 'ridge
                'freight_tag', 'thorns_answered', 'red_chip_kept', 'glade_truth', 'lamp_recut',
                'gate_key', 'town_gate_open', 'culvert_gate_open', 'brothers_asked', 'merren_haggled',
                'shabti', 'river_key', 'river_door_open', 'chapel_stair_open', 'keepers_verse',
-               'pallbearer_defeated', 'colossus_defeated', 'fenn_met', 'fenn_bronze')
+               'pallbearer_defeated', 'colossus_defeated', 'fenn_met', 'fenn_bronze',
+               'stone_warning', 'rider_seen', 'rider_home', 'emeric_met',
+               'odras_flute', 'thorn_open', 'headwaters_seen')
 
 class SaveError(ValueError):
     pass
@@ -70,6 +76,12 @@ def capture(app):
     # And the sunken city, under the tomb.
     if getattr(app, 'in_town', False) and town is not None and getattr(town, 'city', None) is not None and town.city.inside:
         state['below'] = 'city'
+    # And the Drovers' Road, out west.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'drovers', None) is not None and town.drovers.inside:
+        state['below'] = 'drovers'
+    # And the Mill Road, between the fields and the town.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'road', None) is not None and town.road.inside:
+        state['below'] = 'mill_road'
     return state
 
 def validate(state):
@@ -87,7 +99,7 @@ def validate(state):
     for key in ('x','y'):
         if type(state[key]) not in (int,float) or not math.isfinite(state[key]) or not 0 <= state[key] < 10000:
             raise SaveError('Invalid save position.')
-    if 'below' in state and (state['below'] not in ('waterway', 'towpath', 'tomb', 'hushwood', 'city') or not state['outdoors']):
+    if 'below' in state and (state['below'] not in ('waterway', 'towpath', 'tomb', 'hushwood', 'city', 'drovers', 'mill_road') or not state['outdoors']):
         raise SaveError('Invalid save position.')
     if state['direction'] not in ('up','down','left','right') or state['temur_story'] not in ('waiting','joined','declined','searching'):
         raise SaveError('Invalid journey state.')
@@ -136,8 +148,7 @@ def validate(state):
         story=state['cave_story']
         if not isinstance(story,dict) or type(story.get('entrance_collapsed')) is not bool or type(story.get('miner_warned')) is not bool:
             raise SaveError('Invalid cave story progress.')
-        discoveries = ('dropped_tools', 'abandoned_cart', 'last_lantern', 'blue_ore_cart',
-                       'broken_support', 'corrupted_seal')
+        discoveries = (*SIGNS, 'corrupted_seal')
         if not isinstance(story.get('inspected'), list) or any(name not in discoveries for name in story['inspected']):
             raise SaveError('Invalid mining discoveries.')
         if type(story.get('mill_reunion', False)) is not bool:
@@ -165,6 +176,12 @@ def validate(state):
             raise SaveError('Invalid sunken city progress.')
         if 'hushwood' in story and not hushwood.valid_progress(story['hushwood']):
             raise SaveError('Invalid Hushwood progress.')
+        if 'roost' in story and not roost.valid_progress(story['roost']):
+            raise SaveError('Invalid Roost progress.')
+        if 'drovers' in story and not drovers_map.valid_progress(story['drovers']):
+            raise SaveError("Invalid Drovers' Road progress.")
+        if 'mill_road' in story and not mill_road_map.valid_progress(story['mill_road']):
+            raise SaveError('Invalid Mill Road progress.')
         if 'waterway' in story and not waterway_map.valid_progress(story['waterway']):
             raise SaveError('Invalid Old Waterway progress.')
         workings = story.get('workings')

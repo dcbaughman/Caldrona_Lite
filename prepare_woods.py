@@ -1,7 +1,8 @@
 """Draw the woods round the Sunrest fields (woods.py) as one see-through picture laid over the field.
 
     python prepare_woods.py                 writes assets/woods/cover.png, trail-fence.png and
-                                            trail-fence-open.png
+                                            trail-fence-open.png; and floor.png and pines.txt, the same
+                                            wood with its pines apart, for the ones that move (living_trees.py)
 
 The field's own tiles stay underneath; the cover holds only what stands on them, at native size
 (64 x 40 tiles), and the game zooms it by SCALE:
@@ -12,7 +13,9 @@ The field's own tiles stay underneath; the cover holds only what stands on them,
     - the shade the trees throw on the grass beside them, to the lower right like everything else;
     - the old trail east: a faint track worn into the grass, starting a little way off the road so
       it never reads as the road itself, running on under the trees into the dark;
-    - the waystone at the fork that points the way to Windehus.
+    - the waystone at the fork that points the way to Windehus;
+    - the track west from the corner of the road, as faint, and on under the trees behind the old gate there
+      (the gate is a picture of its own: prepare_drovers_gate.py).
 The watch's fence across the trail where it meets the trees, with its notice, is a picture of its
 own (trail-fence.png), so the sentry (sentry.py) can drag it aside once the trail is open: then it
 stands leaning against the trees beside the mouth (trail-fence-open.png) and the trail runs on
@@ -27,6 +30,7 @@ import random
 
 import pygame
 
+import prepare_fences
 import prepare_town_tiles as T
 import woods as M
 from river import RIVER
@@ -40,9 +44,7 @@ OUT = ROOT / "assets" / "woods"
 DEEP, FIR, MOSS = T.PINES["deep"], T.PINES["fir"], T.PINES["moss"]
 GREENS = {"deep": DEEP, "fir": FIR, "moss": MOSS}
 SHADE = (12, 18, 10)
-# The fence across the old trail is Korward's own, from the cordon round the quarry.
-FENCE_ART = Path(__file__).resolve().parent / "assets" / "grassland" / "cordon-rail.png"
-NOTICE = ((74, 56, 40), (70, 60, 56), (214, 204, 178), (168, 48, 40))   # its rim, its writing, the board, its band
+NOTICE = ((92, 70, 50), (70, 60, 56), (214, 204, 178), (168, 48, 40), (184, 172, 144))   # its rim, its writing, the board, its band, its foot
 TRACK_GAP = 2                           # grass tiles between the road and the start of the track
 BANK = 8                                # how far boughs lean out over a river bank, in px
 
@@ -53,6 +55,12 @@ def wooded(x, y):
         return wooded(x, CLIFF_ROWS)
     x, y = max(0, min(COLS - 1, x)), min(ROWS - 1, y)
     return (x, y) in M.WOODS
+
+
+def grown(x, y):
+    """Where the trees grew before anybody cut a road west through them. place_pines() goes by this, and the ones in the
+    road's way are taken out afterwards, so the rest of the wood stands as it always has."""
+    return wooded(x, y) or (max(0, x), y) in M.WEST_UNDER_TREES
 
 
 def solid_allowed(x, y):
@@ -124,8 +132,8 @@ def roof(cover, far):
     for tx, ty in M.WOODS:
         # The roof runs on over a river bank beside it; its ragged edge is at the water instead.
         # and right up to the old trail once it is under the trees, where the dark takes over.
-        open_up = not wooded(tx, ty - 1) and not bank(tx, ty - 1, (0, 1)) and (tx, ty - 1) not in M.TRAIL_UNDER_TREES
-        open_down = not wooded(tx, ty + 1) and (tx, ty + 1) not in M.TRAIL_UNDER_TREES
+        open_up = not wooded(tx, ty - 1) and not bank(tx, ty - 1, (0, 1)) and (tx, ty - 1) not in M.TRAIL_UNDER_TREES | M.WEST_UNDER_TREES
+        open_down = not wooded(tx, ty + 1) and (tx, ty + 1) not in M.TRAIL_UNDER_TREES | M.WEST_UNDER_TREES
         open_left = not wooded(tx - 1, ty) and not bank(tx - 1, ty, (1, 0))
         open_right = not wooded(tx + 1, ty) and not bank(tx + 1, ty, (-1, 0))
         for v in range(TILE):
@@ -188,11 +196,11 @@ def standing_ground():
     for ty in range(CLIFF_ROWS - 1, ROWS):
         for tx in range(COLS):
             sides = bank_reach(tx, ty) if (tx, ty) in RIVER else []
-            if not (wooded(tx, ty) or sides):
+            if not (grown(tx, ty) or sides):
                 continue
             for v in range(TILE):
                 for u in range(TILE):
-                    if sides and not wooded(tx, ty):
+                    if sides and not grown(tx, ty):
                         reach = {(-1, 0): u, (1, 0): TILE - 1 - u, (0, 1): TILE - 1 - v}
                         if min(reach[side] for side in sides) >= BANK:
                             continue
@@ -231,7 +239,7 @@ def place_pines(pool):
 
     def edge(left, foot):
         """A tree whose side faces the open field."""
-        return any(not wooded(left + c, foot - r) for c in (-1, 2) for r in range(3))
+        return any(not grown(left + c, foot - r) for c in (-1, 2) for r in range(3))
 
     for foot in range(CLIFF_ROWS + 1, ROWS + 4):
         used = set()
@@ -262,6 +270,18 @@ def place_pines(pool):
                 if done:
                     break
     return sorted(placed)
+
+
+def clear_the_road(placed, pool):
+    """The pines, without those that would stand in the road west or hang down over it."""
+    top = min((y for _, y in M.WEST_UNDER_TREES), default=ROWS) * TILE
+    wide = (max((x for x, _ in M.WEST_UNDER_TREES), default=-1) + 1) * TILE
+
+    def over(foot, left, key):
+        tree, outline = pool[key]
+        return any(left + x < wide and top + 3 <= foot - tree.get_height() + y < top + TILE - 3 for x, y in outline)
+
+    return [pine for pine in placed if not (pine[1] < wide and over(*pine))]
 
 
 def draw_pines(cover, far, placed, pool):
@@ -364,30 +384,54 @@ def trail_into_dark(cover, road, worn):
                     cover.set_at((x, y), (6, 10, 8, dark))
 
 
+def way_west(cover, road):
+    """The track from the corner of the road to the old gate, and on behind it into the dark."""
+    if not M.WEST_UNDER_TREES:
+        return
+    row = M.WEST_GATE[1]
+    end, mouth = (max(x for x, _ in M.TRACK_WEST) + 1) * TILE, M.WEST_GATE[0] * TILE
+    for x in range(end):
+        for v in range(TILE):
+            y = row * TILE + v
+            off = abs(v + .5 - 8 - wave(x, 2.6, 1.3))
+            half = 3.4 + wave(x, 4.4, .9)
+            worn = off <= half and T.noise(x, y, 54) < min(1, (end - x) / (2.2 * TILE)) and not (
+                T.noise(x // 2, y // 2, 55) > .8 or off > half - 1 and T.noise(x, y, 56) > .55)
+            if x >= mouth:
+                if worn and not cover.get_at((x, y))[3]:
+                    cover.set_at((x, y), track_colour(road, x, y, 1 - off / (half + 1)))
+                continue
+            t = 1 - x / mouth                                    # and west of it, under the boughs
+            top, bottom = 3 + wave(x, 3.1, 1.6) + T.noise(x // 2, 5, 41) * 1.5, 2.5 + wave(x, 5.2, 1.5) + T.noise(x // 2, 6, 42) * 1.5
+            if v < top or v > TILE - 1 - bottom:
+                cover.set_at((x, y), T.ramp(DEEP, needles(x, y) - (.6 if v > 8 else 0) - t * .8))
+                continue
+            dark = min(236, 96 + 136 * t + max(0, 3 - min(v - top, TILE - 1 - bottom - v)) * 30)
+            cover.set_at((x, y), T.mix(track_colour(road, x, y, .6), (6, 10, 8), dark / 255) if worn else (6, 10, 8, round(dark)))
+
+
 def trail_fence():
     """The watch's fence across the old trail where it meets the trees: a panel of Korward's own
-    cordon (the same posts and rails as the fence round the quarry), a post at either end, shut
+    cordon (prepare_fences.py, the same posts and rails as round the quarry), a post at either end, shut
     across the gap between the pines, with a notice nailed to its rails facing the road. Its shade
     falls to the lower right, on the trail. None where the map has no fence."""
     if not M.TRAIL_FENCE:
         return None
-    rail = pygame.image.load(str(FENCE_ART))
     s = T.surface(TILE, TILE)
-    s.blit(rail, (-6, 0))                              # its post at the near end, against the trail
-    s.blit(rail, (6, 0))                               # and one at the far end, under the trees
+    s.blit(prepare_fences.front(TILE, (0, 11), 0, TILE, seed=9, bare=True), (0, -5))
     # The notice: a small pale board nailed to the top rail between the posts, a red band (the
-    # watch's colour) over a line of writing, so the rails still show beneath it.
+    # watch's colour) over two lines of writing, so the rails still show either side of it.
     board = ("rrrrrr",
              "rBBBBr",
              "rppppr",
              "rwwpwr",
-             "rppppr",
+             "rpwwpr",
+             "rffffr",
              "rrrrrr")
-    ink = {"r": NOTICE[0], "B": NOTICE[3], "w": NOTICE[1], "p": NOTICE[2]}
+    ink = {"r": NOTICE[0], "B": NOTICE[3], "w": NOTICE[1], "p": NOTICE[2], "f": NOTICE[4]}
     for v, row in enumerate(board):
         for u, mark in enumerate(row):
             s.set_at((5 + u, 2 + v), ink[mark])
-    T.soft_outline(s)
     out = T.surface(TILE + 2, TILE + 2)
     for y in range(TILE):                              # its shade on the trail, to the lower right
         for x in range(TILE):
@@ -456,7 +500,8 @@ def cast_shade(cover):
                 cover.set_at((x, y), SHADE + (44,))
 
 
-def draw():
+def draw(standing=True):
+    """The cover, or without its pines what is under them."""
     pygame.init()
     cover = pygame.Surface((W, H), pygame.SRCALPHA)
     cover.fill((0, 0, 0, 0))
@@ -465,19 +510,50 @@ def draw():
     far = depth()
     track(cover, road, worn)
     trail_into_dark(cover, road, worn)
+    way_west(cover, road)
     roof(cover, far)
     river_banks(cover)
-    pool = pine_pool()
-    placed = place_pines(pool)
-    draw_pines(cover, far, placed, pool)
+    if standing:
+        pool = pine_pool()
+        draw_pines(cover, far, clear_the_road(place_pines(pool), pool), pool)
     waystone(cover)
     cast_shade(cover)
     return cover
 
 
+def floor(cover, bare, placed):
+    """The wood without its pines (bare), but with their shade: on the grass beside the wood, and round the foot of each."""
+    for y in range(H):
+        for x in range(W):
+            there = cover.get_at((x, y))
+            if bare.get_at((x, y))[3] < 255 and there[3] < 255:
+                bare.set_at((x, y), there)
+    foot_shade = set()
+    for foot, left, _ in placed:
+        for y in range(foot - 5, foot + 1):
+            for x in range(left + 9, left + 32):
+                if ((x + .5 - left - 20) / 11) ** 2 + ((y + .5 - foot + 2.4) / 2.4) ** 2 < 1 and 0 <= x < W and 0 <= y < H:
+                    foot_shade.add((x, y))
+    for x, y in foot_shade:
+        *colour, thick = bare.get_at((x, y))
+        bare.set_at((x, y), T.mix(colour, SHADE, .5) + (255,) if thick == 255 else (*SHADE, max(118, thick)))
+    return bare
+
+
+def write_down(placed, path):
+    """Where each pine stands, for whoever draws them living (living_trees.py): foot, left, tiers, green, seed."""
+    with open(path, "w", encoding="utf8", newline="\n") as pines:
+        for foot, left, (tiers, green, seed) in placed:
+            print(foot, left, tiers, green, seed, file=pines)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    pygame.image.save(draw(), str(OUT / "cover.png"))
+    cover, pool = draw(), pine_pool()
+    pygame.image.save(cover, str(OUT / "cover.png"))
+    placed = clear_the_road(place_pines(pool), pool)
+    pygame.image.save(floor(cover, draw(standing=False), placed), str(OUT / "floor.png"))
+    write_down(placed, OUT / "pines.txt")
     for name, picture in (("trail-fence", trail_fence()), ("trail-fence-open", trail_fence_open())):
         if picture is not None:
             pygame.image.save(picture, str(OUT / f"{name}.png"))

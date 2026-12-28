@@ -42,6 +42,25 @@ class CaveProgressionTests(unittest.TestCase):
   while self.a.dialogue.active:
    self.a._activate()
 
+ def test_the_survey_sketch_changes_the_seal_reading_after_a_save(self):
+  a = self.a
+  a.cave_story["trail_search"] = True
+  a.temur_story = "searching"
+  a.x, a.y, a.direction = 16.5*16, 16.5*16, "up"
+  a._update_world(force=True)
+  a._activate()
+  self.assertIn("survey_sheet", a.cave_story["inspected"])
+  self._advance_dialogue()
+  a._load_journey(validate(capture(a)))
+  a.x, a.y, a.direction = 50.5*16, 5.5*16, "up"
+  a._update_world(force=True)
+  a._activate()
+  self.assertEqual(a.screen, "seal_pulse")
+  a.mine_story.update_seal_pulse(a.mine_story.pulse_started + 2)
+  self.assertIn("marked his sketch", " ".join(line.text for line in a.dialogue.lines).replace("\n", " "))
+  self._advance_dialogue()
+  self.assertEqual(a.lower_workings.stage, "unstarted")
+
  def test_new_game_starts_on_the_opening_trail(self):
   a = self.a
   a._play_sfx = Mock()
@@ -96,41 +115,25 @@ class CaveProgressionTests(unittest.TestCase):
   self.assertTrue(a.dialogue.active)
   self.assertEqual(a.canvas.coords(a.player_item)[1], a.canvas.coords(a.temur_item)[1])
   self.assertEqual(a.canvas.itemcget(a.temur_item, "state"), "normal")
-  self._advance_dialogue()
-  self.assertEqual(a.screen, "temur_choice")
   self.assertEqual(len(a.party), 1)
-  a._activate()
   self._advance_dialogue()
-  self.assertEqual(a.temur_story, "joined")
+  self.assertEqual((a.screen, a.temur_story), ("game", "joined"))
   self.assertEqual([person["name"] for person in a.party], ["Retri", "Temur"])
 
- def test_decline_walks_offscreen_and_stays_declined_on_load(self):
-  self._start_opening()
+ def test_a_journey_that_once_left_temur_behind_has_him_back(self):
   a = self.a
-  a.mine_story.update_walk(a.mine_story.started + 2)
-  a.mine_story.update(a.mine_story.started + 2)
-  a.mine_story.update_walk(a.mine_story.started + 2)
-  self._advance_dialogue()
-  self.assertEqual(a.screen, "temur_choice")
-  a.keys.add("down")
-  self.case.tick()
-  a.keys.clear()
-  a._activate()
-  self._advance_dialogue()
-  self.assertEqual(a.temur_story, "departing")
-  a.mine_story.update_walk(a.mine_story.started + 3)
-  self.assertEqual((a.screen, a.temur_story), ("game", "declined"))
-  self.assertGreater(a.canvas.coords(a.temur_item)[1], a.canvas._value(540))
-  self.assertEqual(a.canvas.itemcget(a.temur_item, "state"), "hidden")
+  a.party[0]["level"] = 9
   self.assertEqual([person["name"] for person in a.party], ["Retri"])
-  state = capture(a)
-  a._load_journey(state)
+  a._load_journey(dict(capture(a), temur_story="declined"))
   self.assertFalse(a.dialogue.active)
-  self.assertEqual(a.temur_story, "declined")
+  self.assertEqual(a.temur_story, "joined")
+  self.assertEqual([(person["name"], person["level"]) for person in a.party], [("Retri", 9), ("Temur", 9)])
   a.x, a.y, a.direction = 9.5*16, 7.5*16, "right"
   self.assertFalse(a._interact_temur())
   a._update_world()
   self.assertEqual(a.canvas.itemcget(a.temur_item, "state"), "hidden")
+  a._load_journey(capture(a))                     # and there is only the one of him
+  self.assertEqual([person["name"] for person in a.party], ["Retri", "Temur"])
 
  def test_actor_foot_baseline_agrees_for_all_retri_and_temur_poses(self):
   a = self.a
@@ -194,8 +197,6 @@ class CaveProgressionTests(unittest.TestCase):
  def test_late_temur_recruitment_does_not_shake_a_cleared_cave(self):
   a=self.a;a.boss_cleared=True;a.x,a.y,a.direction=9.5*16,7.5*16,'right'
   self.assertTrue(a._interact_temur());self.assertEqual(a.temur_story,'offering')
-  self._advance_dialogue()
-  a._activate()
   self._advance_dialogue()
   self.assertEqual(a.screen,'game');self.assertEqual(a.temur_story,'joined')
   self.assertIn('Temur',[person['name'] for person in a.party])

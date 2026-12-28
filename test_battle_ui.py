@@ -499,10 +499,7 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertTrue(a._interact_temur())
         while a.dialogue.active:
             a._activate()
-        self.assertEqual(a.screen, "temur_choice")
-        a._activate()  # Travel with Temur.
-        while a.dialogue.active:
-            a._activate()
+        self.assertEqual((a.screen, a.temur_story), ("game", "joined"))   # he comes along, and nobody is asked
         self.assertEqual([p["name"] for p in a.party], ["Retri", "Temur"])
         self.assertFalse(a._interact_temur())
         a._begin_battle(time.monotonic())
@@ -562,9 +559,9 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertEqual(canvas.itemcget(scene.party_items[1], "image"), str(canvas._image(scene.class_poses[("Temur", "Saint", "fainted")])))
         scene.close()
 
-    def test_stone_can_be_deferred_revisited_and_opened_from_menu(self):
+    def test_stone_can_be_deferred_and_revisited_and_the_menu_only_reads_about_it(self):
         a = self.app
-        a.boss_cleared = True
+        a.boss_cleared = a.cave_story["stone_warning"] = True
         a.x, a.y, a.direction = 70.5*game.TILE, 15.5*game.TILE, "up"
         a._activate()
         self.assertEqual((a.screen, a.astral_scene.phase), ("astral", "reveal"))
@@ -579,14 +576,16 @@ class BattleIntegrationTests(unittest.TestCase):
         a.game_menu.open()
         a.game_menu.selection = 8
         a._activate()
-        self.assertEqual((a.screen, a.astral_scene.phase), ("astral", "choose"))
+        self.assertEqual((a.screen, a.astral_page), ("astral", a.sync_book))
+        for _ in range(3):
+            a._activate()
         self.assertNotIn("job", a.party[0])
 
     def test_blue_stone_requires_a_confirm_press_after_the_boss(self):
         from types import SimpleNamespace
 
         a = self.app
-        a.boss_cleared = True
+        a.boss_cleared = a.cave_story["stone_warning"] = True
         a.in_chamber = True
         a.x, a.y = 70.5 * game.TILE, 15.5 * game.TILE
         a.keys = {"up"}
@@ -622,7 +621,10 @@ class BattleIntegrationTests(unittest.TestCase):
         ox, oy = a.outer_door
         a.x, a.y, a.direction = (ox + .5) * game.TILE, (oy + 1.5) * game.TILE, "up"
         a._activate()
-        self.assertTrue(a.dialogue.active and a.boss_intro)
+        self.assertEqual(a.screen, "shalehorn_intro")
+        self.assertTrue(a.boss_intro)
+        intro = a.shalehorn_intro
+        intro.update(intro.started + 1.33)
         self.assertEqual(len(a.shalehorn_footprint), 4)
         self.assertEqual(a.shalehorn_world_image.width(), 2 * game.TILE * game.SCALE)
         self.assertEqual(a.canvas.itemcget(a.shalehorn_world_item, "state"), "normal")
@@ -630,10 +632,13 @@ class BattleIntegrationTests(unittest.TestCase):
                             for tile in a.shalehorn_footprint))
         self.assertNotEqual(a.shalehorn_shake, (0, 0))
         position, shaken_camera = (a.x, a.y), a.world_camera
-        a._update_shalehorn_shake(a.shalehorn_shake_started + 1)
+        intro.update(intro.started + 2.2)
         self.assertEqual(a.shalehorn_shake, (0, 0))
         self.assertNotEqual(a.world_camera, shaken_camera)
         self.assertEqual((a.x, a.y), position)
+        a._activate()
+        self.assertTrue(a.dialogue.active)
+        self.assertFalse(a.canvas.find_withtag("hollow_fx"))
 
     def test_game_over_choices(self):
         a = self.app

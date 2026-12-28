@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import Caldrona_Lite as game
-from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply
+from consumables import RARE_SUPPLIES, SECOND_STAGE, SUPPLIES, apply_supply, supply_names
 from display_settings import DisplayConfig
 from item_slots import BLACK, GOLD, GLINT_TAG, SLOT_TAG, SlotGlint, draw_item_slot
 from items import supply_icon
@@ -34,6 +34,31 @@ class CatalogTests(unittest.TestCase):
         member = {"name": "Retri", "hp": 40, "max_hp": 60}
         self.assertTrue(apply_supply("Potion", member)[0])
         self.assertEqual(member["hp"], min(60, 40 + POTION_HEAL))
+
+    def test_the_second_stage_bottles_fill_more(self):
+        self.assertEqual(SECOND_STAGE, ("Greater Potion", "Greater Ether"))
+        for name, plain, was, key in (("Greater Potion", "Potion", 10, "hp"), ("Greater Ether", "Ether", 1, "mp")):
+            filled = []
+            for bottle in (plain, name):
+                who = {"name": "Retri", "hp": 10, "max_hp": 252, "mp": 1, "max_mp": 44}
+                self.assertTrue(apply_supply(bottle, who)[0])
+                filled.append(who[key] - was)
+            self.assertGreaterEqual(filled[1], filled[0] * 2, name)
+            self.assertGreater(SUPPLIES[name][0], SUPPLIES[plain][0] * 2)
+            self.assertNotEqual(supply_icon(name), supply_icon(plain))
+        for most, got in ((172, 100), (252, 100), (390, 130)):              # a hundred, or a third
+            who = {"name": "Temur", "hp": 1, "max_hp": most}
+            self.assertEqual(apply_supply("Greater Potion", who), (True, f"Temur recovered {got} HP."))
+        full = {"name": "Retri", "hp": 60, "max_hp": 60, "mp": 30, "max_mp": 44}
+        self.assertEqual(apply_supply("Greater Potion", full), (False, "Retri already has full HP."))
+        self.assertEqual(apply_supply("Greater Ether", full), (True, "Retri recovered 14 MP."))
+        self.assertFalse(apply_supply("Greater Potion", {"name": "Retri", "hp": 0, "max_hp": 60})[0])
+
+    def test_they_have_no_row_until_the_party_has_had_one_and_keep_it_after(self):
+        first = supply_names({"Remedy": 2})
+        self.assertFalse(set(SECOND_STAGE) & set(first))
+        self.assertEqual(supply_names({"Greater Potion": 0}), (first[0], "Greater Potion", *first[1:]))
+        self.assertEqual(supply_names(dict.fromkeys(SECOND_STAGE, 1)), (*SUPPLIES, *RARE_SUPPLIES))
 
 
 class MenuIconTests(unittest.TestCase):
@@ -115,13 +140,15 @@ class SlotFrameTests(unittest.TestCase):
         app._activate()
         wells = [item for item in app.canvas.find_withtag(SLOT_TAG)
                  if app.canvas.type(item) == "rectangle" and app.canvas.itemcget(item, "fill") == BLACK]
-        self.assertEqual(len(wells), len(SUPPLIES)+len(RARE_SUPPLIES))
-        self.assertEqual(len(menu._slot_boxes), len(SUPPLIES)+len(RARE_SUPPLIES))
+        rows = len(SUPPLIES)+len(RARE_SUPPLIES)-len(SECOND_STAGE)       # none of the stronger bottles yet, nor a word of them
+        self.assertEqual(len(wells), rows)
+        self.assertEqual(len(menu._slot_boxes), rows)
         slots = app.canvas.find_withtag(SLOT_TAG)
-        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), len(SUPPLIES)+len(RARE_SUPPLIES))
+        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), rows)
         labels = [app.canvas.itemcget(item, "text") for item in app.canvas.find_withtag(menu.TAG)
                   if app.canvas.type(item) == "text"]
         self.assertTrue(any("Ember Talisman  x0" in label for label in labels))
+        self.assertFalse(any("Greater" in label for label in labels))
         selected = menu.glint.after_id
         self.assertTrue(_after_alive(app.canvas, selected))
         menu.navigate("down", 1)

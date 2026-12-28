@@ -1,39 +1,39 @@
 {
   "version": 1,
-  "saved_at": "2026-12-26T17:11:10-06:00",
+  "saved_at": "2026-12-27T00:34:26-06:00",
   "state": {
-    "x": 408.0,
-    "y": 744.0,
-    "direction": "right",
-    "hp": 320,
-    "potions": 12,
-    "gold": 5040,
-    "level": 28,
-    "xp": 394,
+    "x": 360.0,
+    "y": 728.0,
+    "direction": "up",
+    "hp": 380,
+    "potions": 3,
+    "gold": 7696,
+    "level": 34,
+    "xp": 216,
     "party": [
       {
         "name": "Retri",
-        "max_hp": 320,
-        "max_mp": 22,
-        "strength": 35,
-        "defense": 27,
-        "magic": 17,
-        "magic_defense": 28,
-        "agility": 22,
+        "max_hp": 380,
+        "max_mp": 25,
+        "strength": 41,
+        "defense": 33,
+        "magic": 20,
+        "magic_defense": 34,
+        "agility": 25,
         "luck": 8,
         "evasion": 5,
         "accuracy": 8,
-        "hp": 320,
-        "mp": 30,
-        "level": 28,
-        "xp": 394,
+        "hp": 380,
+        "mp": 31,
+        "level": 34,
+        "xp": 216,
         "equipment": {
           "armor": "leather_vest",
-          "weapon": "shalehorn_crook",
+          "weapon": "embersteel_blade",
           "shield": "barrel_buckler",
-          "accessory": "sluice_ring"
+          "accessory": "keepers_band"
         },
-        "rp": 428,
+        "rp": 535,
         "researched": [
           "saint_vigil_strike",
           "saint_smite",
@@ -41,7 +41,8 @@
           "saint_purify",
           "saint_restoration",
           "saint_benediction",
-          "saint_sanctuary"
+          "saint_sanctuary",
+          "saint_votive_flame"
         ],
         "observations": [
           "Rock Ram",
@@ -93,7 +94,9 @@
           "Knuckle Crush",
           "Wick Lash",
           "Gilded Pounce",
-          "Seal Grip"
+          "Seal Grip",
+          "Bell-Gauntlet Slam",
+          "Red Night Gather (windup)"
         ],
         "abilities": [
           "saint_mend",
@@ -102,7 +105,8 @@
           "saint_sanctuary",
           "saint_purify",
           "saint_restoration",
-          "saint_benediction"
+          "saint_benediction",
+          "saint_votive_flame"
         ],
         "attuned_stone": "senbranka",
         "job": "Saint",
@@ -110,34 +114,35 @@
       },
       {
         "name": "Temur",
-        "max_hp": 332,
-        "max_mp": 44,
-        "strength": 36,
-        "defense": 17,
-        "magic": 40,
-        "magic_defense": 29,
-        "agility": 18,
+        "max_hp": 392,
+        "max_mp": 53,
+        "strength": 42,
+        "defense": 20,
+        "magic": 49,
+        "magic_defense": 35,
+        "agility": 21,
         "luck": 7,
         "evasion": 3,
         "accuracy": 7,
-        "hp": 352,
-        "mp": 44,
-        "level": 26,
-        "xp": 684,
+        "hp": 412,
+        "mp": 53,
+        "level": 32,
+        "xp": 866,
         "equipment": {
           "armor": "quarry_mantle",
           "weapon": "embersteel_blade",
           "shield": "field_guard",
           "accessory": "mossheart_charm"
         },
-        "rp": 360,
+        "rp": 467,
         "researched": [
           "seer_mind_flare",
           "seer_starfall_omen",
           "seer_foretell",
           "seer_forewarn",
           "seer_twist_of_fate",
-          "seer_prophecy"
+          "seer_prophecy",
+          "seer_gale"
         ],
         "observations": [
           "sweeps",
@@ -181,7 +186,9 @@
           "Knuckle Crush",
           "Wick Lash",
           "Gilded Pounce",
-          "Seal Grip"
+          "Seal Grip",
+          "Bell-Gauntlet Slam",
+          "Red Night Gather (windup)"
         ],
         "active": true,
         "attuned_stone": "first_stone",
@@ -193,7 +200,8 @@
           "seer_lunar_drop",
           "seer_forewarn",
           "seer_twist_of_fate",
-          "seer_prophecy"
+          "seer_prophecy",
+          "seer_gale"
         ],
         "crescendo_charge": 100,
         "crescendo_choice": "clear_sky",
@@ -201,33 +209,38 @@
       },
       {
         "name": "Seren",
-        "max_hp": 208,
-        "max_mp": 53,
-        "strength": 32,
-        "defense": 15,
-        "magic": 46,
-        "magic_defense": 31,
-        "agility": 20,
+        "max_hp": 244,
+        "max_mp": 62,
+        "strength": 38,
+        "defense": 18,
+        "magic": 55,
+        "magic_defense": 37,
+        "agility": 23,
         "luck": 8,
         "evasion": 5,
         "accuracy": 7,
-        "hp": 208,
-        "mp": 53,
-        "level": 27,
-        "xp": 658,
+        "hp": 244,
+        "mp": 67,
+        "level": 33,
+        "xp": 660,
         "equipment": {
           "weapon": "starglass_rod",
-          "armor": "order_mantle"
+          "armor": "order_mantle",
+          "shield": "field_guard",
+          "accessory": "sluice_ring"
         },
         "job": "Seer",
         "attuned_stone": "first_stone",
-        "rp": 59,
+        "rp": 157,
         "researched": [
           "seer_foretell",
           "seer_mind_flare",
           "seer_starfall_omen",
           "seer_lunar_drop",
-          "seer_forewarn"
+          "seer_forewarn",
+          "seer_gale",
+          "seer_twist_of_fate",
+          "seer_prophecy"
         ],
         "observations": [
           "swings",
@@ -240,28 +253,32 @@
           "Knuckle Crush",
           "Wick Lash",
           "Gilded Pounce",
-          "Seal Grip"
+          "Seal Grip",
+          "Bell-Gauntlet Slam",
+          "Red Night Gather (windup)"
         ],
         "abilities": [
           "seer_foretell",
           "seer_mind_flare",
           "seer_starfall_omen",
           "seer_lunar_drop",
-          "seer_forewarn"
+          "seer_forewarn",
+          "seer_twist_of_fate",
+          "seer_prophecy",
+          "seer_gale"
         ],
         "active": true,
-        "crescendo_charge": 100,
-        "ailments": {
-          "darkness": -1
-        }
+        "crescendo_charge": 100
       }
     ],
     "supplies": {
-      "Remedy": 23,
-      "Ether": 29,
+      "Remedy": 27,
+      "Ether": 34,
       "Pitch Torch": 0,
-      "Ember Feather": 23,
-      "Ember Talisman": 2
+      "Ember Feather": 31,
+      "Ember Talisman": 2,
+      "Greater Ether": 3,
+      "Greater Potion": 2
     },
     "analects": {
       "Selvar Analect": 1
@@ -272,8 +289,10 @@
       "Spider Silk": 0,
       "Brood Silk": 0,
       "Toadstone": 10,
-      "Gilded Ash": 5,
-      "Sunstone Shard": 4
+      "Gilded Ash": 11,
+      "Sunstone Shard": 8,
+      "Drowned Bronze": 1,
+      "Sea-Glass Chip": 1
     },
     "materials_sold": {
       "Echo Wing": 9,
@@ -305,7 +324,14 @@
       "sumpmaw_hide": 1,
       "order_mantle": 1,
       "starglass_rod": 1,
-      "keepers_band": 1
+      "keepers_band": 2,
+      "chisel_charm": 1,
+      "odras_chime": 1,
+      "lullaby_veil": 1,
+      "songhouse_mantle": 1,
+      "lampwrights_lantern": 1,
+      "velakantan_mail": 1,
+      "riverglass": 1
     },
     "temur_story": "joined",
     "in_chamber": false,
@@ -324,7 +350,7 @@
       "pickpocket_dirk",
       "quarry_mantle"
     ],
-    "encounter_steps": 0,
+    "encounter_steps": 12,
     "cave_story": {
       "entrance_collapsed": false,
       "miner_warned": true,
@@ -407,19 +433,36 @@
       "freight_tag": true,
       "tomb": {
         "entered": true,
-        "done": false,
+        "done": true,
         "words": [
           "vela",
           "kanta",
-          "dorma"
+          "dorma",
+          "nokta",
+          "granina",
+          "veska",
+          "nul",
+          "shala"
         ],
         "seals": [
-          "porch"
+          "porch",
+          "gallery",
+          "singers",
+          "vault"
         ],
         "chests": [
-          "scriptorium"
+          "scriptorium",
+          "waking",
+          "struck",
+          "vault_east",
+          "vault_west"
         ],
-        "read": []
+        "read": [
+          "niche:the stone",
+          "niche:Brann",
+          "niche:Tavi",
+          "sarcophagus"
+        ]
       },
       "hushwood": {
         "entered": true,
@@ -431,8 +474,35 @@
       "red_chip_kept": true,
       "glade_truth": true,
       "ridge_letter": true,
-      "ridge_oil_sent": true
+      "ridge_oil_sent": true,
+      "river_key": true,
+      "river_door_open": true,
+      "city": {
+        "entered": true,
+        "words": [
+          "luma",
+          "rivo"
+        ],
+        "lamps": [
+          "avenue",
+          "market",
+          "songhouse"
+        ],
+        "seals": [
+          "store"
+        ],
+        "chests": [
+          "store",
+          "handcart"
+        ],
+        "read": [
+          "bells",
+          "leaving"
+        ]
+      },
+      "keepers_verse": true,
+      "colossus_defeated": true
     },
-    "below": "tomb"
+    "below": "city"
   }
 }

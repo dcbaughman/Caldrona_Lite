@@ -12,7 +12,7 @@ from stats import PARTY_NAMES, RETRI, RETRI_HP_PER_LEVEL, grow
 from classes import OUTFIT_JOBS, current_job
 from equipment import equipment_crit_bonus, item_for, stat_bonus, stat_value, worn_id
 from combat_math import critical_chance, critical_damage, physical_damage
-from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
+from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text, supply_names
 from shalehorn_fx import ShalehornEffects
 from frozen_fx import FrozenOverlay
 from poison_fx import PoisonOverlay
@@ -20,9 +20,11 @@ from darkness_silence_fx import DarknessSilenceFX
 from ctb import CTBQueue, recovery
 from statuses import StatusBook, AILMENTS, PLAYER_AILMENTS, describe
 from enemy_skills import EnemySkill, SKILLS
+from enemy_skill_fx import EnemySkillFX
 import dreg_lash
 import vetch_fx
 import golden_dust
+import drover_fx
 import frog_motion
 from ember_wyvern_fx import (ATTACK_TIMING as WYVERN_ATTACK_TIMING, PHASE_NAMES as WYVERN_PHASE_NAMES,
                              TRANSITION_SECONDS as WYVERN_REVEAL_SECONDS, EmberWyvernArt,
@@ -410,6 +412,68 @@ def city_encounter(rng, party_size):
     return rng.sample(CITY_ENEMIES, count)
 
 
+# The Drovers' Road (drovers_road.py), for a party that has been down the Old Waterway: about level 17. The beasts are the
+# Sunrest fields' own kinds, grown up on the tops, and mind the same things.
+GORSE_HORNET = replace(GRASSLAND_ENEMIES[0], name="Gorse Hornet", sprite="gorse-hornet.png", hp=225, attack=(38, 45), armor=1, gold=48,
+                       mp=6, strength=22, defense=3, magic=20, magic_defense=6, agility=20, luck=10, evasion=7, accuracy=8, level=16,
+                       water_damage_percent=100, fire_damage_percent=150, status_immunities=("poison",))
+GALEMANE_WOLF = replace(GRASSLAND_ENEMIES[1], name="Galemane Wolf", sprite="galemane-wolf.png", hp=265, attack=(40, 47), armor=2, gold=52,
+                        mp=8, strength=24, defense=4, magic=22, magic_defense=6, agility=19, luck=10, evasion=5, accuracy=9, level=17,
+                        water_damage_percent=100, fire_damage_percent=125, elements=(("earth", 150), ("wind", 50)))
+CAIRN_RAM = replace(GRASSLAND_ENEMIES[2], name="Cairn Ram", sprite="cairn-ram.png", hp=330, attack=(42, 49), armor=5, gold=56,
+                    mp=6, strength=26, defense=7, magic_defense=5, agility=12, accuracy=7, level=17,
+                    water_damage_percent=125, fire_damage_percent=100, elements=(("dark", 150), ("earth", 50)))
+DREG_RUSTLER = Enemy("Dreg Rustler", "dreg-rustler.png", 280, (39, 46), 2, 60, "lashes", mp=6, strength=24, defense=5, magic_defense=5,
+                     agility=17, luck=10, evasion=5, accuracy=9, level=17, trait="agile",
+                     water_damage_percent=150, elements=(("dark", 150), ("light", 75)))
+# The two by the fire at First Roost: Burr with the crest on his hood, and Tick with the goggles.
+BURR, TICK = replace(DREG_RUSTLER, name="Burr", sprite="dreg-burr.png"), replace(DREG_RUSTLER, name="Tick")
+DREG_RUSTLERS = (DREG_RUSTLER, BURR, TICK)
+DROVERS_BEASTS = (GORSE_HORNET, GALEMANE_WOLF, CAIRN_RAM)
+DROVER = Enemy("Ragwort", drover_fx.MOUNTED, 2500, (84, 96), 4, 320, "lashes", mp=12, strength=30, defense=8, magic=12, magic_defense=9,
+               agility=17, luck=10, evasion=2, accuracy=10, level=19, water_damage_percent=125, elements=(("dark", 150), ("light", 75)),
+               status_immunities=("webbed", "frozen"))
+DROVER_AFOOT = replace(DROVER, sprite=drover_fx.AFOOT)
+
+
+def drovers_encounter(rng, party_size, gang=True):
+    """What comes over the wall on the Drovers' Road. gang: the Dregs are still up here, and some of them are awake."""
+    if party_size <= 1 or rng.random() < .24:
+        return [rng.choice(DROVERS_BEASTS)]
+    if gang and rng.random() < .22:
+        return [DREG_RUSTLER, rng.choice(DROVERS_BEASTS)]
+    return rng.sample(DROVERS_BEASTS, 3 if party_size >= 3 and rng.random() < .2 else 2)
+
+
+# The Mill Road (mill_road.py), between the Sunrest fields and Windehus: the fields' own three, older, and each with a way of
+# going about it (MillBattle). The first three are for a party of about level 6, and the others for about 9.
+THISTLE_HORNET = replace(GRASSLAND_ENEMIES[0], name="Thistle Hornet", sprite="thistle-hornet.png", hp=48, attack=(15, 19), gold=22,
+                         strength=11, agility=14, level=6, fire_damage_percent=150, water_damage_percent=100)
+SORREL_WOLF = replace(GRASSLAND_ENEMIES[1], name="Sorrel Wolf", sprite="sorrel-wolf.png", hp=62, attack=(16, 21), gold=26, mp=8,
+                      strength=13, agility=13, level=7)
+BRACKEN_RAM = replace(GRASSLAND_ENEMIES[2], name="Bracken Ram", sprite="bracken-ram.png", hp=78, attack=(17, 22), armor=4, gold=30,
+                      strength=14, defense=4, level=8)
+CHAFF_HORNET = replace(THISTLE_HORNET, name="Chaff Hornet", sprite="chaff-hornet.png", hp=84, attack=(23, 28), gold=32, mp=6, strength=15,
+                       defense=2, magic_defense=2, agility=17, evasion=7, level=9)
+HEDGE_HOWLER = replace(SORREL_WOLF, name="Hedge Howler", sprite="hedge-howler.png", hp=102, attack=(25, 31), gold=36, strength=17,
+                       defense=3, magic_defense=2, agility=14, level=10, elements=(("earth", 150), ("light", 125)))
+MILLSTONE_RAM = replace(BRACKEN_RAM, name="Millstone Ram", sprite="millstone-ram.png", hp=126, attack=(28, 35), armor=5, gold=40,
+                        strength=19, defense=6, magic_defense=3, agility=8, level=11, fire_damage_percent=150)
+WILD_GRASS, MILL_COUNTRY = (THISTLE_HORNET, SORREL_WOLF, BRACKEN_RAM), (CHAFF_HORNET, HEDGE_HOWLER, MILLSTONE_RAM)
+CHARGERS = (BRACKEN_RAM, MILLSTONE_RAM)
+HARROW = Enemy("Harrow", "harrow.png", 760, (40, 48), 3, 130, "rakes", mp=12, strength=22, defense=5, magic=8, magic_defense=4,
+               agility=14, luck=9, evasion=3, accuracy=9, pursuit=10, level=11, trait="agile", fire_damage_percent=125,
+               ice_damage_percent=50, elements=(("earth", 125), ("light", 50)), status_immunities=("webbed", "frozen"))
+
+
+def mill_encounter(rng, party_size, upper):
+    """What comes out of the long grass on the Mill Road. upper: they are up in Mill Country."""
+    pool = MILL_COUNTRY if upper else WILD_GRASS
+    if party_size <= 1 or rng.random() < .28:
+        return [rng.choice(pool)]
+    return rng.sample(pool, 3 if party_size >= 3 and rng.random() < .2 else 2)
+
+
 def waterway_encounter(rng, danger, party_size, foul=True, gang_gone=False):
     """Who comes out of the dark: fewer kinds of them once the gang has left and the water is clean."""
     pool = [*WATERWAY_BEASTS, *((MURKLING,) if foul else ()), *(() if gang_gone else (DREG_LOOKOUT,))]
@@ -425,7 +489,8 @@ def waterway_encounter(rng, danger, party_size, foul=True, gang_gone=False):
 
 ENEMY_ROSTER = (*ENEMIES, *GRASSLAND_ENEMIES, *DEPTHS_ENEMIES, SPIDERLING, DEN_MOTHER, SHALEHORN, EMBER_WYVERN,
                 *WATERWAY_BEASTS, MURKLING, DREG_LOOKOUT, DREG_BRUISER, VETCH, SUMPLING, SUMPMAW,
-                *TOMB_ENEMIES, PALLBEARER, *CITY_ENEMIES, DROWNED_COLOSSUS)
+                *TOMB_ENEMIES, PALLBEARER, *CITY_ENEMIES, DROWNED_COLOSSUS,
+                *DROVERS_BEASTS, *DREG_RUSTLERS, DROVER, DROVER_AFOOT, *WILD_GRASS, *MILL_COUNTRY, HARROW)
 
 
 QUICK_STRIKES = {"unbound_quick_cut", "sollers_knife_flick", "ensifer_drawing_cut", "corsair_cutlass_cut"}
@@ -926,7 +991,7 @@ class BattleModel(KitMixin):
 
     def item_names(self):
         """Keep the supply rows stable as the party gains or spends items."""
-        return (*SUPPLIES, *RARE_SUPPLIES)
+        return supply_names(self.supplies)
 
     def command(self, action, target=None, ability_id=None):
         if self.outcome or self.pending_reply:
@@ -1833,13 +1898,13 @@ class PallbearerBattle(BattleModel):
     splits open it exposes a blazing Buried Sun core and two detached stone hands. Break the core
     while it charges Buried Sun to stagger it shut."""
 
-    STONE_SLAM = EnemySkill("Stone Slam", "unbound_hard_edge", rank=4)
-    ASH_CENSER = EnemySkill("Ash Censer", "sollers_smoke_spark", "darkness", .40, element="earth")
-    SOLAR_SEAL = EnemySkill("Solar Split (windup)", "seer_mist_ray", harm=False)
-    BURIED_SUN = EnemySkill("Buried Sun", "unbound_ember_arc", magic=True, palette="ember", element="fire", rank=5)
-    STAGGERED = EnemySkill("Core Shattered", "seer_mist_ray", harm=False)
-    TWIN_CRUSH = EnemySkill("Twin Crush", "unbound_quarry_echo", rank=5, element="earth")
-    CHOIR_HUSH = EnemySkill("Choir Hush", "seer_farseal", "silence", .55, magic=True, element="dark")
+    STONE_SLAM = EnemySkill("Stone Slam", "unbound_hard_edge", rank=4, fx="stone_slam")
+    ASH_CENSER = EnemySkill("Ash Censer", "sollers_smoke_spark", "darkness", .40, element="earth", fx="ash_censer")
+    SOLAR_SEAL = EnemySkill("Solar Split (windup)", "seer_mist_ray", harm=False, fx="solar_seal")
+    BURIED_SUN = EnemySkill("Buried Sun", "unbound_ember_arc", magic=True, palette="ember", element="fire", rank=5, fx="buried_sun")
+    STAGGERED = EnemySkill("Core Shattered", "seer_mist_ray", harm=False, fx="staggered")
+    TWIN_CRUSH = EnemySkill("Twin Crush", "unbound_quarry_echo", rank=5, element="earth", fx="twin_crush")
+    CHOIR_HUSH = EnemySkill("Choir Hush", "seer_farseal", "silence", .55, magic=True, element="dark", fx="choir_hush")
     SUN_DAMAGE = 185
     ASH_DAMAGE = 92
     CRUSH_DAMAGE = 160
@@ -1955,12 +2020,12 @@ class DrownedColossusBattle(BattleModel):
     street with lamp mist; at 55% HP or during Red Night Surge, its spectral core blazes crimson.
     Deal 650 damage while it charges to stagger the surge!"""
 
-    GAUNTLET_SLAM = EnemySkill("Bell-Gauntlet Slam", "unbound_quarry_echo", rank=5, element="earth")
-    BELL_TOLL = EnemySkill("Sunken Toll", "seer_farseal", "silence", .40, magic=True, element="water")
-    CENSER_FLOOD = EnemySkill("Censer Deluge", "sollers_smoke_spark", "darkness", .45, element="water")
-    RED_WINDUP = EnemySkill("Red Night Gather (windup)", "seer_mist_ray", harm=False)
-    RED_SURGE = EnemySkill("Red Night Surge", "unbound_ember_arc", magic=True, palette="ember", element="fire", rank=5)
-    STAGGERED = EnemySkill("Tide Broken", "seer_mist_ray", harm=False)
+    GAUNTLET_SLAM = EnemySkill("Bell-Gauntlet Slam", "unbound_quarry_echo", rank=5, element="earth", fx="gauntlet_slam")
+    BELL_TOLL = EnemySkill("Sunken Toll", "seer_farseal", "silence", .40, magic=True, element="water", fx="colossus_toll")
+    CENSER_FLOOD = EnemySkill("Censer Deluge", "sollers_smoke_spark", "darkness", .45, element="water", fx="censer_deluge")
+    RED_WINDUP = EnemySkill("Red Night Gather (windup)", "seer_mist_ray", harm=False, fx="red_windup")
+    RED_SURGE = EnemySkill("Red Night Surge", "unbound_ember_arc", magic=True, palette="ember", element="fire", rank=5, fx="red_surge")
+    STAGGERED = EnemySkill("Tide Broken", "seer_mist_ray", harm=False, fx="staggered")
     SLAM_DAMAGE = 210
     TOLL_DAMAGE = 128
     FLOOD_DAMAGE = 136
@@ -2061,6 +2126,470 @@ class DrownedColossusBattle(BattleModel):
             name = self.party[self.defender]["name"]
             self.message = (f"Bell-Gauntlet Slam crushes {name} for {self.damage}!" if self.damage
                             else f"Bell-Gauntlet Slam misses {name} in the darkness.")
+        self.damage = self.damage or sum(self.hits.values())
+        self._check_outcome()
+
+
+class DroverBattle(BattleModel):
+    """The Drover, up on somebody else's bird. He throws a rope round one of the party: a blow from anybody else cuts it, or
+    they are hauled in on their next breath. He whistles the birds up behind him and sends them through everybody, unless he is
+    hit hard enough first that they think better of it. At half his HP Admiral has had enough of him, and goes home unhurt. The
+    Drover is left on foot, whistling for birds that don't come, with a cart to take the wheels off."""
+
+    LONG_LASH = EnemySkill("Long Lash", "unbound_hard_edge", rank=3, fx="long_lash")
+    LASSO = EnemySkill("Lasso", "unbound_hard_edge", harm=False, fx="lasso")
+    HAUL = EnemySkill("Haul In", "unbound_quarry_echo", rank=5, fx="haul")
+    SLIPPED = EnemySkill("Loose Rope", "seer_mist_ray", harm=False, fx="loose_rope")
+    ROUND_UP = EnemySkill("Round Up (windup)", "seer_mist_ray", harm=False, fx="round_up")
+    STAMPEDE = EnemySkill("Stampede", "unbound_quarry_echo", rank=5, fx="stampede")
+    SCATTERED = EnemySkill("Birds Scatter", "seer_mist_ray", rank=5, harm=False, fx="scattered")
+    WHISTLE = EnemySkill("Whistle", "seer_mist_ray", harm=False, fx="whistle")
+    WRENCH = EnemySkill("Take a Wheel Off (windup)", "seer_mist_ray", harm=False, fx="wrench_off")
+    CART_WHEEL = EnemySkill("Cart Wheel", "unbound_quarry_echo", rank=5, element="earth", fx="cart_wheel")
+    HAUL_DAMAGE = 225                    # all of these before the hero's defense
+    STAMPEDE_DAMAGE = 185
+    WHEEL_DAMAGE = 170
+    BREAK_DAMAGE = 360                   # this much while they bunch up, and the birds won't go
+    HALF_IN_ADVANCE = 300                # what he had on him of the courteous man's gold
+
+    def __init__(self, hp=MAX_HP, potions=MAX_POTIONS, **kwargs):
+        self.stage = 1
+        super().__init__(DROVER, hp, potions, **kwargs)
+        self.gold_reward += self.HALF_IN_ADVANCE
+        self.roped = None                # who his rope is round
+        self.cut = False                 # and whether it still is
+        self.massed_at = None            # his HP when he whistled the birds up, while they wait
+        self.wheel = False               # he has it over his head
+        self.answered = True             # somebody who could do something about it has had a turn since
+        self.beat = 0
+        self.message = "\"So I'll have my flock back. Hup!\""
+
+    # He is never put down while he is up on Admiral: it's a long way to fall, and it isn't Admiral's fight.
+    @property
+    def enemy_hp(self):
+        return self.health[self.target]
+
+    @enemy_hp.setter
+    def enemy_hp(self, value):
+        self.health[self.target] = max(1, value) if self.stage == 1 else value
+
+    @property
+    def massed(self):
+        return self.massed_at is not None
+
+    @property
+    def broken(self):
+        return self.massed and self.massed_at - self.health[0] >= self.BREAK_DAMAGE
+
+    def advance_phase(self):
+        """Admiral has had enough. True if this was the moment."""
+        if self.outcome or self.stage == 2 or self.health[0] * 2 > DROVER.hp:
+            return False
+        self.stage, self.beat = 2, 0
+        self.enemies[0] = DROVER_AFOOT
+        self.roped = self.massed_at = None
+        self.cut, self.answered = False, True
+        return True
+
+    def finish_ctb_turn(self):
+        self.resolve_turn_end()
+        self.advance_phase()
+        return super().finish_ctb_turn()
+
+    def _check_outcome(self):
+        if self.roped is not None and self.party[self.roped]["hp"] <= 0:
+            self.roped, self.cut = None, False
+        super()._check_outcome()
+
+    def _prepare_ctb_actor(self):
+        super()._prepare_ctb_actor()
+        if self.ctb.current is not None and self.ctb.current[0] == "party":
+            alone = sum(member["hp"] > 0 for member in self.party) == 1
+            if self.ctb.current[1] != self.roped or alone:
+                self.answered = True
+
+    def _hit_target(self, damage, physical=False, element=None, **kwargs):
+        super()._hit_target(damage, physical, element, **kwargs)
+        alone = sum(member["hp"] > 0 for member in self.party) == 1
+        if physical and self.damage and self.roped is not None and not self.cut and (self.actor != self.roped or alone):
+            self.cut = True
+            self._note("The rope is cut!")
+
+    def tell(self):
+        """What the party can see coming, in place of asking for a command."""
+        if self.broken:
+            return "The birds are looking at him, and then at the way home..."
+        if self.massed:
+            left = self.BREAK_DAMAGE - (self.massed_at - self.health[0])
+            return f"The birds are bunching up! Guard, or deal {left} more damage and they won't run!"
+        if self.roped is not None and not self.cut:
+            name = self.party[self.roped]["name"]
+            return f"The rope has {name}! Anybody else's weapon will cut it, or {name} can Guard."
+        if self.wheel:
+            return "He has a cart wheel over his head. Guard!"
+        return None
+
+    def next_enemy_skill(self, index):
+        ready = self.answered or self.ctb is None
+        if self.massed and ready:
+            return self.SCATTERED if self.broken else self.STAMPEDE
+        if self.roped is not None and ready:
+            return self.SLIPPED if self.cut else self.HAUL
+        if self.wheel and ready:
+            return self.CART_WHEEL
+        if self.massed or self.roped is not None or self.wheel:
+            return self.LONG_LASH            # nobody has had a chance to do anything about it yet
+        if self.stage == 1:
+            return (self.LONG_LASH, self.LASSO, self.LONG_LASH, self.ROUND_UP)[self.beat % 4]
+        return self.WHISTLE if not self.beat else (self.LONG_LASH, self.LASSO, self.WRENCH)[(self.beat - 1) % 3]
+
+    def enemy_intent(self, index):
+        skill = self.next_enemy_skill(index)
+        if skill in (self.STAMPEDE, self.CART_WHEEL):
+            return f"{skill.name} \u00b7 Guard!"
+        if skill is self.HAUL:
+            return f"Haul In \u00b7 {self.party[self.roped]['name']}!"
+        return skill.name.replace(" (windup)", "")
+
+    _strike = SumpmawBattle._strike
+
+    def _reply(self, attacker=None):
+        self.pending_reply = False
+        self.attacker = 0
+        skill = self.enemy_skill = self.next_enemy_skill(0)
+        self.enemy_turns[0] += 1
+        self.action_rank = skill.rank
+        self.effect, self.hits, self.damage = "enemy", {}, 0
+        living = [i for i, ally in enumerate(self.party) if ally["hp"] > 0]
+        self.defender = living[0]
+        record_observation(self.party, skill.name)
+        waiting = self.massed or self.roped is not None or self.wheel
+        if skill is self.LASSO:
+            self.beat += 1
+            self.roped = self.defender = self.rng.choice(living)
+            self.cut, self.answered = False, False
+            self.message = f"{self.enemy.name}'s rope drops over {self.party[self.roped]['name']}, and comes tight!"
+        elif skill is self.HAUL:
+            target = self.roped
+            self.roped = None
+            self.defender = target
+            self.damage = self._strike(target, self.HAUL_DAMAGE, single_target=False)
+            self.message = f"He hauls {self.party[target]['name']} in off their feet for {self.damage}!"
+        elif skill is self.SLIPPED:
+            self.defender, self.roped, self.cut = self.roped, None, False
+            self.message = "He hauls on the rope with all his weight. There's nobody on it."
+        elif skill is self.ROUND_UP:
+            self.beat += 1
+            self.massed_at, self.answered = self.health[0], False
+            self.message = f"{self.enemy.name} whistles through his teeth. The birds come up behind him in a bunch."
+        elif skill is self.SCATTERED:
+            self.massed_at = None
+            self.message = "The birds think better of it, and wander off. \"Come BACK here!\""
+        elif skill is self.STAMPEDE:
+            self.massed_at = None
+            for i in living:
+                self._strike(i, self.STAMPEDE_DAMAGE, single_target=False)
+            self.effect = "tremor"
+            self.message = "STAMPEDE! They don't mean anything by it."
+        elif skill is self.WHISTLE:
+            self.beat += 1
+            self.message = f"{self.enemy.name} whistles for the birds. Not one of them so much as looks round."
+        elif skill is self.WRENCH:
+            self.beat += 1
+            self.wheel, self.answered = True, False
+            self.message = "He backs up to the cart, and takes a wheel off it with his hands. Guard!"
+        elif skill is self.CART_WHEEL:
+            self.wheel = False
+            for i in living:
+                self._strike(i, self.WHEEL_DAMAGE, single_target=False)
+            self.effect = "tremor"
+            self.message = "The wheel goes through all of them, and on towards Windehus."
+        else:
+            self.beat += not waiting
+            self.defender = target = self.rng.choice(living)
+            self.damage = self._strike(target, self.rng.randint(*self.enemies[0].attack))
+            if self._kit_redirect:
+                self.defender, self.damage = self._kit_redirect
+            name = self.party[self.defender]["name"]
+            self.message = (f"{skill.name} hits {name} for {self.damage}!" if self.damage
+                            else f"{skill.name} misses {name} in the darkness.")
+        self.damage = self.damage or sum(self.hits.values())
+        self._check_outcome()
+
+
+class MillBattle(BattleModel):
+    """A fight on the Mill Road. Each kind of animal has something it does, says so first, and can be answered:
+        a wolf runs down whoever is most hurt        mend them, or have them guard
+        a howler calls another wolf, once            put it down first
+        a ram lowers its head at somebody            if they guard it knocks itself silly, and everything hurts it more"""
+
+    HEAD_DOWN = EnemySkill("Head Down (windup)", "seer_mist_ray", harm=False)
+    CHARGE = SKILLS["Bracken Ram"][0]
+    DAZED = EnemySkill("Seeing Stars", "seer_mist_ray", harm=False)
+    RUN_DOWN = SKILLS["Sorrel Wolf"][0]
+    HOWL = EnemySkill("Howl", "seer_mind_flare", harm=False)
+    CHARGE_PERCENT, DAZED_PERCENT = 185, 150
+
+    def __init__(self, enemy, hp=MAX_HP, potions=MAX_POTIONS, **kwargs):
+        super().__init__(enemy, hp, potions, **kwargs)
+        self.aims = {}                   # {a ram: [who it has its head down at, whether they have had a turn since]}
+        self.dazed = set()
+        self.room = None                 # the place kept for whoever answers a howl
+        if HEDGE_HOWLER in self.enemies and len(self.enemies) < 3 and len(self.party) > 1:
+            self.room = len(self.enemies)
+            self.enemies.append(SORREL_WOLF)
+            self.health.append(0)
+            self.enemy_turns.append(0)
+            self.enemy_mp.append(SORREL_WOLF.mp)
+            self.rolled_kills.add(self.room)                 # nobody has been killed there yet
+
+    @property
+    def can_howl(self):
+        return self.room is not None and self.room in self.rolled_kills and not self.health[self.room]
+
+    def _weakest(self):
+        living = [i for i, ally in enumerate(self.party) if ally["hp"] > 0]
+        return min(living, key=lambda i: self.party[i]["hp"] / stat_value(self.party[i], "max_hp", self.party[i]["hp"]))
+
+    def _prepare_ctb_actor(self):
+        super()._prepare_ctb_actor()
+        if self.ctb.current is not None and self.ctb.current[0] == "party":
+            for aim in self.aims.values():
+                aim[1] = aim[1] or aim[0] == self.ctb.current[1]
+
+    def _check_outcome(self):
+        self.aims = {ram: aim for ram, aim in self.aims.items() if self.health[ram] > 0 and self.party[aim[0]]["hp"] > 0}
+        self.dazed = {ram for ram in self.dazed if self.health[ram] > 0}
+        super()._check_outcome()
+
+    def _hit_target(self, damage, physical=False, element=None, *, include_mark=True, can_crit=False):
+        if include_mark and self.target in self.dazed:
+            damage = damage * self.DAZED_PERCENT // 100
+        super()._hit_target(damage, physical, element, include_mark=include_mark, can_crit=can_crit)
+
+    def next_enemy_skill(self, index):
+        foe, turn = self.enemies[index], self.enemy_turns[index]
+        if foe in CHARGERS:
+            if index in self.dazed:
+                return self.DAZED
+            if index in self.aims:                           # it waits till they have had a chance to do something about it
+                return self.CHARGE if self.aims[index][1] or self.ctb is None else None
+            return self.HEAD_DOWN if turn % 3 == 1 else None
+        if foe == HEDGE_HOWLER and self.can_howl and turn:
+            return self.HOWL
+        return super().next_enemy_skill(index)
+
+    def enemy_intent(self, index):
+        if index in self.aims:
+            return f"Charge \u00b7 {self.party[self.aims[index][0]]['name']}, Guard!"
+        skill = self.next_enemy_skill(index)
+        if skill is self.RUN_DOWN:
+            return f"Run Down \u00b7 {self.party[self._weakest()]['name']}"
+        return skill.name.replace(" (windup)", "") if skill else super().enemy_intent(index)
+
+    def next_blow(self, index):
+        return Badge("earth", "physical") if index in self.aims else super().next_blow(index)
+
+    def tell(self):
+        """What the party can see coming, in place of asking for a command."""
+        for ram, (who, _) in self.aims.items():
+            name = self.party[who]["name"]
+            return f"The {self.enemies[ram].name} has its head down at {name}. {name}, Guard!"
+        for ram in self.dazed:
+            return f"The {self.enemies[ram].name} is seeing stars. Now's the time to hit it!"
+        return None
+
+    def _enemy_strike(self, foe, magical, living):
+        mark, power = super()._enemy_strike(foe, magical, living)
+        return (self._weakest(), power * 6 // 5) if self.enemy_skill is self.RUN_DOWN else (mark, power)
+
+    _strike = SumpmawBattle._strike
+
+    def _reply(self, attacker=None):
+        index = next(i for i, hp in enumerate(self.health) if hp) if attacker is None else attacker
+        skill = self.next_enemy_skill(index)
+        if skill not in (self.HEAD_DOWN, self.CHARGE, self.DAZED, self.HOWL):
+            return super()._reply(index)
+        self.pending_reply = False
+        self.attacker, self.enemy_skill, foe = index, skill, self.enemies[index]
+        self.enemy_turns[index] += 1
+        self.action_rank = skill.rank
+        self.effect, self.hits, self.damage = "enemy", {}, 0
+        living = [i for i, ally in enumerate(self.party) if ally["hp"] > 0]
+        self.defender = living[0]
+        record_observation(self.party, skill.name)
+        if skill is self.HEAD_DOWN:
+            self.defender = self.rng.choice(living)
+            self.aims[index] = [self.defender, False]
+            self.message = f"The {foe.name} lowers its head at {self.party[self.defender]['name']}, and paws the ground. Guard!"
+        elif skill is self.DAZED:
+            self.dazed.discard(index)
+            self.message = f"The {foe.name} gets up, and shakes its head. It isn't sure where it is."
+        elif skill is self.HOWL:
+            self.rolled_kills.discard(self.room)
+            self.health[self.room], self.enemy_turns[self.room] = SORREL_WOLF.hp, 0
+            self.gold_reward += SORREL_WOLF.gold
+            self.xp_reward += SORREL_WOLF.gold * 2
+            if self.ctb is not None:
+                key = "enemy", self.room
+                self.ctb.ready[key] = self.ctb.tick + recovery(self.ctb.agility[key])
+            self.message = f"The {foe.name} howls. Something in the long grass answers it!"
+        else:
+            self.defender = self.aims.pop(index)[0]
+            met = self.defender in self.guarded
+            self.damage = self._strike(self.defender, self.rng.randint(*foe.attack) * self.CHARGE_PERCENT // 100)
+            if self._kit_redirect:
+                self.defender, self.damage = self._kit_redirect
+            name = self.party[self.defender]["name"]
+            self.message = f"{skill.name} hits {name} for {self.damage}!" if self.damage else f"{skill.name} misses {name} in the darkness."
+            if met and self.damage:
+                self.dazed.add(index)
+                self.message += f" It has run into {name}'s guard head first. It's seeing stars!"
+        self._check_outcome()
+
+
+class HarrowBattle(BattleModel):
+    """What sleeps round the beacon's stone in the hollow. Everything the road has taught them, in one animal: it runs down
+    whoever is most hurt, and it crouches before it pounces, and coming down on somebody's guard knocks it flat. When it has had
+    enough it goes back and curls round the stone, and mends, till it is hit hard enough to be driven off it."""
+
+    RAKE = EnemySkill("Rake", "unbound_low_sweep", rank=3)
+    RUN_DOWN = EnemySkill("Run Down", "unbound_hard_edge", rank=3)
+    CROUCH = EnemySkill("Crouch (windup)", "seer_mist_ray", harm=False)
+    POUNCE = EnemySkill("Pounce", "unbound_quarry_echo", rank=5)
+    SPRAWLED = EnemySkill("Sprawled", "seer_mist_ray", harm=False)
+    CURL = EnemySkill("Curl Up", "seer_mist_ray", harm=False)
+    WARM = EnemySkill("Warm Stone", "seer_mist_ray", harm=False)
+    DRIVEN_OFF = EnemySkill("Driven Off", "seer_mist_ray", harm=False)
+    POUNCE_DAMAGE = 128                  # before the hero's defense
+    WARMS, WARM_PERCENT = 2, 8           # how often it mends before it gets up by itself, and how much each time
+    BREAK_DAMAGE = 100                   # this much while it is curled up, and it is driven off the stone
+    DAZED_PERCENT = 150
+    CURLS_AT = (60, 30)                  # its HP, as a percentage, when it goes back to the stone
+
+    def __init__(self, hp=MAX_HP, potions=MAX_POTIONS, **kwargs):
+        super().__init__(HARROW, hp, potions, **kwargs)
+        self.beat = 0
+        self.mark, self.answered = None, False                # who it is crouched at, and whether they have had a turn since
+        self.flat = False
+        self.curled_at, self.warmed, self.curls = None, 0, 0
+        self.message = "Harrow gets up. There's a good deal more of him than there was."
+
+    _weakest, _strike = MillBattle._weakest, SumpmawBattle._strike
+
+    @property
+    def curled(self):
+        return self.curled_at is not None
+
+    @property
+    def driven_off(self):
+        return self.curled and self.curled_at - self.health[0] >= self.BREAK_DAMAGE
+
+    def _prepare_ctb_actor(self):
+        super()._prepare_ctb_actor()
+        if self.ctb.current is not None and self.ctb.current == ("party", self.mark):
+            self.answered = True
+
+    def _check_outcome(self):
+        if self.mark is not None and self.party[self.mark]["hp"] <= 0:
+            self.mark = None
+        super()._check_outcome()
+
+    def _hit_target(self, damage, physical=False, element=None, *, include_mark=True, can_crit=False):
+        if include_mark and self.flat:
+            damage = damage * self.DAZED_PERCENT // 100
+        super()._hit_target(damage, physical, element, include_mark=include_mark, can_crit=can_crit)
+
+    def next_enemy_skill(self, index):
+        if self.flat:
+            return self.SPRAWLED
+        if self.curled:
+            return self.DRIVEN_OFF if self.driven_off else self.WARM
+        if self.mark is not None:
+            return self.POUNCE if self.answered or self.ctb is None else self.RAKE
+        if self.curls < len(self.CURLS_AT) and self.health[0] * 100 <= HARROW.hp * self.CURLS_AT[self.curls]:
+            return self.CURL
+        return (self.RAKE, self.RUN_DOWN, self.CROUCH)[self.beat % 3]
+
+    def enemy_intent(self, index):
+        if self.mark is not None:
+            return f"Pounce \u00b7 {self.party[self.mark]['name']}, Guard!"
+        skill = self.next_enemy_skill(index)
+        if skill is self.RUN_DOWN:
+            return f"Run Down \u00b7 {self.party[self._weakest()]['name']}"
+        return skill.name.replace(" (windup)", "")
+
+    def next_blow(self, index):
+        return Badge("plain", "physical") if self.mark is not None else super().next_blow(index)
+
+    def tell(self):
+        """What the party can see coming, in place of asking for a command."""
+        if self.flat:
+            return "Harrow is flat on his chin. Now's the time to hit him!"
+        if self.driven_off:
+            return "Harrow is getting up off the stone, and he isn't happy."
+        if self.curled:
+            return f"Harrow is curled round the stone, mending. Deal {self.BREAK_DAMAGE - (self.curled_at - self.health[0])} more damage to drive him off it!"
+        if self.mark is not None:
+            name = self.party[self.mark]["name"]
+            return f"Harrow is flat in the grass, watching {name}. {name}, Guard!"
+        return None
+
+    def _reply(self, attacker=None):
+        self.pending_reply = False
+        self.attacker = 0
+        skill = self.enemy_skill = self.next_enemy_skill(0)
+        self.enemy_turns[0] += 1
+        self.action_rank = skill.rank
+        self.effect, self.hits, self.damage = "enemy", {}, 0
+        living = [i for i, ally in enumerate(self.party) if ally["hp"] > 0]
+        self.defender = living[0]
+        record_observation(self.party, skill.name)
+        if skill is self.CROUCH:
+            self.beat += 1
+            self.mark, self.answered = self.rng.choice(living), False
+            self.defender = self.mark
+            self.message = f"Harrow goes down flat in the grass. All that shows of him is his eyes, and they're on {self.party[self.mark]['name']}."
+        elif skill is self.SPRAWLED:
+            self.flat = False
+            self.message = "Harrow finds his feet, one at a time."
+        elif skill is self.CURL:
+            self.curls += 1
+            self.curled_at, self.warmed = self.health[0], 0
+            self.message = "Harrow backs off, and curls himself round the blue stone. The torn places start to close!"
+        elif skill is self.WARM:
+            self.warmed += 1
+            healed = min(HARROW.hp - self.health[0], HARROW.hp * self.WARM_PERCENT // 100)
+            self.health[0] += healed
+            self.message = f"The stone glows against his ribs. Harrow regains {healed} HP."
+            if self.warmed >= self.WARMS:
+                self.curled_at = None
+                self.message += " He gets up again."
+            else:
+                self.curled_at += healed
+        elif skill is self.DRIVEN_OFF:
+            self.curled_at, self.flat = None, True
+            self.message = "That does it. Harrow scrambles up off the stone, and falls over his own feet!"
+        elif skill is self.POUNCE:
+            self.defender, self.mark = self.mark, None
+            met = self.defender in self.guarded
+            self.damage = self._strike(self.defender, self.POUNCE_DAMAGE)
+            if self._kit_redirect:
+                self.defender, self.damage = self._kit_redirect
+            name = self.party[self.defender]["name"]
+            self.message = f"Pounce hits {name} for {self.damage}!" if self.damage else f"Pounce misses {name} in the darkness."
+            if met and self.damage:
+                self.flat = True
+                self.message += f" But {name} was ready for him. Harrow comes down on his chin!"
+        else:
+            self.beat += self.mark is None
+            run = skill is self.RUN_DOWN
+            self.defender = self._weakest() if run else self.rng.choice(living)
+            self.damage = self._strike(self.defender, self.rng.randint(*HARROW.attack) * (6 if run else 5) // 5)
+            if self._kit_redirect:
+                self.defender, self.damage = self._kit_redirect
+            name = self.party[self.defender]["name"]
+            self.message = f"{skill.name} hits {name} for {self.damage}!" if self.damage else f"{skill.name} misses {name} in the darkness."
         self.damage = self.damage or sum(self.hits.values())
         self._check_outcome()
 
@@ -2323,7 +2852,7 @@ class BattleScene:
     CRESCENDO_BADGE = (29, 384, 181, 403)
 
     def __init__(self, canvas, font, assets: Path, portrait=None):
-        self.canvas, self.font = canvas, font
+        self.canvas, self.font, self.assets = canvas, font, assets
         # The Crescendo lab mounts the battlefield without calling start().
         self._frog_windup = None
         self.portrait = portrait
@@ -2336,6 +2865,7 @@ class BattleScene:
         self.shalehorn_fx = ShalehornEffects(canvas)
         self.crescendo_fx = CrescendoFX(canvas)
         self.ability_fx = AbilityFX(canvas)
+        self.enemy_skill_fx = EnemySkillFX(canvas)
         self.player_art = PlayerMotionArt(canvas, assets)
         self.webbed_sprite = bound_web(canvas, 2)
         self.enemy_frames = {}
@@ -2515,6 +3045,8 @@ class BattleScene:
                                                           replace(PALLBEARER, sprite="pallbearer-flare.png"))
         elif isinstance(model, ShalehornBattle):
             self.enemy_positions = [(270, 190)]
+        elif isinstance(model, DroverBattle):
+            self.enemy_positions = [drover_fx.STANDS]
         elif wyvern:
             pose = self.wyvern_art.pose(model.stage)
             self.enemy_positions = [(270, WYVERN_GROUND - pose.height() // 2)]
@@ -2685,6 +3217,8 @@ class BattleScene:
             message = m.tell() or message
         if isinstance(m, DrownedColossusBattle) and self.phase == "command" and not self.item_menu and not self.ability_menu:
             message = m.tell() or message
+        if isinstance(m, (DroverBattle, MillBattle, HarrowBattle)) and self.phase == "command" and not self.item_menu and not self.ability_menu:
+            message = m.tell() or message
         if (isinstance(m, DenMotherBattle) and self.phase == "command"
                 and not self.item_menu and not self.ability_menu and m.embrace_target in m._webbed()):
             message = f"Death Embrace looms over {m.party[m.embrace_target]['name']}."
@@ -2710,6 +3244,7 @@ class BattleScene:
                 highlighted = commands.index("Attack")
             else:
                 highlighted = commands.index(self.ability_page) if self.ability_page in commands else -1
+        silenced = m.statuses.has(("party", m.actor), "silence")
         for i, command in enumerate(visible, start):
             x, y = self._command_position(i)
             if self.item_menu and i < len(names):
@@ -2729,14 +3264,28 @@ class BattleScene:
                               font=self.font(16, True), tags=tags)
             color = "#ffe37e" if i == highlighted else "#ffffff"
             size = 18 if self.item_menu or self.ability_menu else 16
+            item_tags = tags
+            if not self.ability_menu and not self.item_menu and command == "Magic" and silenced:
+                color = "#8c889c" if i == highlighted else "#6a6678"
+                item_tags = (*tags, "battle_silenced_command")
             if self.ability_menu and i < len(entries) and isinstance(entries[i], Lesson):
                 cost = entries[i].mp
                 affordable = cost <= m.party[m.actor].get("mp", 0)
-                if not affordable:
+                if self.ability_page == "Magic" and silenced:
+                    color = "#8c889c" if i == self.selection else "#6a6678"
+                    cost_color = "#7e7a8c"
+                    item_tags = (*tags, "battle_silenced_command")
+                elif not affordable:
                     color = "#d6a29b" if i == self.selection else "#aba6bd"
+                    cost_color = "#ff9587"
+                else:
+                    cost_color = "#80eaf5"
                 c.create_text(278, y, text=f"{cost} MP", anchor="e", font=self.font(13),
-                              fill="#80eaf5" if affordable else "#ff9587", tags=(*tags, "battle_cost"))
+                              fill=cost_color, tags=(*tags, "battle_cost"))
                 size = min(17, 210 // len(command))
+            elif self.ability_menu and self.ability_page == "Magic" and i < len(entries) and silenced:
+                color = "#8c889c" if i == self.selection else "#6a6678"
+                item_tags = (*tags, "battle_silenced_command")
             if mark is not None and self.ability_menu:
                 draw_icon(c, x+5, y, mark.icon, *tags)
                 if mark.kind:
@@ -2749,7 +3298,7 @@ class BattleScene:
                     draw_icon(c, x+65 + k*19, y, icon, *tags)
             if self.ability_menu:
                 x += 19                  # past the icon column, "Back" included
-            c.create_text(x, y, text=command, anchor="w", font=self.font(size), fill=color, tags=tags)
+            c.create_text(x, y, text=command, anchor="w", font=self.font(size), fill=color, tags=item_tags)
         if self._crescendo_badge_visible():
             self._draw_crescendo_badge(tags)
         den_boss = isinstance(m, SUMMONERS) and m.target == 0
@@ -2897,14 +3446,22 @@ class BattleScene:
                     self.phase, self.phase_at = "last_brood", now
                     self._sync_party_sprites()
                     return
-            if isinstance(m, SUMMONERS):
+            if isinstance(m, (*SUMMONERS, MillBattle)):
                 self._sync_brood()
             if m.enemy_skill:
-                lesson_id=m.enemy_skill.animation
-                lesson=next(x for entries in LESSONS.values() for x in entries if x.id==lesson_id)
-                self._enemy_variant = RESEARCH_FX.get(lesson_id, {}).get(m.enemy_skill.palette)
-                if self._enemy_variant is None:
-                    self._enemy_variant = lesson_variant(lesson, {"job": "Seer", "attuned_stone": "first_stone"})
+                fx_id = getattr(m.enemy_skill, "fx", "")
+                targets = tuple(m.hits.keys()) or (m.defender,)
+                if fx_id and self.enemy_skill_fx.start(fx_id, m.attacker, targets):
+                    self._enemy_variant = None
+                else:
+                    self.enemy_skill_fx.clear()
+                    lesson_id=m.enemy_skill.animation
+                    lesson=next(x for entries in LESSONS.values() for x in entries if x.id==lesson_id)
+                    self._enemy_variant = RESEARCH_FX.get(lesson_id, {}).get(m.enemy_skill.palette)
+                    if self._enemy_variant is None:
+                        self._enemy_variant = lesson_variant(lesson, {"job": "Seer", "attuned_stone": "first_stone"})
+            else:
+                self.enemy_skill_fx.clear()
             self.phase, self.phase_at = "enemy_action", now
             if isinstance(m,ShalehornBattle):self.shalehorn_fx.start(self,now,m.boss_move)
             self._sync_party_sprites()
@@ -2956,6 +3513,14 @@ class BattleScene:
             return getattr(entries[self.selection], "action_rank", 4) if self.selection < len(entries) else 3
         return 2 if self.COMMANDS[self.selection] in ("Guard", "Items") else 3
 
+    def _foe_face(self, name):
+        """The small portrait of an enemy who has one (portraits/cast/<name>-22.png), or None."""
+        key = name, "foe"
+        if key not in self._turn_icons:
+            path = Path(self.assets) / "portraits" / "cast" / f"{name.lower()}-22.png"
+            self._turn_icons[key] = tk.PhotoImage(master=self.canvas, file=str(path)) if path.is_file() else None
+        return self._turn_icons[key]
+
     def _draw_turn_queue(self, tags):
         c, m = self.canvas, self.model
         if m.ctb is None or self.phase == "result":
@@ -2985,8 +3550,15 @@ class BattleScene:
                 foe=m.enemies[index]
                 boss = ((isinstance(m, SUMMONERS) and index == 0) or
                         (foe.loot is not None and foe.loot.rank == "Boss"))
-                c.create_text(924, y+14, text="BOSS" if boss else f"MON {chr(65+index)}",
-                              fill="#c9ad87" if boss else "#c2b3aa", font=small_font, tags=tags)
+                face = self._foe_face(foe.name)
+                if face is not None:
+                    c.create_image(924, y+14, image=face, tags=tags)
+                    if len(m.enemies) > 1:                   # which of them it is, as the panel has it
+                        c.create_rectangle(930, y+17, 939, y+27, fill="#14202c", outline="", tags=tags)
+                        c.create_text(935, y+22, text=chr(65+index), fill="#c2b3aa", font=small_font, tags=tags)
+                else:
+                    c.create_text(924, y+14, text="BOSS" if boss else f"MON {chr(65+index)}",
+                                  fill="#c9ad87" if boss else "#c2b3aa", font=small_font, tags=tags)
             state=m.statuses.for_actor((side,index))
             if state:
                 status="frozen" if "frozen" in state else next(iter(state))
@@ -3090,7 +3662,9 @@ class BattleScene:
             move = entries[self.selection]
             rank = getattr(move, "action_rank", 4)
             speed = "Fast" if rank <= 2 else "Normal" if rank == 3 else "Slow" if rank == 4 else "Very slow"
-            self.model.message = f"{speed}  ·  {move.description}"
+            silenced = self.ability_page == "Magic" and self.model.statuses.has(("party", self.model.actor), "silence")
+            prefix = "Silenced  ·  " if silenced else ""
+            self.model.message = f"{prefix}{speed}  ·  {move.description}"
 
     def _menu_abilities(self):
         member = self.model.party[self.model.actor]
@@ -3627,6 +4201,7 @@ class BattleScene:
     def _clear_fx(self):
         self.crescendo_fx.clear(self)
         self.ability_fx.clear()
+        self.enemy_skill_fx.clear()
         self._reset_camera()
         self.canvas.delete("battle_healing")
         self.canvas.delete("sumpmaw_holo")
@@ -3705,6 +4280,14 @@ class BattleScene:
         if self.phase == "wyvern_reveal":
             self._update_wyvern_reveal(now)
             return
+        if self.phase == "unseated":
+            if drover_fx.unseated(self, now):
+                self.canvas.delete(drover_fx.TAG)
+                self.enemy_stances = (drover_fx.LANDS,)
+                self.enemy_positions = [drover_fx.LANDS]
+                self.enemy_poses = [self.enemies[DROVER_AFOOT.sprite]]
+                self._finish_action(now)
+            return
         if self._frog_windup is not None and now >= self._frog_impact_at:
             self._frog_windup = None
             self.draw_status()
@@ -3734,6 +4317,9 @@ class BattleScene:
                         frames = self.vetch_frames[self.vetch_stage]
                     if action_elapsed is not None and self.model.effect == "order":
                         pose_index = 4 if .12 <= action_elapsed < .82 else 1
+                if isinstance(self.model, DroverBattle):
+                    chosen = drover_fx.pose(self.model, action_elapsed, elapsed)
+                    pose_index = pose_index if chosen is None else chosen
                 pose = frames[pose_index]
                 if isinstance(self.model, EmberWyvernBattle):
                     pose = self.wyvern_art.pose(self.model.stage)
@@ -3823,6 +4409,8 @@ class BattleScene:
                 if now - self.phase_at >= vetch_fx.SURGE_SECONDS:
                     self._finish_action(now)
                 return
+        if isinstance(self.model, DroverBattle):
+            drover_fx.draw(self, now)
         if self.phase != "result":self._draw_ailments(now)
         if self.phase == "last_brood":
             self._animate_last_brood(now)
@@ -3879,18 +4467,20 @@ class BattleScene:
         index = getattr(self.model, "attacker", self.model.target) if enemy_attacking else self.model.target
         striker = self.model.enemies[index] if enemy_attacking else None
         driven = self.model.driven_toad if enemy_attacking else None
-        impact = boss_fx.hit_delay if boss_fx else wyvern_timing[0] if wyvern_timing else 0
-        basic_lash = striker == DREG_LOOKOUT and self.model.enemy_skill is None and bool(self.model.hits)
+        custom_enemy_fx = self.enemy_skill_fx if enemy_attacking and self.enemy_skill_fx.active else None
+        impact = boss_fx.hit_delay if boss_fx else wyvern_timing[0] if wyvern_timing else (custom_enemy_fx.contact_ms / 1000 if custom_enemy_fx else 0)
+        basic_lash = striker in (DREG_LOOKOUT, *DREG_RUSTLERS) and self.model.enemy_skill is None and bool(self.model.hits)
         frog_attack = striker == DRAIN_TOAD and bool(self.model.hits)
         if frog_attack:
             impact = frog_motion.HIT
         elif basic_lash:
             impact = dreg_lash.HIT if driven is not None else dreg_lash.CRACK
-        elif striker in DREG_GANG and self.model.enemy_skill is None:
+        elif striker in (*DREG_GANG, *DREG_RUSTLERS) and self.model.enemy_skill is None:
             impact = DREG_CONTACT
         enemy_hit_elapsed = elapsed - impact
         giving_order = enemy_attacking and self.model.effect == "order"
-        offset = 0 if striker == DRAIN_TOAD or giving_order else lunge_offset(elapsed)
+        no_lunge = striker == DRAIN_TOAD or giving_order or (custom_enemy_fx is not None and not custom_enemy_fx.cue.lunge)
+        offset = 0 if no_lunge else lunge_offset(elapsed)
         c = self.canvas
         self.enemy_item = self.enemy_items[index]
         ex, ey = self.enemy_positions[index]
@@ -3912,7 +4502,10 @@ class BattleScene:
             self._draw_damage_number(ex, y, self.model.damage, "damage_number",
                                      ("enemy", index) in self.model.critical_hits, self.model.element_hits.get(index))
         effect_age = enemy_hit_elapsed if frog_attack else elapsed
-        if enemy_attacking and self._enemy_variant is not None and effect_age >= 0:
+        if custom_enemy_fx is not None:
+            custom_enemy_fx.draw(self, elapsed)
+            self._draw_ailments(now)
+        elif enemy_attacking and self._enemy_variant is not None and effect_age >= 0:
             self._show_fx(self._enemy_variant,effect_age*1000,self._party_position(self.model.defender))
             self._draw_ailments(now)
         if enemy_attacking and enemy_hit_elapsed >= 0:
@@ -3925,6 +4518,8 @@ class BattleScene:
         ax, ay = self._party_position(i)
         if enemy_attacking and self.model.effect == "tremor":
             ay += 3 if int(elapsed*22)%2 else -3
+        if enemy_attacking and custom_enemy_fx is not None and custom_enemy_fx.fx_id == "haul":
+            ax -= drover_fx.dragged(elapsed, custom_enemy_fx.cue)
         c.coords(active_item, ax - (offset if attacking and self.player_motion is None else 0), ay)
         c.coords(self.enemy_item, ex + (offset if enemy_attacking else 0), ey)
         if basic_lash:
@@ -3965,7 +4560,9 @@ class BattleScene:
             c.tag_raise("sumpmaw_holo", self.backdrop_item)
             c.tag_raise(self.enemy_item, "sumpmaw_holo")
             c.tag_raise("battle_ui")
-        duration=boss_fx.duration if boss_fx else max(.65,self._enemy_variant.total_ms/1000) if enemy_attacking and self._enemy_variant is not None else .65
+        duration = (boss_fx.duration if boss_fx else
+                    custom_enemy_fx.duration_ms / 1000 if custom_enemy_fx else
+                    max(.65,self._enemy_variant.total_ms/1000) if enemy_attacking and self._enemy_variant is not None else .65)
         if giving_order:
             duration = vetch_fx.ORDER_SECONDS
         if wyvern_timing:
@@ -3992,7 +4589,7 @@ class BattleScene:
         self._end_action(now)
 
     def _finish_action(self, now):
-        if isinstance(self.model, (*SUMMONERS, VetchBattle)):
+        if isinstance(self.model, (*SUMMONERS, VetchBattle, MillBattle)):
             self._sync_brood()
         if isinstance(self.model, VetchBattle):
             m = self.model
@@ -4035,6 +4632,11 @@ class BattleScene:
                 self.phase, self.phase_at = "wyvern_reveal", now
                 self.model.message = ("The Wyvern tears free of the shale! Watch its breath." if self.model.stage == 2 else
                                       "The moss burns away. Scorched Ground burns each acting ally. Water and ice cut deeper.")
+                self.draw_status()
+                return
+            if isinstance(self.model, DroverBattle) and self.model.advance_phase():
+                self.phase, self.phase_at = "unseated", now
+                self.model.message = "Admiral has had enough of this."
                 self.draw_status()
                 return
             self.model.finish_ctb_turn()

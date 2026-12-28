@@ -21,6 +21,7 @@ from pathlib import Path
 import sys
 
 import pygame
+from fallen_poses import companion
 
 ROOT = Path(__file__).resolve().parent / "assets"
 OUTLINE = (0x18, 0x14, 0x20)
@@ -160,7 +161,7 @@ def poses():
     column = 1                                                   # unbound, seer, ...
     out = pygame.Surface((32, 20 * 32), pygame.SRCALPHA)
     out.blit(sheet, (0, 0), (column * 32, 0, 32, 20 * 32))
-    return cells(out, (32, 32), "left", 7)
+    return companion(cells(out, (32, 32), "left", 7), "seren", "seer", ROBE)
 
 
 def battle(folder, name):
@@ -171,6 +172,7 @@ def battle(folder, name):
 def pieces():
     walk = field()
     profile = battle("party-profiles", "retri-seer.png")
+    companion(profile, "seren", "seer", ROBE)
     sword = battle("sword-layers", "retri-seer.png")
     layers = battle("equipment-layers", "retri-seer.png")
     motion = battle("player-motion", "retri-seer.png")

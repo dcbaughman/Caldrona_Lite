@@ -11,7 +11,11 @@ floor's violet dusk, and it throws a soft shadow and stands in a little broken r
 - `cover.png` (the excavation and Astral Hollow) and `workings.png` (the Lower Workings, from row 40) are
   see-through pictures at native size: the light of each room, and everything flat on the floor or fixed to a
   wall.
+- The way out of Astral Hollow is part of `cover.png` (`way_back`): two jambs, the iron leaves swung back against the south
+  wall, and lamplight on the floor, so it shows from the blue stone.
 - `beam.png` is the beam over a shaft's mouth. It is its own picture because the party walks under it.
+- `workings-water.png` marks the exact pixels of the Flooded Cut and Sump pools. The same pass in
+  `prepare_mine.py` paints the pools and writes the mask. `puddles.py` uses it for footsteps and shoreline clipping.
 - `lamp-0..3.png` is a miner's lamp, flickering. They hang only where somebody was working (`MINE_LAMPS` and
   `WORKINGS_LAMPS`), each from a post against the wall with a buttress to either side.
 - `cart-loaded.png`, `cart-ore.png`, `tools.png`, `broken-prop.png` and `ledger-lamp.png` are what the diggers left.

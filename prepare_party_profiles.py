@@ -6,6 +6,7 @@ import zlib
 
 import prepare_player_motion as rig
 import prepare_retri_battle as base
+from fallen_poses import AIRBORNE, IMPACT, fallen
 from classes import OUTFIT_JOBS
 from player_motion import BODY_SLOTS, CAST_STYLES, PAD_X, STYLES
 from prepare_unbound_preview import ATTACK, line, pixels, stamp
@@ -141,16 +142,12 @@ def tailor(job, temur, x, y, *, idle=False, low=False, guard=False, phase=0):
 
 
 def primary(hero, job, slot, draw_sword=base.sword):
+    if slot == 46:
+        return fallen(hero.lower(), costume_colors(job), MANTLE[job][1])
     if hero == "Retri" and job == "Unbound":
-        return base.fallen() if slot == 46 else base.pose(slot, draw_sword=draw_sword, cloth=True)
+        return base.pose(slot, draw_sword=draw_sword, cloth=True)
     temur = hero == "Temur"
     face = temur_face if temur else retri_face
-    if slot == 46:
-        base.fallen(face)
-        patch(39,24,".kkk/kyBk/kBbk")
-        if temur:
-            patch(37,24,"kwi/icb")
-        return pixels
     if temur and slot >= 19:
         face = temur_action_face
     base.pose(slot, face, draw_sword=draw_sword, cloth=True)
@@ -297,5 +294,17 @@ def build(folder=OUT):
     png(folder/"poses.png", poses, len(jobs)*32)
 
 
+def build_temur_fall(path=OUT.parents[1] / "mine-polish/temur-fall.png"):
+    """Two lead-in frames facing Retri. The resting frame comes from the battle atlas."""
+    rows = [bytearray(64*4) for _ in range(32)]
+    for index, pose in enumerate((AIRBORNE, IMPACT)):
+        frame = fallen("temur", costume_colors("Unbound"), MANTLE["Unbound"][1], pose=pose)
+        for (x, y), ink in frame.items():
+            left = (32*index + 31 - (x-24))*4
+            rows[y-4][left:left+4] = bytes.fromhex(ink[1:] + "ff")
+    png(path, rows, 64)
+
+
 if __name__ == "__main__":
     build()
+    build_temur_fall()

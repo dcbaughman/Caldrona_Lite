@@ -186,6 +186,72 @@ class TitleMenuTests(unittest.TestCase):
         app._raise_music(2)
         self.assertEqual(app._pending_music[0], app._area_music())
 
+    def test_automatic_dialogue_fades_once_and_restores_the_same_track(self):
+        a = self.app
+        a._start_cavern()
+        a.pygame = Mock(error=RuntimeError)
+        music = a.pygame.mixer.music
+        a._set_music_gain(.4)
+        a.mine_story.warning()
+        a._flush_pending_music(0)
+        a._flush_pending_music(game.DIALOGUE_FADE_OUT / 2)
+        self.assertAlmostEqual(music.set_volume.call_args.args[0], .2)
+        a.dialogue.advance()
+        a._flush_pending_music(1)
+        music.set_volume.assert_called_with(0)
+        a.dialogue.clear()
+        a.screen = "level_scene"
+        a._flush_pending_music(2)
+        a._flush_pending_music(3)
+        music.set_volume.assert_called_with(0)
+        a.screen = "game"
+        a._flush_pending_music(4)
+        a._flush_pending_music(4 + game.DIALOGUE_FADE_IN / 2)
+        self.assertAlmostEqual(music.set_volume.call_args.args[0], .2)
+        a._flush_pending_music(5)
+        music.set_volume.assert_called_with(.4)
+        music.play.assert_not_called()
+        music.stop.assert_not_called()
+
+    def test_forced_boss_warning_and_early_exit_reverse_the_fade_smoothly(self):
+        a = self.app
+        a._start_cavern()
+        a.pygame = Mock(error=RuntimeError)
+        music = a.pygame.mixer.music
+        a._set_music_gain(.4)
+        a._meet_shalehorn()
+        a.dialogue.player_initiated = True  # Even pressing Talk cannot dismiss this warning.
+        a._flush_pending_music(0)
+        a._flush_pending_music(game.DIALOGUE_FADE_OUT / 2)
+        self.assertAlmostEqual(music.set_volume.call_args.args[0], .2)
+        a.dialogue.clear()
+        a._flush_pending_music(game.DIALOGUE_FADE_OUT / 2)
+        self.assertAlmostEqual(music.set_volume.call_args.args[0], .2)
+        a._flush_pending_music(2)
+        music.set_volume.assert_called_with(.4)
+
+    def test_dialogue_does_not_cancel_an_area_change_or_unmute_a_silent_scene(self):
+        a = self.app
+        a._start_cavern()
+        a.pygame = Mock(error=RuntimeError)
+        music = a.pygame.mixer.music
+        a._set_music_gain(.4)
+        a._music_track = game.TITLE_MUSIC
+        with patch.object(game.time, "monotonic", return_value=10):
+            a._start_area_music()
+        a.mine_story.warning()
+        a._flush_pending_music(10)
+        a._flush_pending_music(10.5)
+        music.load.assert_called_once_with(str(a._area_music()))
+        a._flush_pending_music(12)
+        music.set_volume.assert_called_with(0)
+        with patch.object(game.time, "monotonic", return_value=12):
+            a._fade_music(.2)
+        a.dialogue.clear()
+        a._flush_pending_music(13)
+        a._flush_pending_music(14)
+        music.set_volume.assert_called_with(0)
+
     def test_quick_area_changes_keep_the_latest_music_request(self):
         app = self.app
         app.pygame = Mock(error=RuntimeError)

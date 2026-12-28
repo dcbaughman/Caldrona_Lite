@@ -131,7 +131,7 @@ ROOMS = {
          "ferries": Look(across(5, 6, -1),
                          (("", "The ferries, with a peg to hang up when each is in: KINGFISHER. OLD MOTHER. SECOND HELPING. ASK ME LATER."),
                           ("", "Every peg is out but one."), ("Retri", "Ask Me Later stayed.")), label="READ"),
-         "casks": Look(((10, 4), (10, 5)), (("", "Two casks. One is full of river. The other was sealed by somebody who meant it."),), (("Potion", 3),), "SEARCH",
+         "casks": Look(((10, 4), (10, 5)), (("", "Two casks. One is full of river. The other was sealed by somebody who meant it."),), (("Greater Potion", 2),), "SEARCH",
                        (("", "Two casks, both of them full of river now."),))},
         (4, 7)),
     "nets": Room(
@@ -154,7 +154,7 @@ ROOMS = {
                       (("", "The cage for a great lamp, half built. It's the twin of the three out in the streets."),
                        ("Retri", "So they knew they might need another."))),
          "glass bench": Look(across(8, 10, 3), (("", "Glass, wire, and a row of tiny brass keys. The drawer sticks, and then it doesn't."),),
-                             (("Ether", 2), ("Silver Ore", 2)), "SEARCH", (("", "Glass, wire, and a row of tiny brass keys."),))},
+                             (("Greater Ether", 1), ("Silver Ore", 2)), "SEARCH", (("", "Glass, wire, and a row of tiny brass keys."),))},
         (4, 8), (12, 4, "lampwrights")),
 }
 

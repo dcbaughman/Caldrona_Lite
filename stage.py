@@ -10,13 +10,14 @@ When the scene is over, release() brings anybody out of place back into line beh
 view home if a scene had taken it somewhere, so nobody ever jumps and nor does the camera.
 
 While people are walking the screen is "level_scene" (Caldrona_Lite._scene_host); pressing on hurries them.
-Somebody who isn't in the party can be brought on with bring() and sent off with dismiss().
+Somebody who isn't in the party can be brought on with bring() and sent off with dismiss(), and can lead the way:
+walk({"Nessa": ...}, behind="Nessa") brings the party along in her footsteps.
 """
 from collections import deque
 import time
 
 from field_actors import walk_frame
-from party_walk import DIRECTIONS, PartyTrail
+from party_walk import DIRECTIONS, PartyTrail, facing
 
 TILE = 16
 PACE = .15                      # seconds a tile, at a walk
@@ -111,17 +112,23 @@ class Stage:
         return int(x // TILE), int(y // TILE)
 
     # --- moving them ----------------------------------------------------------------------------------
-    def walk(self, marks, then=None, *, others="follow", camera=None, keep_off=()):
+    def walk(self, marks, then=None, *, others="follow", camera=None, keep_off=(), seconds=.45, behind=None, by=(), wait=0, longest=LONGEST):
         """Walk people to {name: (tile, facing)}. others: "follow" finds the rest of the party places beside
         whoever was named last, "stay" leaves them where they are. camera: where to ease the view, in map px,
-        while they go; otherwise it follows the leader. keep_off: tiles nobody should end up on."""
+        while they go; otherwise it follows the leader. keep_off: tiles nobody should end up on. seconds: the least
+        the view takes to get there.
+
+        behind: somebody on the stage the party follows, each a tile after the one ahead, to their own marks if they are
+        named, or to wherever that leaves them. by: tiles that one goes by on the way. wait: how many tiles the party lets them get ahead, if it is
+        going somewhere of its own. longest: the most seconds a walk may take."""
         line = self._line()
         at = {name: self._tile(x, y) for name, x, y, _ in line}
         at.update((name, extra.tile) for name, extra in self.extras.items())
         marks = {name: mark for name, mark in marks.items() if name in at}
         party = [name for name, *_ in line]
         facing = {name: way for name, _, _, way in line}
-        if others == "follow" and marks:
+        lead = behind if behind in marks else None
+        if others == "follow" and marks and (lead is None or wait):
             taken = {tile for tile, _ in marks.values()} | set(keep_off)
             last, way = next((marks[name] for name in reversed(party) if name in marks), next(iter(marks.values())))
             for name in party:
@@ -130,18 +137,61 @@ class Stage:
                     taken.add(spot)
                     marks[name] = spot, way
                     last = spot
-        walkers, delay = {}, 0.0
+        walkers, delay = {}, float(wait if lead else 0)
         stops = {name: marks[name][0] if name in marks else tile for name, tile in at.items()}
         for name in [n for n in party if n in marks] + [n for n in marks if n not in party]:
             tile, way = marks[name]
-            path = self._way_round(at[name], tile, {stop for other, stop in stops.items() if other != name})
-            walkers[name] = Walker(path, way, delay if len(path) > 1 else 0)
+            path, clear = [at[name]], {stop for other, stop in stops.items() if other != name}
+            for stop in (*(by if name == lead else ()), tile):
+                path += self._way_round(path[-1], stop, clear)[1:]
+            path = self._from_here(name, path)
+            walkers[name] = Walker(path, way, delay if len(path) > 1 and name != lead else 0)
             if len(path) > 1 and name in party:
                 delay += STAGGER
+        if lead and not wait:
+            for back, name in enumerate(party, 1):
+                walkers[name] = self._in_the_steps_of(walkers[lead].path, at[name], back, marks.get(name))
         for name in party:
             walkers.setdefault(name, Walker([at[name]], facing[name], 0))
-        longest = max(w.delay + len(w.path) - 1 for w in walkers.values()) if walkers else 0
-        self._begin(walkers, longest, camera, then)
+        length = max(w.delay + len(w.path) - 1 for w in walkers.values()) if walkers else 0
+        self._begin(walkers, length, camera, then, seconds, longest)
+
+    def _from_here(self, name, path):
+        """The same way, for somebody who was between two tiles when the scene began: nobody jumps to the middle of one."""
+        extra = self.extras.get(name)
+        here = extra and (extra.x / TILE - .5, extra.y / TILE - .5)
+        if not here or here == path[0]:
+            return path
+        return [here, *(path[1:] or path)]
+
+    def _in_the_steps_of(self, way, start, back, mark=None):
+        """The walk of somebody going along behind: onto the leader's way somewhere near, and then this many tiles after
+        them, to stop that far short of where they do, or to leave it for a mark of their own. A step in their footsteps
+        counts for less than one across country."""
+        if mark is None:
+            off, last = len(way) - 1 - back, []
+            if off < 1:                                             # not far enough to go after anybody
+                return Walker([start], facing(start, way[-1], "down"), 0)
+            turned = facing(way[off], way[off + 1], "down")
+        else:
+            goal, turned = mark
+            off, last = self._nearest(way, goal, range(1, len(way)), lambda i: .7 * i)
+        on, first = self._nearest(way, start, range(1, off + 1), lambda i: .7 * (off - i))
+        if first is None or last is None:
+            return Walker([start, *([goal] if mark else ())], turned, 0)
+        return Walker([*first, *way[on + 1:off + 1], *last[-2::-1]], turned, max(0, on + back - (len(first) - 1)))
+
+    def _nearest(self, way, tile, places, more):
+        """(where on the way it is best to join from this tile, or leave for it; the walk there from the tile), for the
+        least steps and whatever more each place costs. The walk is None if there isn't one."""
+        best, found = None, (1, None)
+        for i in sorted(places, key=lambda i: abs(way[i][0] - tile[0]) + abs(way[i][1] - tile[1]) + more(i)):
+            if best is not None and abs(way[i][0] - tile[0]) + abs(way[i][1] - tile[1]) + more(i) >= best:
+                break
+            path = route(tile, way[i], self._walkable)
+            if path and (best is None or len(path) - 1 + more(i) < best):
+                best, found = len(path) - 1 + more(i), (i, path)
+        return found
 
     def _way_round(self, start, goal, others):
         """From tile to tile without walking through anybody, unless that is the only way or a long way about."""
@@ -158,23 +208,33 @@ class Stage:
         return next((spot for spot in ((tile[0] + ox, tile[1] + oy) for ox, oy in ring)
                      if spot not in taken and self._walkable(spot)), None)
 
-    def _begin(self, walkers, longest, camera, then):
+    def _begin(self, walkers, length, camera, then, seconds=.45, longest=LONGEST):
         a = self.app
+        if length:
+            a.riding.step_down()                    # nobody hits their marks on a bird
         a.keys.clear()
         a.held_direction = None
         a.field_step = None
         a.canvas.itemconfigure(a.interaction_hint, state="hidden")
         start = a.world_camera
         a.screen = "level_scene"
-        pace = min(PACE, LONGEST / longest) if longest else PACE
-        self.play = {"walkers": walkers, "pace": pace, "length": longest, "from": start, "camera": camera,
-                     "pan": max(longest * pace, .45 if camera is not None else 0), "then": then, "began": time.monotonic()}
-        if not longest and camera is None:
+        pace = min(PACE, longest / length) if length else PACE
+        self.play = {"walkers": walkers, "pace": pace, "length": length, "from": start, "camera": camera,
+                     "pan": max(length * pace, seconds if camera is not None else 0), "then": then, "began": time.monotonic()}
+        if not length and camera is None:
             self._finish()
 
-    def look(self, camera, then=None):
-        """Ease the view to this corner, in map px, with everybody standing still."""
-        self.walk({}, then, others="stay", camera=camera)
+    def look(self, camera, then=None, seconds=.45):
+        """Ease the view to this corner, in map px, or "home" to the party, with everybody standing still."""
+        self.walk({}, then, others="stay", camera=camera, seconds=seconds)
+
+    def toward(self, tile):
+        """Which way the leader would turn to look at this tile."""
+        return facing((self.app.x, self.app.y), ((tile[0] + .5) * TILE, (tile[1] + .5) * TILE), self.app.direction)
+
+    def facing_to(self, name):
+        """Which way the leader would turn to look at somebody on the stage."""
+        return self.toward(self.extras[name].tile)
 
     def release(self, then=None):
         """The scene is over. Whoever is out of place walks back into line, and the view comes home."""

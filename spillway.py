@@ -198,10 +198,16 @@ class Underground:
         return ()
 
     # --- coming and going ----------------------------------------------------------------------
+    @property
+    def spawn(self):
+        """Where a party that has been beaten down here wakes up: where it came in."""
+        return tuple((n + .5) * TILE for n in self.woke)
+
     def arrive(self, x, y, direction):
         """Put the party on this tile and set the level up round it."""
         a = self.app
         self.inside = True
+        self.woke = x, y
         a.cave = self
         a.x, a.y = (x + .5) * TILE, (y + .5) * TILE
         a.direction = direction

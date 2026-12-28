@@ -5,8 +5,9 @@ rocks (depths.DEN_SOLDIER), well off the way down. Nothing makes the party look.
 once Den Mother is dead, so whoever missed him can come back.
 
 A shabti is a figure buried with the dead to get up and answer when they are called. This one is what
-the mummy's dungeon will want: it opens only to a party that has the figure, so its door should ask
-carried(app.cave_story). Until that is built, nothing else in the game uses it.
+the great door at the top of Velakanta wants (city.py): behind it is whatever rings the sixth bell. The
+door will open only to a party that has the figure, so it should ask carried(app.cave_story). Until what
+is behind it is built, the door says as much and stays shut. Nobody has to come here to go on.
 
 cave_story: shabti, once they have it. Pictures: prepare_shabti.py.
 """
@@ -46,7 +47,10 @@ def carried(story):
 
 
 def about(story):
-    """What the Story page says: more, once Seren has told them what it is."""
+    """What the Story page says: more, once Seren has told them what it is, or they have seen where it goes."""
+    if "great door" in (story.get("city") or {}).get("read", ()):
+        return "It would fit the hollow in the great door, at the top of Velakanta. Something behind there rings a sixth bell." \
+            if story.get("colossus_defeated") else "It would fit the hollow in the great door, at the top of Velakanta. Something in there knocked."
     if (story.get("hushwood") or {}).get("seren") == "joined":
         return "Seren says they're buried with the dead, to answer when the dead are called. Some tomb is one short."
     return "A little blue figure, wrapped for burial, arms crossed. A dead soldier was holding it. It seems to be waiting."

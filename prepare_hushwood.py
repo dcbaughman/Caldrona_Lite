@@ -8,7 +8,9 @@
     ward-post.png    the High Order's ward-post, its glass head cracked through
     log.png          the fallen trunk in the glade
     skiff.png        Seren's skiff, pulled up on the bank and stove in
-    thorns-<n>.png   rows of the black thorn grown across the path, five of them, no two alike
+    thorns-<n>.png   rows of the black thorn grown across the path, five of them, no two alike; -leaf-<k> with its
+                     leaves opening, and -down-<k> going back into the ground
+    boundary-lit-<k>.png, root-glow-<k>.png   the stones beside it, and the earth under it, answering the flute
 
 The same woods as the East Woods (prepare_towpath, prepare_woods), seen from above and lit from the
 top left on the 16 px grid, but the light hardly gets in: the canopy is graded down toward black
@@ -396,6 +398,77 @@ def thorns(seed=0):
     return s
 
 
+# --- the thorn, asked kindly (hushwood.py plays it through) --------------------------------------------
+LEAF = ((20, 58, 62), (40, 104, 104), (86, 168, 160), (168, 226, 214))
+LEAF_STAGES, SINKS, GLOWS = 3, 9, 4
+
+
+def in_leaf(seed, stage):
+    """The same row with its leaves coming out: shut, then half, then open to the light, 1 to LEAF_STAGES."""
+    s = thorns(seed)
+    rng = random.Random(90 + seed)
+    w, h = s.get_size()
+    stems = [(x, y) for y in range(3, h - 4) for x in range(3, w - 3) if s.get_at((x, y))[:3] in THORN[1:]]
+    grown = []
+    for x, y in rng.sample(stems, len(stems)):
+        if all(hypot(x - a, y - b) > 5 for a, b in grown):
+            grown.append((x, y))
+        if len(grown) == 20:
+            break
+    for n, (x, y) in enumerate(grown):
+        way = -1 if n % 2 else 1
+        shape = {1: ((0, 0, 1), (0, -1, 2)),
+                 2: ((0, 0, 1), (way, -1, 2), (0, -1, 2), (way, -2, 3)),
+                 3: ((0, 0, 0), (way, -1, 2), (0, -1, 1), (2 * way, -2, 3), (way, -2, 2), (2 * way, -1, 1), (-way, -1, 1), (-way, -2, 2))}[stage]
+        for dx, dy, tone in shape:
+            if 0 <= x + dx < w and 0 <= y + dy < h:
+                T.put(s, x + dx, y + dy, LEAF[max(0, tone - (n % 3 == 2))])         # some of them in the others' shade
+    return s
+
+
+def going_down(seed, step):
+    """The row in leaf, sunk step parts of the way into the ground, with the earth it goes through turned up along it."""
+    whole = in_leaf(seed, LEAF_STAGES)
+    w, h = whole.get_size()
+    s = T.surface(w, h)
+    s.blit(whole, (0, round(h * step / SINKS)))
+    for x in range(4, w - 4):
+        edge = min(x - 4, w - 5 - x)
+        for y in range(h - 1 - int(noise(x // 2, step, 381) * min(3, 1 + edge * .3)), h):
+            T.put(s, x, y, ramp(P.MUD, 1.2 + noise(x, y + step, 382) * 1.8))
+    return s
+
+
+def lit_boundary(k):
+    """A boundary stone with the light coming up in its letters, 0 to 2."""
+    s = P.boundary()
+    w, h = s.get_size()
+    cut = [(x, y) for y in (11, 15, 19, 22) for x in range(6, 13) if noise(x, y, 246) > .4 and s.get_at((x, y))[3]]
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = s.get_at((x, y))
+            near = min((hypot(x - u, y - v) for u, v in cut), default=99)
+            if a > 200 and near < 4:
+                s.set_at((x, y), (*mix((r, g, b), GLASS[2], (4 - near) / 4 * (.12, .26, .4)[k]), a))
+    for x, y in cut:
+        s.set_at((x, y), GLASS[(1, 2, 3)[k]])
+    return s
+
+
+def root_glow(k):
+    """Blue light in the ground under the whole of the thorn, faint to bright, ragged where the roots run."""
+    w, h = 96, 120
+    s = pygame.Surface((w, h), pygame.SRCALPHA)
+    for y in range(h):
+        for x in range(w):
+            d = hypot((x + .5 - w / 2) / (w / 2), (y + .5 - h / 2) / (h / 2))
+            vein = abs(sin(x * .23 + sin(y * .17) * 2.2) + sin(y * .21 + sin(x * .11) * 1.7)) < .34
+            light = max(0.0, 1 - d ** 1.6) * (.42 + .5 * vein + (noise(x // 2, y // 2, 391) - .5) * .12)
+            if light > .02:
+                s.set_at((x, y), (*mix(GLASS[1], GLASS[3], light * .7), min(255, int(light * (60, 110, 165, 220)[k]))))
+    return s
+
+
 # --- the water ----------------------------------------------------------------------------------------
 def water_colour(x, y, f, up, down):
     i = y * W + x
@@ -462,6 +535,10 @@ def pieces():
     art["skiff"] = skiff()
     for seed in range(5):
         art[f"thorns-{seed}"] = thorns(seed)
+        art.update({f"thorns-{seed}-leaf-{k}": in_leaf(seed, k) for k in range(1, LEAF_STAGES + 1)})
+        art.update({f"thorns-{seed}-down-{k}": going_down(seed, k) for k in range(1, SINKS)})
+    art.update({f"boundary-lit-{k}": lit_boundary(k) for k in range(3)})
+    art.update({f"root-glow-{k}": root_glow(k) for k in range(GLOWS)})
     return art
 
 

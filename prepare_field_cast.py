@@ -200,44 +200,50 @@ HEADS["rando"] = """
 ...kkkhhhhkkk...
 """
 HEADS["hesk"] = """
-.....kk.kkk.....
-...kkLLkLLHkk...
-..kLHLLHLLHLHk..
-.kLLHLWLLHLLHhk.
-.kHLLHLLHLHLHHk.
-.khHLHHLHHLHHhk.
-..khHhffHfHhHk..
-..khskkffkkshk..
-..khYwuYYuwYhk..
-..kksYYffYYskk..
+.......kk.kk....
+....kkkLLkLHkk..
+..kkLLWLLHLLHk..
+.kLLHLWLLHLHHhk.
+.kLHHLLHLHLHHhk.
+..kHLLHhHLhHHk..
+.kHLhHfLHffHHhk.
+.kHhsffHfffshHk.
+..khhkkffkkhhk..
+..khYwuggugYhk..
+..khfggffggfhk..
 ...ksffffffsk...
 ....kksttskk....
+......kkkk......
 =
-......kk.kkk....
-....kkLLkLLHk...
-...kLHLLHLLHHkk.
-..kLLHLWLLHLLHhk
-..kHLLHLLHLHLHHk
-...khHfLHHLHHhk.
-....khffsHHLHhk.
-....kskksHhHHhk.
-....kYuwYYhkhk..
-....kfYYsfkhkk..
-....kffssskkk...
-.....kkstk......
+........kk.kk...
+.....kkkLLkLHkk.
+...kkLLWLLHLLHk.
+..kLLHLWLLHLHHhk
+..kLHHLLHLHLHHhk
+...kHLLHhHLhHHk.
+..kHLhHfLHfHHhhk
+..kHhsfffHLHHhk.
+...khkkfshHhHhk.
+...kYuwgYYHkHk..
+...kfggsfskhhk..
+...kffssshhkk...
+....kkstkkk.....
+......kk........
 =
-.....kk.kkk.....
-...kkLLkLLHkk...
-..kLHLLHLLHLHk..
-.kLLHLWLLHLLHhk.
-.kHLLHLLHLHLHHk.
-.khHLHHLHHLHHhk.
-.kHLHHLHLHHLHhk.
-..kHHLHHLHHHhk..
-..khHLHhHLHhHk..
-..khhHHhHHhhhk..
-...kkhHhhHhkk...
-.....kkkkkk.....
+.......kk.kk....
+....kkkLLkLHkk..
+..kkLLWLLHLLHk..
+.kLLHLWLLHLHHhk.
+.kLHHLLHLHLHHhk.
+..kHLLHhHLhHHk..
+.kHLHHLHHLHHHhk.
+.kHLLHHHHLHHLHk.
+..kHHLHhHLHhHk..
+.kHhHHhHHhHhhk..
+..khHhHHhHhHhk..
+..kkhhHhHhHhkk..
+....kkhhhhkk....
+......kkkk......
 """
 HEADS["branto"] = """
 ...kk.kk.kkk....
@@ -291,9 +297,9 @@ HEADS["korward"] = """
 ..khHfHfffHhhk..
 ..khhffffffshk..
 ..khskkffkkshk..
-..khfwuffuwfhk..
-..kHhfuffufhHk..
-..khHHhtthHHhk..
+..khfwZffZwfhk..
+..kHhfZffZfhHk..
+..khHHfttfHHhk..
 ...kHHLHHHhhk...
 ....kkhhhhkk....
 =
@@ -325,49 +331,43 @@ HEADS["korward"] = """
 .....kkkkkk.....
 """
 HEADS["sentry"] = """
-................
-......kkkk......
-....kkLWWLkk....
-...kLWWLLLLHk...
-...kLWLLLLLHk...
-..kHLLLLLLLHhk..
-.kkhHHHHHHHHhkk.
-khhhhhhhhhhhhhhk
-.kkkssssssssskk.
-...kfwuffuwfk...
-...kfsuffusfk...
-...kffffffffk...
-....kfsttsfk....
 .....kkkkkk.....
+...kkJKWWKJkk...
+..kJKKWWWWKKJk..
+..kJJKKKKKKJJk..
+.kIKJKJKKJKJKIk.
+kIIIIIIIIIIIIIIk
+.kLhLHLffLHLhLk.
+..kLskkffkkshk..
+..kLfwuffuwfHk..
+..kkffuffufskk..
+...ksffffffsk...
+....kksttskk....
 =
-................
-.......kkkk.....
-.....kkLWWLkk...
-....kLWWLLLLHk..
-....kLWLLLLLHk..
-....kHLLLLLLHhk.
-..kkhHHHHHHHHhk.
-.khhhhhhhhhhhhhk
-..kksssshhaaak..
-...kfwusfaaak...
-...kfusffaak....
-...kfffffsk.....
-....kftfsk......
-.....kkkk.......
+......kkkkkk....
+....kkJKWWKJkk..
+...kJKKWWWWKKJk.
+..kJJKKKKKKJJk..
+.kIKJKJKJKJKIIk.
+kIIIIIIIIIIIIIIk
+..kLMLffHLHLhLk.
+...kskkffHHhLhk.
+...kfuwsfHLhHk..
+...kfufsfHhhkk..
+...kffssHkk.....
+....kkstkk......
 =
-................
-......kkkk......
-....kkLWWLkk....
-...kLWWLLLLHk...
-...kLWLLLLLHk...
-..kHLLLLLLLHhk..
-.kkhHHHHHHHHhkk.
-khhhhhhhhhhhhhhk
-.kkkaaaaaaaaakk.
-...kavaavaaak...
-...kaaaaaaaak...
-...kaaaaaaaak...
-....kaaaaaak....
+.....kkkkkk.....
+...kkJKWWKJkk...
+..kJKKWWWWKKJk..
+..kJJKKKKKKJJk..
+.kIKJKJKKJKJKIk.
+kIIIIIIIIIIIIIIk
+.kkhLLHLLHLLhkk.
+..kHLhHLMHhLHk..
+..khHLHHLHHLhk..
+..kHhLHLLHLHhk..
+...kkhHHHHhkk...
 .....kkkkkk.....
 """
 HEADS["miller"] = """
@@ -419,50 +419,54 @@ HEADS["miller"] = """
 ......kHhk......
 .......kk.......
 """
+# Theo's stitched cowl frames his brows. His moustache falls at the corners.
 HEADS["theo"] = """
-......kkkk......
-....kkBlBBkk....
-...kBlBBByBbk...
-..kBlBBBBByBbk..
-..kBBbbbbbybdk..
-.kBBbddddddbbdk.
-.kBbdassffsadbk.
-.kBbWWkffkWLbdk.
-.kBbfwuffuwfbdk.
-.kbbsffffffsbdk.
-.kbdWWWffWWLddk.
-..kLWWLttLWWLk..
-..kkLkssssskLk..
-...k.kkkkkk.k...
+.......kkkk.....
+....kkkBlBBkk...
+...kBllBbbBBdk..
+..kByBlBBdbBbk..
+.kByyBbbdddbBdk.
+.kBybddhhHLhbdk.
+.kBdhLLfsffLHdk.
+.kbhWWLssLWWLdk.
+.kbHfwuffuwfHdk.
+.kbLsffffffsLdk.
+kbdbLWWssWWLhbdk
+kbbkWWLttLWWkbdk
+.kkWLksffskLHkk.
+..kLkkkttkkkHk..
+...k..kkkk..k...
+=
+........kkk.....
+......kkBlBkk...
+....kkBllBbbBk..
+...kBlByBBbbdbk.
+..kBByyybbBbbdk.
+..kBybbdddbBbdbk
+..kkdLffHhdBbdbk
+...kWWLssLhdbbdk
+...kfuwsfLhdbbdk
+..ksffffhLHdbbdk
+..kWWWsLLHhdbbdk
+.kLWWLttLhkbbdk.
+.kWLksffskbbddk.
+..kk.kkttkkddk..
+..k....kkkkkk...
 =
 .......kkkk.....
-.....kkBlBBkk...
-....kBlBBBBybk..
-...kBlBBBBBBybk.
-...kBBbbbbBBbbk.
-...kbddddbbBbbdk
-....kasfsdbBbbdk
-....kWWksWdbbbdk
-....kfuwsWdbbbdk
-....kfffsWdbbddk
-...kWWWWfsdbbddk
-...kLWWLLsdbddk.
-...kkLkssddbdkk.
-.....kkkkkkkk...
-=
-......kkkk......
-....kkBlBBkk....
-...kBlBBBBbbk...
-..kBlBBBBBBbbk..
-..kBBBBbBBBbdk..
-.kBBBBBbBBbbbdk.
-.kBBBbBbBBbbbdk.
-.kBBBbBbBbbbbdk.
-.kBBbbBbBbbbddk.
-.kbBbbbbbbbbddk.
-.kbbbbbbdbbdddk.
-..kbbbdbdbdddk..
-..kkdbbdbdddkk..
+....kkkBlBBkk...
+...kBllBbbBBdk..
+..kBBllBBbbBbk..
+..kBlBBBbBbbbk..
+.kBlBbBBbbbdbdk.
+.kBBbBbbbbbbbdk.
+.kBBbBbbdbbbbdk.
+.kBbbBbbdbbbddk.
+.kbBbbdbdbbbddk.
+kBbbbbdbbddbbddk
+kbbbdddbbdddbddk
+.kddbbddddbbddk.
+..kkddbbbbddkk..
 ....kkkkkkkk....
 """
 HEADS["merren"] = """
@@ -508,45 +512,157 @@ kBlBBBBBBBBBBbdk
 .kHkHHLHHLHhkhk.
 ..kkkkhHHhkkkk..
 """
-HEADS["crew"] = """
+# The Lower Workings. The crew share brass lamps but keep distinct silhouettes
+# in the refuge and when they file through the door.
+HEADS["crew0"] = """
 .....kkkkkk.....
-...kkBlBBBBkk...
-..kBlBBYYBBbbk..
-..kBBBYGGYBbdk..
-.kBBbbbYYbbbbdk.
+...kkllBBBbkk...
+..klBBddddBbbk..
+.kBBdkYwwYkbbdk.
+.kbbykGYYGkybdk.
+kBBbbkgyygkbbbdk
 .kkddddddddddkk.
-..kHhfffffshhk..
-..khskkffkkshk..
-..khfwuffuwfhk..
-..kkffuffufskk..
-...ksffffffsk...
-....kksttskk....
+.kHLhfffffshLHk.
+.kHLskkffkkshHk.
+.kHhfwuffuwfhHk.
+.kLHffuffufsLHk.
+.kHhksffffskHhk.
+.kLHkksttskkLhk.
+.khHk.kkkk.kHhk.
+..kYk......kYk..
+..khk......khk..
 =
 ......kkkkkk....
-....kkBlBBBBkk..
-...kYBlBBBBBbbk.
-..kYGYBBBBBbbdk.
-..kbYbbbbbbbbbdk
+....kkllBBBbkk..
+...kddBBbBBBbbk.
+..kYwGkBBBbbbdk.
+..kGYgkyyyyyydk.
+.kbggkBbbbbbbbdk
 .kkddddddddddkk.
-....kwffsHHLHk..
-....kskksHhHHk..
-....kfuwsfkhhk..
-....kfufsfkhkk..
-....kffssskk....
-.....kkstk......
+....kfssfHHLLhk.
+....kskksLLHHhk.
+....kfuwsfkHLHk.
+....kfufsfkhLHk.
+....kffsskhHLhk.
+.....kkstkLLHk..
+.......kkkHLHk..
+.........kYYk...
+.........khHk...
+..........kk....
 =
 .....kkkkkk.....
-...kkBlBBBBkk...
-..kBlBBBBBBbbk..
-..kBBBBBBBBbdk..
+...kkllBBBbkk...
+..klBBBBBBBbbk..
 .kBBBBBBBBbbbdk.
+.kbbyyyyyyyybdk.
+kBBbbbbbbbbbbbdk
 .kkddddddddddkk.
-..kHLHLHHLHHhk..
-..khHLHHLHHHhk..
-..khHHhHHhHhhk..
-..khhHhHhHhhhk..
-...kkhhhhhhkk...
+.kLHLHLHHLHLHhk.
+.kHLHHLHHLHHLhk.
+.kHHLHHLHhHhHhk.
+.kLHHhHHHhhhLHk.
+.kHHkkhhhhkkHhk.
+.kLHk.kkkk.kLhk.
+.khHk......kHhk.
+..kYk......kYk..
+..khk......khk..
+"""
+HEADS["crew1"] = """
+......kkkk......
+....kkllBBkk....
+...klBBddBBbk...
+..kBbbYwwYbbbk..
+..kBygYGGYgybk..
+.kbgbbbyybbbgdk.
+kkbbddddddddbbkk
+.kHffffssfffHk..
+.kHLhhkffkhhLk..
+.kHHfwuffuwfHhk.
+.kLHsfuffufsLHk.
+.kHLHLLssLLHHhk.
+..kLLHHttHHLLk..
+..kHLLHHHHLLHk..
+...kkHLLHLHkk...
+.....kkHHkk.....
+.......kk.......
+=
+.......kkkk.....
+.....kkllBBkk...
+....kBbbBBBbbk..
+...kYwYkBBBbbdk.
+...kYGYkyyygbdk.
+..kbyybbrgrbbdk.
+.kkbdddddbbbbbkk
+...kffsssHHLHk..
+...khhkksLHhHk..
+...kfuwsfskHHk..
+...kfufsfHHHHk..
+..kLLLHssLLHhk..
+..kHHHttHHHHk...
+..kLLHHHHHhk....
+...kHLHHLhk.....
+....kHHkkk......
+.....kk.........
+=
+......kkkk......
+....kkllBBkk....
+...klBBBBBBbk...
+..kBBbbBBbbbbk..
+..kByyyyyyyybk..
+.kbgbbbbbbbbgdk.
+kkbbddddddddbbkk
+.kHLLHLHHHLHhk..
+.kHLHHHHLHHLHk..
+.kHHhHLHHLHhhk..
+.kHhHHHhhHHHhk..
+..khhHHhHHhhk...
+...kkhhhhhkk....
 .....kkkkkk.....
+"""
+HEADS["crew2"] = """
+....kkkkkkk.....
+...kblBBblBkk...
+..klBBBbBlBbbk..
+..kBBbbdddBbdk..
+.klBbbkYwGkbbdk.
+.kyyggkGGYkgyyk.
+.kddbbkgggkdddk.
+.kLLHLLffLLHHk..
+.kLhskkffkksHk..
+.kJHfwuffuwfHJk.
+.kJHffuffufsHJk.
+.kkHksffffskHkk.
+...kkksttskkk...
+......kkkk......
+=
+.....kkkkkkk....
+....kBlBBllBkk..
+...klBBBblBBbbk.
+..kdddBBbbBbbbk.
+.kYwGkBBbbBbbdk.
+.kGGYkyyyyyyyyk.
+.kgggkdbbJJJddk.
+...kLffLHJXJHLk.
+....kskkhJJJHHk.
+....kfuwskJkHhk.
+....kfufsfkLHhk.
+....kffssskHLk..
+.....kkstkkkk...
+.......kk.......
+=
+....kkkkkkk.....
+...kblBBblBkk...
+..klBBBbBlBbbk..
+..kBBbbBbbBbdk..
+.klBbbBBbbbBbdk.
+.kyyggyyyyyggyk.
+.kddbbbbbbbbddk.
+.kLLHLLHLHLLHk..
+.kLHLLHHLHLLHk..
+.kJHHLHHLHHHHJk.
+.kJHhhHLHHhhHJk.
+.kkHkkhhhhkkHkk.
+...k..kkkk..k...
 """
 HEADS["shopkeeper_m"] = """
 .....kkkkkk.....
@@ -798,8 +914,314 @@ HEADS["fenn"] = """
 ...kkhhHhHhkk...
 .....kkkkkk.....
 """
+# The square and the forge. Reuse the local cuts of hat, scarf and hair with
+# the inks below. Corin's hat uses straw colours on top of a green shirt.
+HEADS["smith"] = HEADS["miller"].replace("kyyk", "kHHk")
+HEADS["greengrocer"] = HEADS["merren"].translate(str.maketrans("dbBl", "AJDX"))
+# Only the top four rows carry the kerchief; keep the whites of the eyes.
+HEADS["cheesemonger"] = "\n=\n".join(
+    "\n".join(row.translate(str.maketrans("wC", "Bl")) if i < 4 else row
+              for i, row in enumerate(view.splitlines()))
+    for view in HEADS["innkeep"].strip().split("\n=\n")
+)
+# Bett wears her hair loosely pinned, with a curl falling past each cheek.
+HEADS["neighbour"] = """
+...kkk.kkkkk....
+.kkLHLkLWWLLk...
+kLWLHLWWLLHLHk..
+kLHHLLLHHHLWLHk.
+kHLHLLHHLLhHLHk.
+.khLHHLLHsffhLk.
+.kLHLHsfffffHLk.
+.kLHLsfffffffHk.
+..kLHhhffhhfHk..
+.kHLfwuffuwfLk..
+.kHkLauffufaHhk.
+..kkHffffffkLk..
+...kLkstffskHk..
+...khk.kkkk.k...
+....k...........
+=
+..........kkkk..
+......kkkkLWHLk.
+....kkLWWLLHLHk.
+...kLLLHLHLHLLHk
+..kLWLLHLHHLHHhk
+..kLLHHLLLHhHLk.
+..kHfsHLHHHLHhk.
+...kfffHLHLHhhk.
+...khhhfHLLHhk..
+...kfuwsfLHhhk..
+...kfuffskHhk...
+...kfafskLHk....
+....kstkkHk.....
+.....kk.kLk.....
+.........kk.....
+=
+....kkkk.kkk....
+...kLWLLkLHLkk..
+..kLLHLLLHLWLHk.
+.kLLHLHHHLLHHLHk
+.kLHHLHLHHLHHLHk
+.kLLHLhHHLLHLHhk
+.kHLLHHhhHLLHhk.
+.kHLHHhhhhhHkk..
+..kHHhHHHLHHk...
+.kHhHHLLHLHhhk..
+.kkhhHHHhhHhkk..
+..kHkhhhhhhkk...
+..khkkkkkkkHk...
+...k.......hk...
+...........k....
+"""
+# Tam's low peaked cap, flyaway hair and long whiskers.
+HEADS["elder"] = """
+................
+....kkkkkkkk....
+..kkXXDDDDDkk...
+.kXDDDDDDDJDJk..
+.kDDJJJJJJJDJAk.
+kDJAAAAAAJJJJAk.
+.kAAJJJJJJAAkk..
+.kHLsfffffsLHk..
+.kLLWWLssLWWLk..
+..kHfwuffuwfHk..
+..kLsfuffufsLk..
+..kHLWWssWWLHk..
+..kLWWLttLWWLk..
+..kWLkLkkLkLHk..
+..kLkkkkkkkkHk..
+...k........k...
+=
+................
+......kkkkkk....
+....kkXDDDDJkk..
+..kkXDDDDDJJJJk.
+.kDDDDJJJJJJJAk.
+kJJAJJJAAAALHAk.
+.kkAAAkLWWLLHk..
+...kfffHLLWLLHk.
+...kWWLsfHhLHHk.
+...kfuwsfskLHk..
+..ksfuffHLLLHHk.
+..kWWWsLWHHhhk..
+.kWWLLttWkHhk...
+.kWLkLkkLkkk....
+.kLkkkkkk.......
+..k.............
+=
+................
+....kkkkkkkk....
+..kkXDDDDDDkk...
+.kXDDDDDDJDDJk..
+.kDDDJJJJJJJJkk.
+kJJJJJJAAJJJJAk.
+.kAAAAAAAAAAAk..
+.kHLWLLHLWLLHk..
+.kLWLLHLLHHLHk..
+.kHLHHLHHLHLHk..
+..kLHLLHHLLLHk..
+.kLHHHhHHhHHLHk.
+..kkhhHhhhHhkk..
+....kkkkkkkk....
+"""
+HEADS["baker"] = HEADS["innkeep"]
+HEADS["child"] = HEADS["larvel"]
+
+# Windehus. Nessa's ponytail, Maud's pins, Birk's wheat and Jory's feather.
+HEADS["shepherd"] = """
+.....kkkkk......
+...kkHLLHLk.....
+..kLHLhyGykkk...
+.kLHhyGLLLHHHk..
+.kHykLWLHLHLHhk.
+kLqkLLHLHhfhHHk.
+kHykLHLhffffhHk.
+kqkLHhsffffsshk.
+.kHHskkffkkshk..
+.kHhfwuffuwfhk..
+.kYHffuffufsYk..
+khkhksffffskkk..
+kHhkkksttskk....
+.khk..kkkk......
+..k.............
+=
+.........kkkk...
+.......kkHLHLkk.
+.....kkkhyGyyhHk
+....kLLLHHHhyLHk
+...kLLHHLHLHqHLk
+..kLHhhLLHhHkLHk
+...kkfffHLHhkyHk
+...kfffffHHhkyHk
+...kkkksfhHhkqLk
+...kfuwsfskhkqHk
+...kfufsfsYhkLhk
+...kffssskYkHHk.
+....kkstk.kkLhk.
+......kk...khk..
+............k...
+=
+......kkkkk.....
+....kkHLLHLk....
+...kHLyGGyHHk...
+..kLLyHLLHyyHk..
+.kHLyHLLHLHyLhk.
+.kHHyLLHLHHyHHk.
+.kHLqLHHLHhqLHk.
+.kHLqHHLHHhqhHk.
+.kHhHHHLHHhkHk..
+..khkLHLHhhkk...
+...kHHLHHhhk....
+...kHLHHhhk.....
+...kHhLHhk......
+....khHHhk......
+....kHhhk.......
+.....khk........
+......k.........
+"""
+HEADS["seamstress"] = """
+.....kkkkkk.....
+...kkWLLLHHk.Yk.
+.kYkLHLHHHHkYk..
+..kYLLWLWLHLHk..
+..kLWLLHLWLLHk..
+.kLLLHHhffHLHhk.
+.kLHHffffffLHhk.
+.kHLsfssffsHhHk.
+..kHhkkffkkhLk..
+..kHgwuggugwHk..
+..kHgYYffYYgHk..
+...kssfttfssk...
+....kksttskk....
+......kkkk......
+=
+..........kkk...
+.........kLLHkYk
+......kkkWHHHYk.
+....kkLLHLWLLHk.
+...kWLLHHLHHLHk.
+..kLLHHLLLHHHhk.
+...kfffHLHLHhhk.
+...kfsfsHLLHhhk.
+...khkkshHHLHk..
+..kgwugYYYHhhk..
+...kYYsfskLHk...
+...ksftsfkkk....
+....kkstkk......
+......kk........
+=
+.....kkkkkk.....
+.kY.kkLLWHLkk...
+..kYLLWLLHLLHk..
+.kYkHLHHLHLLHk..
+..kWLLHhHLHHHk..
+.kLHLHHLHLHLLhk.
+.kHLhHHHHHHhHLk.
+.kLHLhhhhhhHHHk.
+..kHHLHHLHLHHk..
+..kHLHHLLHHHhk..
+..khHhHHhHhhhk..
+...kkhhHHhhkk...
+.....kkkkkk.....
+"""
+HEADS["millhand"] = """
+.......kkkkk....
+....kkkKXKKJkk..
+..kkXKKKJJKKJJk.
+.kKKKJJJKJJJJIk.
+kYJJJJJKKKKKJIk.
+.kyYIIJJJJJIIk..
+kYygLLWWLLHLHkk.
+.kkLffLLffHHLHk.
+.kLLskkffkkshk..
+..kHfwuffuwfLk..
+.kLHwfuffufshHk.
+..kkksffffskkk..
+....kksttskk....
+......kkkk......
+=
+.......kkkkk....
+.....kkKXKKJkk..
+...kkXKKKJKKJJk.
+..kKKJJJKJJJJJIk
+.kkJKKKKKJJJYYIk
+kJKKJJJJIIYygIk.
+.kkIIILLYyYgLHk.
+..kLffLLHgHLHLHk
+...kskksHLHLHhk.
+...kfuwsfskHLHk.
+...kfufwfskLHLk.
+...kffssskkHkk..
+....kkstkkkk....
+......kk........
+=
+.......kkkkk....
+....kkkKXKKJkk..
+..kkXKKKJJKKJJk.
+.kKKKJJJKJJJJIk.
+.kKKKJJJJJJJIYYk
+.kIJJJJJJJJYygk.
+..kIIIIIIJYygYk.
+.kHLHLLWWLgLHkk.
+.kLHLHHLHLLHLhk.
+..kHLHHLHLHHLhk.
+.kLLHhLHHhHLHHk.
+..kkhHhhhHhhkk..
+....kkhhhhkk....
+......kkkk......
+"""
+HEADS["fiddler"] = """
+.kkk...kkkkkk...
+kYGgkkkXKKKKJk..
+.kYGGgKJJXKKJJk.
+.kkYYkgXKKJJJIk.
+.kXXKKKJJJIIkk..
+kKKKJJIIkhHLHk..
+kJJIkLHhfffHHLk.
+.kkHhfffsfffHhk.
+.kLHskkffkkshHk.
+..khfwuffuwfHk..
+.kYHffuffufsYk..
+..kkksfwwfskkk..
+....kkHhhHkk....
+......kHhk......
+.......kk.......
+=
+.........kkk....
+.....kkkkGYYkk..
+...kkXKKKkGYGgk.
+..kXKKKKJgkYYgk.
+..kKJJJJJIKKKJk.
+..kIIkkhLhJJJJIk
+..kHLffHLHhIIIkk
+...khfffHHLHHHk.
+...kskkshHLHhhk.
+...kfuwsfskHHhk.
+...kfufsfYkLHk..
+...kswwskGkhk...
+....kHhhkkkk....
+....khHk........
+.....kk.........
+=
+...........kkk..
+..kkkkkkkkkGYGk.
+.kXKKKXKKkGYgk..
+.kKKKXKJJgkkk...
+.kKJKKKJJJJKKk..
+.kKJJJJJJKKKKJk.
+..kIJJIIIIIJJJk.
+.kHHHLHLHHLhhkk.
+.kHHLHhHHHHLHhk.
+..khHLHHhHHhhk..
+.kHHhHHhHhHhHhk.
+..kkhHhhhHhhkk..
+....kkhhhhkk....
+......kkkk......
+"""
 HEADS.update(dregs.HEADS)
-TOPS = dict(theo=0, merren=0, crew=1, miller=1, quest_giver=0, **dict.fromkeys(dregs.HEADS, 0))
+TOPS = dict(theo=0, elder=0, hesk=0, crew0=0, crew1=0, crew2=0, merren=0, quest_giver=0, neighbour=0,
+            shepherd=0, seamstress=0, millhand=0, fiddler=0, **dict.fromkeys(dregs.HEADS, 0))
 
 # Clothes stamped over the shared torso, arms and legs: (front, side, back), each from row 12.
 WEAR = {}
@@ -967,6 +1389,354 @@ WEAR["fenn"] = """
 ...kBbbkbbbdk...
 ...kBbbkbbbdk...
 """
+# Hans's uniform matching the bottom-right portrait & FFVI field-cast style:
+# crisp navy surcoat, pale silver upturned collar, diagonal leather baldric & brass buckle, twin steel pauldrons.
+WEAR["sentry"] = """
+...kllBBBBllk...
+..kkyBllBBllBdk.
+...klbyBBBBbdk..
+...kbBbyGybbdk..
+...kbbBbyyybdk..
+...kkyykyykyyk..
+...kbbkbbkbbdk..
+...kBbdkkbbdk...
+...kBbk..kbdk...
+=
+...kllBBBBkkk...
+..kkybllBBbdkk..
+...kbyBBbbdk....
+...kbGyBbbdk....
+...kbbyBbbdk....
+...kkyykkkkk....
+=
+...kllBBBBllk...
+..kkyBBBBBBbdkk.
+...kbBbyBBBBdk..
+...kbbBbyBBbdk..
+...kdbbBbyybdk..
+...kkyykyykyyk..
+...kbbkbbkbbdk..
+...kBbdkkbbdk...
+...kBbk..kbdk...
+"""
+WEAR["theo"] = """
+..kkbbbbbbbdkk..
+.kBllBbbbbbdBbk.
+kBlBBBbbbdbBbbdk
+kBBbbBddBBbdbbdk
+.kbbbddBByGgbdk.
+..kBBBbbbygbdk..
+...kbbbbddddk...
+...kbbbyrbbdk...
+...kBbybbbdbk...
+..kBBgbbdbbddk..
+..kkbbddkbbddk..
+...kkkk..kkkk...
+=
+..kkbbbBbbbk....
+..kBlBBbbBbbk...
+..kBBbbbBlBbdk..
+...kbbdBBbbbdk..
+...kYGgkbbbdkk..
+...krgkkddkk....
+...kbbbdbbbdk...
+..kBbbdbbbbdk...
+..kBBbdbbbddk...
+..kkkkkkkkkkk...
+=
+..kkbbbbbbbdkk..
+.kBllBBbbbbbBbk.
+kBlBbbbbbBbbBbdk
+kBBbbbdbbbdbbbdk
+.kbBbbbbbbbbbkk.
+..kbbBBBBbbbdk..
+...kbbddbbbdk...
+...kBbdbbbbdk...
+...kBbdBbbddk...
+..kBbbdBbbdddk..
+..kkbbddkbbddk..
+...kkkk..kkkk...
+"""
+WEAR["elder"] = """
+..kkBBBbbbbdkk..
+.kBlBBbbdbbBbdk.
+.klBBbbdbbBbbdk.
+.kBBbdbByYbdbdk.
+.kbjkbByYbbdkbk.
+.kjLbbbybbbdkjk.
+..kbbbybbbbbdk..
+...kbybdbbbdk...
+..kbybbdbbbbdk..
+..kkkkkkkkkkkk..
+=
+....kBBBBbkk....
+...kyBBllBBbk...
+...kBbBBbBBbdk..
+...kybbdbbbbdk..
+...kybdbbbbddk..
+...kdbbbbdddk...
+=
+..kkbBBBBbbdkk..
+.kBlBBBBBbbBbdk.
+.klBbbBBBBbbbdk.
+.kBBbbddbbBbbdk.
+.kbbkbbbbbdbbdk.
+.kbbkbBbbjOObdk.
+..kkkBBBbOOobk..
+...kBbbdbjbbk...
+..kBbbbdbbbbdk..
+..kkkkkkkkkkkk..
+"""
+WEAR["hesk"] = """
+..kkbyyyyyybkk..
+.kBlkyGGGyygbbk.
+.kBBkgyyyggbbdk.
+..kbbyyggbokdk..
+...kgygkobbdk...
+...kggkobbbdk...
+...kkkobbbbdk...
+=
+....kyGyyygkk...
+...kyGyygggBbk..
+...kggkyyybbbk..
+...kgykBbbbdk...
+...kgkkBbbbdk...
+....k...........
+=
+..kkyGyyyyygkk..
+.kBlkyGyggykbbk.
+.kBBBkggyykBbdk.
+....kBoogybk....
+....kBbroobk....
+.....kkkkook....
+.....krowwrkk...
+.....kYooYork...
+.....krooorok...
+......kkkkkk....
+"""
+WEAR["crew0"] = """
+...kywkCCkwyk...
+..kkbCywwyCbkk..
+...kbBbyyBbdk...
+...kbbbkBbbdk...
+...krbYkkYrrk...
+...kroooYorrk...
+...kBbbkkbbdk...
+...kBbbkkbbdk...
+=
+....kCwwybkk....
+...kBCyBlBBbk...
+...kBykBBBbbk...
+...kbbkBBbbdk...
+...krbYBbbbdk...
+...korrrrrrrk...
+=
+...kyCCwwCCyk...
+..kkbCwwwCCbkk..
+...kbByCCybdk...
+...kbBbyybbdk...
+...kbbrYrbbdk...
+...krrroorrrk...
+...kBbbkkbbdk...
+...kBbbkkbbdk...
+"""
+WEAR["crew1"] = """
+...koykCCkyok...
+...koYBCCbYok...
+...kroyCCyork...
+...koooYYoork...
+...koYoooYork...
+...kooorroork...
+...krrrrrrrrk...
+...koorrroork...
+...krrrrrrrrk...
+=
+....kroyBkkk....
+...krooBlBBbk...
+...kroyBBBbbk...
+...koYkBBbbdk...
+...koobBbbbdk...
+...krrrkkkkkk...
+=
+...koBBbbbBok...
+...kBoBBbbobk...
+...kBBoBbobdk...
+...kBBbyobbdk...
+...kBBoYobbdk...
+...kBobbbobdk...
+...korrorrrok...
+...koorrrrork...
+...krrrrrrrrk...
+"""
+WEAR["crew2"] = """
+..kkCwwwwwwCkk..
+.kBllCnnCCCnbbk.
+..kBbyCwwnbybdk.
+...kBybnCbydk...
+...kbybkkbydk...
+...kroooYorrk...
+...kBbbkkbbdk...
+...kBbbkkbbdk...
+=
+...kCwwwwCkk....
+..kCnnCCnBBbk...
+...knCkBlBBbk...
+...kbykBBBbbk...
+...kbykBbbbdk...
+...korrrrrrrk...
+=
+..kkCwwwwwwCkk..
+..kBlCnnnnCbbk..
+...kbyCCCnydk...
+...kbyBBBBYdk...
+...kbYbbbbYdk...
+...krrrrrrrrk...
+...kBbbkkbbdk...
+...kBbbkkbbdk...
+"""
+WEAR["neighbour"] = """
+..kkGGkfffkGGkk.
+.kGGyyyffyGyyyk.
+.kyyynGyyGynndk.
+..knnyyGyynndk..
+...kBBnyynBbk...
+...kbbbnYbbdk...
+...kbBlbBbbdk...
+...kBlBbbBbdk...
+..kBllBbbBbbdk..
+..klBBbbBBbbdk..
+...kkkkkkkkkk...
+=
+....kkGGyykk....
+...kGyGGyyyyk...
+...kyynyGyyynk..
+...kynnnyyyynk..
+...knBkknynnkk..
+...kbBbbkknk....
+=
+..kkGGGGGyykkk..
+.kGGyyyyyyyyyk..
+.kyyGyyyyyyynk..
+..kyyGGyyyynkk..
+...knyyyyyndk...
+...kdnyyynbdk...
+...kbBnnnbbdk...
+...kBlBbbBbdk...
+..kBllBbbBbbdk..
+..klBBbbBBbbdk..
+...kkkkkkkkkk...
+"""
+WEAR["shepherd"] = """
+..kkkyyyyyykkk..
+.kwwCyGGyyqCwwk.
+kCwwCkyyyqkwwCCk
+kwwCnkGyqykCwnCk
+.kCnkByqyybkCnk.
+..kkbBqqkyqkkk..
+.....kkk.kk.....
+=
+...kkkyyykkk....
+..kGyyqwwCwCk...
+..kyyqwCwCwnCk..
+..kyqkwCnnnCnk..
+..kqqkknnkCnkk..
+...kk..kk.kk....
+=
+..kkwwwwwwwwkk..
+.kwCwwCwwCwwCCk.
+kCwwCwwCwwCwwCnk
+kwwCnCwwCwwCwnCk
+.kCnkCCnnCCkCnk.
+..kkbknCnCnkdk..
+.....kkkkkk.....
+"""
+WEAR["seamstress"] = """
+..kkbyGyyGybkk..
+.kBllBbyyybBlbk.
+.kBBlBBbybBbbdk.
+kBbbBbbBGbbBbbdk
+.kyGyBbyybbGykk.
+..kbbdBbyybdk...
+...kbbbGYbbdk...
+...kbbyGBbbdk...
+...kByybbbddk...
+..kBbybBBbbbdk..
+..kyyybBBbyyyk..
+...kkkkkkkkkk...
+=
+....kkbyyykk....
+...klyBBBBlbk...
+..kBBkBBlBBbbk..
+..kyGyBBBbbbdk..
+...kyykyGyykk...
+...kyyBkkkk.....
+=
+..kkBBBBBBbbkk..
+.kBllBBlBBBbbbk.
+.kBBBlBBbBBbbdk.
+kBbbBbbBBbbBbbdk
+.kyGyBbbbbBGykk.
+..kbbkyGGykdk...
+...kbbbyybbdk...
+...kbbbGBbbdk...
+...kBybbbbddk...
+..kBbybBBbbbdk..
+..kyyybBBbyyyk..
+...kkkkkkkkkk...
+"""
+WEAR["millhand"] = """
+...koykCCkyok...
+...koywCCwyok...
+...kYGwCCwGYk...
+...koyyyyyyok...
+...koyGyyyyok...
+...koyyyGyyok...
+...koywwwyyok...
+...koyyCCyyok...
+...kooyyyyoak...
+=
+.....kwykk......
+....kGyyBllbk...
+...koykBBBbbk...
+...kyykBBbbdk...
+...kyykBbbbdk...
+...kyykkkkkk....
+=
+...koykkkkyok...
+...kByBBBBybk...
+...kBBybbybbk...
+...kBBbyybbdk...
+...kBBybbybdk...
+...kByBBbbydk...
+...kroyyyyoak...
+...koyygyyyok...
+...kooyyyyook...
+"""
+WEAR["fiddler"] = """
+..kkGyyyyyygkk..
+.kBBGyyGGyygbbk.
+.kBBbgyyyyggbdk.
+..kGbbgGGgbGbk..
+...kGyggygGdk...
+...kBBgYggbdk...
+....kkyYgkkk....
+.....kggk.......
+=
+....kyyyGyykk...
+...kGyyGGyygbk..
+...kyygggyyygk..
+...kgYkbbgggkk..
+...kygkbbkkk....
+...kygk.........
+=
+..kkyyyyyyygkk..
+.kBlyGGGyyygbbk.
+.kBBkyyyyyykbdk.
+....kkggggkk....
+.....kyGyk......
+.....kyygk......
+......kgk.......
+"""
 PAULDRON = part(12, """
 .kkkk...........
 kwnenk..........
@@ -976,18 +1746,28 @@ knneek..........
 def triple(text, top): return dict(zip(("down","left","up"), (part(top, t) for t in text.strip("\n").split("\n=\n"))))
 
 BODY = dict(larvel="cloak", rando="cloak", hesk="scarf", branto="cloak", korward="scarf",
-            miller="apron", theo="robe", merren="coat", crew0="coat", crew1="coat", crew2="coat",
+            miller="apron", theo="robe", merren="coat", crew0="coat", crew1="apron", crew2="coat",
             vetch="coat", dreg0="scarf", dreg1="cloak", sentry="scarf",
             shopkeeper_m="coat", shopkeeper_f="apron", bartender="apron",
-            innkeep="robe", quest_giver="cloak", fenn="coat")
+            innkeep="robe", quest_giver="cloak", fenn="coat",
+            smith="apron", greengrocer="apron", cheesemonger="apron", neighbour="robe",
+            elder="coat", baker="apron", child="coat",
+            shepherd="scarf", seamstress="robe", millhand="apron", fiddler="scarf",
+            drover="coat", rustler0="cloak", rustler1="scarf")
 OLIVE = "32232a 5a4323 898037 b8a34c c87b25 ffd268"
 HAIR = {
+    "shepherd": "201724 352333 543747 88565a", "seamstress": "493543 83656a c09c90 f4d5b5",
+    "millhand": "773427 ba631c eb9938 ffdb7a", "fiddler": "1e1723 33212a 553841 775252",
+    "smith": "181422 2c2430 493847 675664", "greengrocer": "381c20 683320 a4532a cd783e",
+    "cheesemonger": "171420 271e30 42344c 594b68", "neighbour": "644237 966239 ce9550 f5cf88",
+    "elder": "64585e 958a86 d8cbbb fff7df", "baker": "9e5533 cb7d32 f5b748 ffe999",
+    "child": "742522 b43b1c e86c26 ffb044",
     "miller": "504248 998075 d8bea2 fff3d8", "korward": "38303d 61535c 92878a d6bb9c",
     "larvel": "3a2020 6e4024 a2683a d09a5c", "rando": "3a2020 6e4024 a2683a d09a5c",
     "hesk": "2a1a20 502e24 7c4a30 ac7046", "branto": "5c1c1c a03c1c dc6a24 ffa044",
-    "theo": "554048 a28578 d8bfa0 fff5ce", "merren": "4d1e26 88341b bc5923 f5983b",
-    "crew0": "221c28 3e3440 645660 90808a", "crew1": "49202a 7c3c24 b0602c d88c48",
-    "crew2": "5a4030 94703c c8a050 ecd080", "sentry": "3a3f4c 6a7284 9aa4b4 dce4ee",
+    "theo": "634354 997377 d8ae90 ffe7bf", "merren": "4d1e26 88341b bc5923 f5983b",
+    "crew0": "221c28 3e3440 645660 90808a", "crew1": "391c27 653022 a64927 d88c48",
+    "crew2": "613d27 9c652f cd9040 ffd782", "sentry": "3a1e14 643620 925632 bc7846",
     "shopkeeper_m": "321e1a 5e3626 925838 c48458",
     "shopkeeper_f": "461c22 7c3228 b85634 e88e52",
     "bartender": "201a24 3c303a 624c50 927672",
@@ -996,13 +1776,24 @@ HAIR = {
     "fenn": "5c3e28 96682f cc9a48 f0cc7c",
     **dregs.HAIR}
 WEAR_INK = {
+    "shepherd": "14292c 1d4941 337458 65a26b cf3622 ff6336",
+    "seamstress": "321832 612345 97375a d86c84 e07a65 ffc06e",
+    "millhand": "463742 96705b e4b577 ffedc2 b96926 ffb448",
+    "fiddler": "31112d 621c3e 922445 d34a50 e99319 ffe484",
+    "smith": "242331 393644 5b5560 81818d 98502d cd7d46",
+    "greengrocer": "1a3925 30622e 5b983e 9acf68 b38250 e8bd80",
+    "cheesemonger": "193066 255599 438acf 8fd2ff d6d5c8 fffff3",
+    "neighbour": "322143 5f447e 906bb4 bf99d7 a69494 ebd3bd",
+    "elder": "242f25 425036 758046 9ca75c 936b47 e8aa60",
+    "baker": "622829 963927 ce6031 ed9d55 e5dccc fffff7",
+    "child": "522817 9f591b e29c27 ffda5a c97323 fff0a0",
     "branto": "4a1420 7a1e22 ac3024 d8523a e3911f ffe074", "miller": "142d38 23515a 358484 95cbb4 b45127 f89c43",
-    "korward": "24243f 414968 7984a1 bccde0 f0a030 ffd868", "theo": "221933 342743 544365 867998 a7572f f4a540",
+    "korward": "24243f 414968 7984a1 bccde0 f0a030 ffd868", "theo": "241733 392249 64426b 927086 b16d38 f7c255",
     "merren": "491729 8b201c c33719 f96d21 dc7a21 ffc760", "larvel": OLIVE, "rando": OLIVE,
-    "hesk": "25312d 455035 758040 b5b35b ed9729 ffdb69", "crew0": "251f35 493555 745779 a987a0 e08834 ffdb68",
+    "hesk": "25312d 455035 758040 b5b35b ed9729 ffdb69", "crew0": "251f35 493555 745779 a987a0 cf772b ffd55a",
     **dregs.CLOTH,
-    "crew1": "3b2230 754334 a16235 cc9153 d47920 ffda64", "crew2": "1f253b 304454 446971 73a0a0 d07933 ffce72",
-    "sentry": "24243f 414968 7984a1 bccde0 f0a030 ffd868",
+    "crew1": "382635 63505c 9b7980 d9b89e d47920 ffda64", "crew2": "1f253b 304454 446971 73a0a0 d07933 ffce72",
+    "sentry": "182242 293d72 425f9e d6e2f0 8f5328 ffd258",
     "shopkeeper_m": "142d26 204e3d 347c5c 68b88e c88424 ffd25c",
     "shopkeeper_f": "34162b 5c2448 923c66 d47c9a d89226 ffe074",
     "bartender": "24181a 422826 6e423a a87864 d0c4aa f6eedc",
@@ -1018,19 +1809,24 @@ LEGS = {"branto": "d8a060 b07840 7a4a30", "miller": "8a6a58 6a4a44 483038", "kor
         "theo": "544365 342743 221933", "merren": "6a4238 4c2c30 341e28",
         "vetch": "5c4c54 40343e 2a222c", "dreg0": "5c6a74 38424e 1c2028", "dreg1": "6a5a4c 4c4038 302a28",
         "crew0": "9a8478 74605c 4c3e44", "crew1": "7c8088 5c6070 3e4254", "crew2": "9a7a58 745844 4c3a38",
-        "sentry": "6c7488 505870 343850",
+        "sentry": "5c6884 404a64 262e42",
         "shopkeeper_m": "7c6a58 5c4e42 3c322e",
         "shopkeeper_f": "6e4c58 4e3440 34222c",
         "bartender": "5c5c6c 404252 282a38",
         "innkeep": "70584c 523e38 382828",
         "quest_giver": "48567c 303a5a 1e243a",
         "fenn": "6c6258 4e4640 342e30"}
+LEGS.update(smith="5c5558 39313a 302637", greengrocer=LEGS["larvel"],
+            cheesemonger="6ca8dd 4576b8 1a3a6a", neighbour=LEGS["shopkeeper_f"],
+            elder=LEGS["miller"], baker="c6613d 94452c 643227", child=LEGS["larvel"])
+LEGS.update(shepherd="77604a 554034 352731", seamstress="984057 76284b 4c2038",
+            millhand="675a70 4b4053 2d2334", fiddler="604456 42243c 321d33",
+            drover="5c6078 3e4258 262839", rustler0=LEGS["dreg1"], rustler1="75584a 503a34 30262a")
 PLAIN = {"W": "l", "y": "B"}
 CAST = {}
 for who, kind in BODY.items():
-    head = "crew" if who.startswith("crew") else who
     p = {}
-    for d, art in triple(HEADS[head], TOPS.get(head, 1)).items(): p["head", d] = art
+    for d, art in triple(HEADS[who], TOPS.get(who, 1)).items(): p["head", d] = art
     for d in ("down", "up"):
         p["torso", d] = recolor(BASE["torso", d], {"y": "b", "G": "Y"})
         p["legs", d] = BASE["legs", d]
@@ -1062,14 +1858,22 @@ def npc_vertical(name, src, step):
     put(arms_, drop)
     if kind in ("cloak", "scarf"):
         put(p["wear"][src], drop)
-    if name in ("korward", "sentry"):
+    if name == "korward":
         put(PAULDRON if src == "down" else mirror(PAULDRON), drop)
+    elif name == "sentry":
+        put(PAULDRON, drop)
+        put(mirror(PAULDRON), drop)
     if name in dregs.HEADS:
         field_stride.paint(px, 1, 12+drop, p["shoulder"], flip=src == "up")
         if src == "down":
             field_stride.paint(px, 6, 16+drop, "PjzP/Okpk")
         else:
             field_stride.paint(px, 5, 13+drop, "GyOyyO/.kOOyOk/....kyOk")
+    if name == "elder":
+        # The crook is in Tam's right hand. The tip stays planted as he dips.
+        back = src == "up"
+        field_stride.paint(px, 1, 15+drop, ".jO/..j", flip=back)
+        field_stride.paint(px, 0, 17, ".kkk/kfsok/kYOjk/kjk/kOk/kjk/.k", flip=back)
     put(p["head", src], drop)
     return px
 
@@ -1079,11 +1883,21 @@ def pose(name, direction, phase):
     npc = CAST.get(name)
     if direction in ("left", "right"):
         px = field_stride.profile(name, phase, npc)
+        if name == "elder":
+            field_stride.paint(px, 8, 15, "jO/Oj")
+            if phase is None:
+                field_stride.paint(px, 1, 16, ".kkk/kfsoBbbk/kjkkkkk/kOk/kjk/kOk/kjk/.k")
+            else:
+                field_stride.paint(px, 1, 16, ".kkk/kfsrk/kjkk/kOk/kjk/kOk/.k")
         if direction == "right":
             px = mirror(px)
     else:
         step = 0 if phase is None else (1, 1, 0, 0, -1, -1, 0, 0)[phase]
         px = npc_vertical(name, direction, step+1) if npc else field_stride.vertical(name, direction, step)
+    if name == "child":
+        # Shorter jumper and legs, with the same planted feet as the adults.
+        px = {(x, y + (3 if y < 14 else 1 if y < 19 else 0)): i
+              for (x, y), i in px.items() if y not in (14, 15, 19)}
     if name in COAT:
         px = {(x, y): COAT[name].get(i, i) if y >= UNDER_THE_CAP else i for (x, y), i in px.items()}
     assert all(0 <= x < 16 and 0 <= y < HEIGHT for x, y in px), (name, direction, phase)
@@ -1092,10 +1906,13 @@ def pose(name, direction, phase):
 
 # Eye ink is independent of hair, clothing and the ivory whites.
 EYES = {
+    "shepherd": "52231d", "seamstress": "45302a", "millhand": "284977", "fiddler": "291723",
+    "smith": "4c2620", "greengrocer": "305536", "cheesemonger": "30191f",
+    "neighbour": "4d4634", "elder": "384354", "baker": "57381d", "child": "275046",
     "retri": "743614", "temur": "35202a", "theo": "10348c",
     "branto": "673019", "hesk": "50401e", "korward": "334052",
     "larvel": "563217", "rando": "563217", "merren": "793713", "miller": "33475a",
-    "crew0": "37232a", "crew1": "563217", "crew2": "434326", "sentry": "3a2a1e",
+    "crew0": "37232a", "crew1": "563217", "crew2": "434326", "sentry": "4c2d1c",
     "shopkeeper_m": "3c542e", "shopkeeper_f": "6e3622", "bartender": "3a261c",
     "innkeep": "30526c", "quest_giver": "b87a1c", "fenn": "2c5aa0",
     **dregs.EYES,
@@ -1107,17 +1924,38 @@ def palette(name, job=None):
         return {**field_stride.costume(job), "E": EYES[name]}
     ink = {**FIX, "u": EYES[name], "q": "c23a20", "a": "7a3c34", "e": "6a7490", "v": "936157"}
     if name in dregs.HEADS:
-        ink.update(dregs.DETAIL)
+        ink.update({**dregs.DETAIL, **dregs.OWN.get(name, {})})
+    if name == "korward":
+        ink["Z"] = "82571d"  # Hazel in the front light. Keep the profile in shadow.
+    if name == "shepherd":
+        ink.update(f="dc8043", s="a7472f", t="72252a", q="8f2220", C="edc392", n="ac7351")
+    elif name == "neighbour":
+        ink.update(a="df886b", n="645466", s="d17b54")
+    elif name == "millhand":
+        ink.update(I="292038", J="403656", K="665e8d", X="a593a6")
+    elif name == "fiddler":
+        ink.update(f="bb5c33", s="843626", t="5b2121", I="4b0f2a", J="841533", K="bf2238", X="f14643")
+    elif name == "greengrocer":
+        ink.update(A="80461e", J="c78f36", D="e8b446", X="ffe07d")
+    elif name == "elder":
+        ink.update(A="3f3139", J="66505a", D="937876", X="c3a69a", j="775036", O="cb945f")
+    elif name == "crew2":
+        ink.update(J="637987", X="a9c8d4")
+    elif name == "cheesemonger":
+        ink.update(f="b86b43", s="87402a", t="572328")
     ink.update(zip("hHLW", HAIR[name].split()))
+    if name == "sentry":
+        ink.update(I="2a3140", J="5a667c", K="8e9cb2", M="bc7846", W="e6eef8")
     ink.update(zip("dbBlyG", WEAR_INK[name].split()))
     ink.update(zip("123", LEGS[name].split()))
     return ink
 
 
-def build(folder=OUT):
+def build(folder=OUT, only=None):
     folder.mkdir(parents=True, exist_ok=True)
     width = 16 * (1 + PHASES)
-    for name in ("retri", "temur", *CAST):
+    names = only if only else ("retri", "temur", *CAST)
+    for name in names:
         for job in (None,) if name in CAST else CLOTH:
             ink = palette(name, job)
             rows = [bytearray(width * 4) for _ in range(4 * HEIGHT)]

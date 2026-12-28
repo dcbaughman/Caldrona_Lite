@@ -18,6 +18,7 @@ from classes import RIQIZAURKEIS, current_job
 from elements import draw_icon, element, gear_words
 from equipment import CATALOG, available_count, can_wear, equip, item_for, preview_value, worn_id
 from items import gear_icon
+import mill_road
 
 SMITH, ARMOURER = "smith", "shopkeeper_f"            # townsfolk.py's names for them
 TITLES = {SMITH: "HARL'S FORGE", ARMOURER: "BRISA'S SHELVES"}
@@ -43,7 +44,8 @@ SHELVES = {                    # the other hand
     "Saint": ("vellum_codex", "silverbound_antiphonal", "dawnward_codex", "reliquary_tome"),
     "Warden": ("nightwatch_heater_shield", "vigil_pavise")}
 ANYBODY = {SMITH: ("embersteel_blade",), ARMOURER: ("field_guard",)}
-PRICES = {"embersteel_blade": 75, "field_guard": 30, "nightwatch_heater_shield": 60,
+OFF_THE_WAGON = ("millguard_cuirass", "carters_buckler")
+PRICES = {"embersteel_blade": 75, "field_guard": 30, "nightwatch_heater_shield": 60, "millguard_cuirass": 140, "carters_buckler": 90,
           **{item: 120 for items in RACK.values() for item in items},
           **{item: 240 for items in FORGE.values() for item in items},
           **{item: 110 if CATALOG[item].rung < 4 else 200 for items in SHELVES.values() for item in items
@@ -55,11 +57,12 @@ SHORT = {"max_hp": "HP", "max_mp": "MP", "strength": "STR", "defense": "DEF", "m
 ROWS = 5
 
 
-def stock(keeper, member):
-    """Every item this person could hold, the ones for sale from the start first."""
+def stock(keeper, member, wagon=False):
+    """Every item this person could hold, the ones for sale from the start first. wagon: Cobb's lost goods have been found
+    (mill_road.py), and Brisa has them."""
     job = current_job(member)
     if keeper == ARMOURER:
-        return (*ANYBODY[ARMOURER], *SHELVES.get(job, ()))
+        return (*ANYBODY[ARMOURER], *(OFF_THE_WAGON if wagon else ()), *SHELVES.get(job, ()))
     return (*ANYBODY[SMITH], *RACK.get(job, ()), *FORGE.get(job, ()))
 
 
@@ -114,7 +117,7 @@ class ArmsShop:
         return self.app.windehus.deep.progress["clear"]
 
     def items(self):
-        return stock(self.keeper, self.member)
+        return stock(self.keeper, self.member, mill_road.goods_for_sale(self.app))
 
     def open(self, keeper):
         self.keeper, self.tab, self.selection, self.feedback, self.direction = keeper, 0, 0, "", None

@@ -18,8 +18,8 @@ import tkinter as tk
 from bunk_rest import InnRest
 from consumables import item_gain_text
 from dialogue import DialogueLine
+from field_actors import STEP_BEATS, walk_frame
 from item_slots import draw_item_slot
-from grassland import FROM_TOWN
 from loot import loot_name
 from spillway import CLIFF_DOORSTEP, CULVERT, DRAIN, GALLERY_TOP, STAIR_DOWN, Spillway, TOWN_ARCH
 from waterway import Waterway
@@ -27,9 +27,13 @@ from woods import TRAIL_INSIDE
 import arms
 import brothers
 import city
+import drovers_road
+import emeric
+import mill_road
 import tomb
 import gates
 import hushwood
+import roost
 import townsfolk
 import towpath
 import windehus
@@ -37,7 +41,7 @@ import windehus_rooms
 
 TILE = windehus.TILE
 TAG = "windehus_town"
-FATHER = "Temur's Father"
+FATHER = "Tobin"
 MILLER = windehus_rooms.ROOMS["mill"].npc_spots["miller"]
 THANKS_GOLD = 240                      # what the town collected for whoever cleaned the well
 # After the thanks, over Temur's rubbing of the seal: what the cuts mean, and where it leads.
@@ -59,7 +63,8 @@ UPRIVER = (
     ("Temur", "Then what did they haul?"),
     (FATHER, "A Call Stone. Glass, about the size of a ball\u2014infused with a piece of a landmark's power. Only an enchanter can make one without it shattering, and there are barely a handful of them left in the whole realm\u2014all answering to the High Order."),
     ("Retri", "Why would an order like that make something so dangerous?"),
-    (FATHER, "Most don't touch red. A blue or white Call Stone carries a measured echo miles from its shrine\u2014calms a pass, steadies a spring. Granina's different. Too deep, too hungry. If a red Call Stone is upriver while someone's scratching the mountain's tablets open..."),
+    (FATHER, "A blue Call Stone can steady a spring miles from its shrine. Red could carry a song just as far. Think what that would mean to a man tending a hundred tablets."),
+    (FATHER, "Now put that voice upriver, just as somebody's cutting the lullaby out of the stone..."),
     ("Retri", "Loosen the lock from one side, call it awake from the other."),
     (FATHER, "And if that guardian wakes, it won't stop at Windehus. The whole ridge\u2014your side of the mountain included\u2014takes the hit."),
     ("Retri", "So much for the short road home."),
@@ -102,7 +107,7 @@ BEEN_DOWN = (
 )
 WELL = frozenset((x, y) for x in (19, 20) for y in (20, 21))      # windehus.OBJECTS' well, on the square
 RANDO = brothers.SPOTS["Rando"]                                    # by the inn's hearth
-RANDO_AGAIN = (("Rando", "The side drift, just off the old entry shaft. Larvel will be at the top of the stair, pretending he's not worried."),)
+RANDO_AGAIN = (("Rando", "At Shalehorn's gate, head southeast. Follow the red signs. Larvel will be at the top of the stair, pretending he's not worried."),)
 LAST_PAGE = (
     ("Rando", "You're the one who went through that crawl. I'm Rando. Larvel's told me four times now, and it gets narrower every time."),
     ("Retri", "It was narrow enough."),
@@ -113,7 +118,9 @@ LAST_PAGE = (
     ("Retri", "She warned the one man who'd sell it."),
 )
 GROUND = "windehus-ground.png"
+BIRDS = tuple(f"roost-{coat}-" for coat in roost.COATS)      # the party's own, about the place
 SAIL_SECONDS = .3              # each frame is a sixteenth turn of the sails
+YARD_GATE_FRAMES, YARD_GATE_SECONDS = 4, .045      # The Roost's yard's gate, from shut to open, and how long each shows
 BIRD_MS = (650, 250, 150)      # the sheep-bird idle cycle, as the mount manifest times it
 BIRD_PHASE_MS = 370            # so the birds don't breathe together
 # The lamp flame's loop, timed like the trail lanterns: rest, left, peak, right, dip, ember.
@@ -138,13 +145,62 @@ class TownMap:
         return (int(px // TILE), int(py // TILE)) in self.floor
 
 
+class StreetWalk:
+    """A short errand on one row, so the walker keeps the same place among the scenery."""
+    def __init__(self, person, frames):
+        self.frames = frames
+        self.end, self.look, self.pause = townsfolk.ROUTES[person.key]
+        self.tile, self.facing = person.tile, person.facing
+        self.goal, self.wait = self.end, self.pause
+        self.next, self.progress, self.beat = None, 0.0, 0
+
+    def stop(self, town, tile):
+        """Stand on the tile just reached, or the one the player addressed mid-step."""
+        person, item = town.folk.pop(self.tile)
+        town.folk[tile] = person, item
+        self.tile, self.next, self.progress = tile, None, 0.0
+        if tile[0] == self.goal:
+            home = tile == person.tile
+            self.goal = self.end if home else person.tile[0]
+            self.facing = person.facing if home else self.look
+            self.wait = self.pause
+        town.app.dialogue_actors[person.name.casefold()] = item, tile, town.folk_faces[person.key]
+        self.draw(town, item, 0)
+
+    def draw(self, town, item, frame):
+        x, y = self.tile
+        if self.next:
+            x += (self.next[0] - x) * self.progress
+        cx, cy = town.drawn_camera
+        town.app.canvas.coords(item, ((x+.5)*TILE-cx)*town.scale, ((y+.5)*TILE-cy)*town.scale)
+        town.app.canvas.itemconfigure(item, image=self.frames[self.facing][frame])
+
+    def advance(self, town, elapsed, party):
+        self.wait -= elapsed
+        if self.wait > 0:
+            return
+        if self.next is None:
+            x, y = self.tile
+            step = 1 if self.goal > x else -1
+            ahead = x + step, y
+            if ahead in party or ahead not in town.map.floor or town.at_person(ahead):
+                return
+            self.next, self.facing = ahead, "right" if step > 0 else "left"
+        self.progress += elapsed / .42
+        if self.progress >= 1:
+            self.beat += STEP_BEATS
+            self.stop(town, self.next)
+        else:
+            self.draw(town, town.folk[self.tile][1], walk_frame(self.beat + int(self.progress * STEP_BEATS)))
+
+
 class WindehusTown:
     def __init__(self, app, assets, scale):
         self.app, self.scale = app, scale
         self.art = assets / "town"
         self.spots = json.loads((self.art / "tileset.json").read_text(encoding="utf-8"))
         self.sizes = {name: (w, h) for name, (x, y, w, h) in self.spots.items()}
-        self.map = TownMap(windehus.floor(self.sizes))
+        self.map = TownMap(windehus.floor(self.sizes) - emeric.TIED_UP - roost.Roost.tiles("town"))
         self.room_art = self.art / "rooms"
         self.room_spots = json.loads((self.room_art / "furniture.json").read_text(encoding="utf-8"))
         self.room_sizes = {name: (w, h) for name, (x, y, w, h) in self.room_spots.items()}
@@ -159,6 +215,9 @@ class WindehusTown:
         self.assets = assets
         self.folk = {}                 # {tile: (townsfolk.Person, canvas item)} for whoever is here
         self.folk_faces = {}           # {key: {direction: standing picture}}
+        self.walk_frames = {}
+        self.walks = {}
+        self.last_walk = None
         app.dialogue.register_portrait(FATHER, assets / "portraits" / "cast" / "miller.png")
         # Under the square, and under that.
         self.deep = Waterway(app, assets, scale, self._lantern_frames, self._town_sprite)
@@ -175,6 +234,10 @@ class WindehusTown:
         # And under the tomb, by the river door: the sunken city, which comes up again in the fields.
         self.city = city.City(app, assets, scale)
         self.chapel = city.ChapelStair(app, assets, scale)
+        # And west, off the end of the field road: the Order's old courier road, over the tops.
+        self.drovers = drovers_road.DroversRoad(app, assets, scale)
+        # And south, the road down to the Sunrest fields: lamps, a beacon, and two lands of long grass.
+        self.road = mill_road.MillRoad(app, assets, scale)
         self.room = None               # the Room the party is in, or None on the street
         self.door = None               # the town door it came in by
         self.atlas = self.ground = self.furniture = None
@@ -182,10 +245,11 @@ class WindehusTown:
         self.sprites = {}
         self.room_sprites = {}
         self.layers = []           # (foot y, lowest canvas item) back to front
+        self.yard_gate = None      # [canvas item, frame, when it last moved] for the gate of The Roost's yard
         self.keys = []
         self.sails = None
         self.sail_frame = 0
-        self.birds = []            # [item, facing, phase ms, frame]
+        self.birds = []            # [item, pose, phase ms, frame]
         self.lamps = []            # [item, phase ms, frame]
         self.motions = []          # indoors: [item, prefix, frame times, phase ms, frame]
         self.drawn_camera = (0.0, 0.0)
@@ -194,6 +258,10 @@ class WindehusTown:
         return self.app.in_town
 
     def location(self):
+        if self.road.inside:
+            return self.road.location()
+        if self.drovers.inside:
+            return self.drovers.location()
         if self.city.inside:
             return self.city.location()
         if self.hushwood.inside:
@@ -240,6 +308,10 @@ class WindehusTown:
         """A town sprite, or a piece of furniture while indoors."""
         if name.startswith(("arch-town", "gate-town")):
             return self.below.scaled(name)
+        if name.startswith("claret-"):
+            return self.app.emeric.picture(name[len("claret-"):])
+        if name.startswith("roost-") and name not in self.spots:
+            return self.app.roost.picture(name[len("roost-"):])
         if self.room is not None:
             return self._crop(self.furniture, self.room_spots, self.room_sprites, name)
         return self._crop(self.atlas, self.spots, self.sprites, name)
@@ -261,12 +333,27 @@ class WindehusTown:
         return photo
 
     def _things(self):
+        ours = self.app.roost.town_things(self.room)
         if self.room is not None:
-            return windehus_rooms.things(self.room, self.room_sizes)
+            # The back of a stall goes behind whoever is in it, and its gate in front.
+            things = [(foot - 2 * steps[0][0].startswith("stall-back"), left, steps)
+                      for foot, left, steps in windehus_rooms.things(self.room, self.room_sizes)]
+            return sorted(things + ours, key=lambda thing: thing[:2])
         # The drain arch stands against the lower retaining wall, over its own two rows.
         x, y = TOWN_ARCH
         arch = ((y + 1) * TILE, x * TILE, [(self.gates.picture(gates.TOWN), x * TILE - 8, (y - 1) * TILE)])
-        return sorted(windehus.things(self.sizes) + [arch], key=lambda thing: thing[:2])
+        # Emeric's bird, tied up beside the red house.
+        (x, y), (post, foot) = emeric.HITCHED, emeric.RAIL
+        claret = ((y + 1) * TILE, x * TILE, [("claret-right-0", x * TILE, (y + 1) * TILE - 32)])
+        rail = ((foot + 1) * TILE, post * TILE, [("claret-rail", post * TILE, (foot + 1) * TILE - 20)])
+        street = windehus.things(self.sizes)
+        if self.app.roost.robbed():                              # the pen, with its gate in pieces and one bird in it
+            kept = windehus.PEN_BIRDS[-1]
+            street = [(foot, left, [("fence-gate-broken" if name == "fence-gate" else name, x, y) for name, x, y in steps])
+                      for foot, left, steps in street if not steps[0][0].startswith("sheepbird-") or steps[0][0] == kept]
+        elif self.app.roost.full():
+            street = street + [((y + 1) * TILE, x * TILE, [(name, x * TILE, (y + 1) * TILE - 32)]) for name, x, y in windehus.HOME_BIRDS]
+        return sorted(street + ours + [arch, claret, rail], key=lambda thing: thing[:2])
 
     def _lantern_frames(self):
         """The wall lanterns' pictures and times, for the spillway to hang too."""
@@ -296,28 +383,60 @@ class WindehusTown:
 
     def _place_folk(self):
         """The townspeople who belong here and have been drawn (townsfolk.py)."""
-        a, s = self.app, self.scale
-        for person in townsfolk.arrived(self.assets, self.room.name if self.room else townsfolk.STREET):
-            if person.key not in self.folk_faces:
-                self.folk_faces[person.key] = {way: frames[0]
-                                                for way, frames in a._load_player(townsfolk.sheet(self.assets, person.key) or person.key).items()}
-                portrait = self.assets / "portraits" / "cast" / f"{person.key}.png"
-                if portrait.is_file():
-                    a.dialogue.register_portrait(person.name, portrait)
-            (x, y), faces = person.tile, self.folk_faces[person.key]
-            item = a.canvas.create_image((x+.5)*TILE*s, (y+.5)*TILE*s, image=faces[person.facing], tags=(TAG, "townsfolk"))
-            self.folk[person.tile] = (person, item)
-            a.dialogue_actors[person.name.casefold()] = (item, person.tile, faces)
-            self._stand_among((y + 1) * TILE, item)
+        a = self.app
+        where = self.room.name if self.room else townsfolk.STREET
+        for person in a.roost.folk(townsfolk.arrived(self.assets, where), where):
+            self._place_person(person)
+
+    def _place_person(self, person, camera=(0.0, 0.0)):
+        a, s, (cx, cy) = self.app, self.scale, camera
+        if person.key not in self.folk_faces:
+            frames = a._load_player(townsfolk.sheet(self.assets, person.key) or person.key)
+            self.folk_faces[person.key] = {way: poses[0] for way, poses in frames.items()}
+            if person.key in townsfolk.ROUTES:
+                self.walk_frames[person.key] = frames
+            portrait = self.assets / "portraits" / "cast" / f"{person.key}.png"
+            if portrait.is_file():
+                a.dialogue.register_portrait(person.name, portrait)
+        (x, y), faces = person.tile, self.folk_faces[person.key]
+        item = a.canvas.create_image(((x+.5)*TILE-cx)*s, ((y+.5)*TILE-cy)*s, image=faces[person.facing], tags=(TAG, "townsfolk"))
+        self.folk[person.tile] = (person, item)
+        if person.key in self.walk_frames and person.where == townsfolk.STREET:
+            self.walks[person.key] = StreetWalk(person, self.walk_frames[person.key])
+        a.dialogue_actors[person.name.casefold()] = (item, person.tile, faces)
+        self._stand_among((y + 1) * TILE, item)
+        return item
 
     def _clear_folk(self):
         for person, _ in self.folk.values():
             self.app.dialogue_actors.pop(person.name.casefold(), None)
         self.folk = {}
+        self.walks.clear()
+        self.last_walk = None
+
+    def _walk_folk(self, now):
+        previous, self.last_walk = self.last_walk, now
+        a = self.app
+        if previous is None or a.dialogue.active or a.game_menu.active or a.screen != "game":
+            return
+        elapsed = min(.06, max(0, now - previous))
+        # Protect both ends of each party member's step, including the last follower.
+        party = {(int(x // TILE), int(y // TILE)) for x, y, _ in a.party_trail.positions}
+        if a.field_step:
+            party.update((int(x // TILE), int(y // TILE)) for x, y in a.field_step.start)
+        for walk in self.walks.values():
+            walk.advance(self, elapsed, party)
+
+    def _folk_at(self, tile):
+        """Both ends of a step are solid and can be addressed."""
+        if tile in self.folk:
+            return self.folk[tile]
+        return next((self.folk[w.tile] for w in self.walks.values() if w.next is not None and w.next == tile), None)
 
     def _place_things(self):
-        c, s = self.app.canvas, self.scale
+        c, s, a_roost = self.app.canvas, self.scale, self.app.roost
         c.delete(TAG)
+        a_roost.lamps = []
         self.miller_item = None
         self.app.dialogue_actors.pop(FATHER.casefold(), None)
         self.brothers.clear()
@@ -326,7 +445,7 @@ class WindehusTown:
         self.birds.clear()
         self.lamps.clear()
         self.motions.clear()
-        self.sails = None
+        self.sails = self.yard_gate = None
         for index, (key, _, steps) in enumerate(self._things()):
             first = None
             for name, px, py in steps:
@@ -335,7 +454,9 @@ class WindehusTown:
                 if name.startswith(("arch-town", "gate-town")):
                     self.arch_item = item
                 prefix = name.rsplit("-", 1)[0] + "-"
-                if self.room is not None:
+                if name.startswith("roost-") and name not in self.spots:
+                    a_roost.placed(item, name)
+                if self.room is not None and not name.startswith("roost-"):
                     if prefix in ROOM_MOTION:
                         times = ROOM_MOTION[prefix]
                         for frame in range(len(times)):
@@ -344,11 +465,13 @@ class WindehusTown:
                         self.motions.append([item, prefix, times, phase, 0])
                 elif name == windehus.MILL_SAILS:
                     self.sails = item
-                elif name.startswith("sheepbird-"):
-                    facing = name.split("-")[1]
+                elif name.startswith("yard-gate-"):
+                    self.yard_gate = [item, 0, 0.0]
+                elif name.startswith(("sheepbird-", "claret-right-", *BIRDS)):
+                    pose = name[:-2]
                     for frame in range(len(BIRD_MS)):
-                        self.sprite(f"sheepbird-{facing}-{frame}")
-                    self.birds.append([item, facing, len(self.birds) * BIRD_PHASE_MS, int(name[-1])])
+                        self.sprite(f"{pose}-{frame}")
+                    self.birds.append([item, pose, len(self.birds) * BIRD_PHASE_MS, int(name[-1])])
                 elif name.startswith("lamp-"):
                     for frame in range(len(LAMP_MS)):
                         self.sprite(f"lamp-{frame}")
@@ -359,18 +482,48 @@ class WindehusTown:
         elif self.room is windehus_rooms.ROOMS["inn"]:
             self.brothers.place()
         self._place_folk()
-        self.keys = [key for key, _ in self.layers]
-        found = c.find_withtag(TAG)
-        self.last_item = found[-1] if found else None
+        found = self._count_layers()
         # The town stands below the party and everything drawn over the field.
         if found:
             c.tag_lower(TAG, self.app.player_item)
         self.drawn_camera = (0.0, 0.0)
 
+    def _count_layers(self):
+        """Note what is standing here, and in what order, for _stack_party. Everything there is, back to front."""
+        self.keys = [key for key, _ in self.layers]
+        found = self.app.canvas.find_withtag(TAG)
+        self.last_item = found[-1] if found else None
+        return found
+
+    def step_out(self, key):
+        """Somebody leaves what they are doing here to be in a scene, and nobody else on the street stirs. Where they
+        were, in map px, and the way they were facing; or None if they aren't about."""
+        at = next((tile for tile, (person, _) in self.folk.items() if person.key == key), None)
+        if at is None:
+            return None
+        (person, item), walk = self.folk.pop(at), self.walks.pop(key, None)
+        x = at[0] + ((walk.next[0] - at[0]) * walk.progress if walk and walk.next else 0)
+        self.app.canvas.delete(item)
+        self.app.dialogue_actors.pop(person.name.casefold(), None)
+        self.layers = [layer for layer in self.layers if layer[1] != item]
+        self._count_layers()
+        return ((x + .5) * TILE, (at[1] + .5) * TILE), walk.facing if walk else person.facing
+
+    def step_in(self, key):
+        """And goes back to it."""
+        where = self.room.name if self.room else townsfolk.STREET
+        for person in self.app.roost.folk(townsfolk.arrived(self.assets, where), where):
+            if person.key == key and not any(there.key == key for there, _ in self.folk.values()):
+                item = self._place_person(person, self.drawn_camera)
+                self._count_layers()
+                self.app._update_world()
+                return item
+
     @property
     def underground(self):
         """The level under the town the party is on, or None up in the daylight."""
-        return next((level for level in (self.below, self.deep, self.east, self.tomb, self.hushwood, self.city)
+        return next((level for level in (self.below, self.deep, self.east, self.tomb, self.hushwood, self.city, self.drovers,
+                                    self.road)
                      if level.inside), None)
 
     def _town_sprite(self, name):
@@ -385,8 +538,8 @@ class WindehusTown:
         return self.miller_item is not None and tile == MILLER
 
     def at_person(self, tile):
-        """Whether somebody is standing there."""
-        return self.at_miller(tile) or self.brothers.at(tile) is not None or tile in self.folk
+        """Whether somebody is standing there, on two legs or a bird's."""
+        return self.app.roost.in_the_way(tile) or self.at_miller(tile) or self.brothers.at(tile) is not None or self._folk_at(tile) is not None
 
     def _over(self, tile):
         """A counter or a fence: people talk across it."""
@@ -405,9 +558,12 @@ class WindehusTown:
     def at_well(self, tile):
         return self.app.in_town and self.underground is None and self.room is None and tile in WELL
 
+    def at_claret(self, tile):
+        return self.app.in_town and self.underground is None and self.room is None and tile in emeric.TIED_UP
+
     def at_bed(self, tile):
         """One of the inn's beds upstairs."""
-        return (self.app.in_town and self.underground is None and self.room is not None
+        return (self.app.in_town and self.underground is None and self.room is not None and self.room.building == "inn"
                 and any(tile in windehus_rooms.footprint(name, x, bottom, self.room_sizes)
                         for name, x, bottom in self.room.things if name.startswith("bed-")))
 
@@ -423,7 +579,9 @@ class WindehusTown:
         """What the action button does here, on the street or in a room."""
         if self.gates.hint(tile):
             return self.gates.hint(tile)
-        return ("TALK" if self.at_person(self._within_reach(tile)) else
+        if self.app.roost.hint(tile):
+            return self.app.roost.hint(tile)
+        return ("TALK" if self.at_person(self._within_reach(tile)) or self.at_claret(tile) else
                 "REST" if self.at_bed(tile) else
                 "INSPECT" if self.at_well(tile) else None)
 
@@ -431,12 +589,14 @@ class WindehusTown:
         """Talk to whoever the party is facing, or look in the well. True if there was either."""
         tile = self.app._facing_tile()
         near = self._within_reach(tile)
-        if self.gates.interact(tile):
+        if self.gates.interact(tile) or self.app.roost.interact():
             return True
-        if near in self.folk:
-            self._talk_to_folk(*self.folk[near])
+        if folk := self._folk_at(near):
+            self._talk_to_folk(*folk, tile=near)
         elif self.at_miller(tile):
             self.talk_to_miller()
+        elif self.at_claret(tile):
+            self._say(*emeric.AT_CLARET)
         elif self.brothers.at(tile):
             self._talk_to_brother(self.brothers.at(tile))
         elif self.at_bed(tile):
@@ -457,18 +617,29 @@ class WindehusTown:
         a.dialogue.show([DialogueLine(*line) for line in lines if line[0] != "Temur" or self._with_temur()],
                         on_complete=then)
 
-    def _talk_to_folk(self, person, item):
+    def _talk_to_folk(self, person, item, tile=None):
         """Whatever is on their mind; then they turn back to what they were doing."""
-        def turn_back():
-            if self.folk.get(person.tile) == (person, item):
-                self.app.canvas.itemconfigure(item, image=self.folk_faces[person.key][person.facing])
+        walk = self.walks.get(person.key)
+        if walk:
+            walk.stop(self, tile or walk.tile)
+            walk.wait = max(walk.wait, .9)
 
+        def turn_back():
+            if self.folk.get(walk.tile if walk else person.tile) == (person, item):
+                facing = walk.facing if walk else person.facing
+                self.app.canvas.itemconfigure(item, image=self.folk_faces[person.key][facing])
+
+        if person.name == emeric.NAME:
+            self.app.emeric.talk(turn_back)
+            return
+        if self.app.roost.talk(person, turn_back):
+            return
         story, clear = self.app.cave_story, self.deep.progress["clear"]
         if brothers.along(self.app, "Rando") and person.key in townsfolk.FOR_RANDO and person.key not in story.get("rando_gifts", ()):
             self._say(*self._rando_asks(person.key), then=turn_back)
             return
-        lines = (person.says[townsfolk.mood(clear, story.get("call_stone_lead"))] if person.says else
-                 townsfolk.the_list(story, clear))
+        lines = mill_road.news(self.app, person.key) or (
+            person.says[townsfolk.mood(clear, story.get("call_stone_lead"))] if person.says else townsfolk.the_list(story, clear))
         def finish():
             turn_back()
             if person.key in arms.TITLES:
@@ -548,6 +719,10 @@ class WindehusTown:
         return any(p["name"] == "Temur" for p in self.app.party)
 
     def objective(self):
+        if self.road.inside:
+            return self.road.objective()
+        if self.drovers.inside:
+            return self.drovers.objective()
         if self.city.inside:
             return self.city.objective()
         if self.hushwood.inside:
@@ -556,7 +731,13 @@ class WindehusTown:
             return self.tomb.objective()
         if self.east.inside:
             return self.east.objective()
-        if self.underground or self.deep.progress["clear"] and self.deep.objective():
+        if self.underground:
+            return self.deep.objective()
+        return self.errand()
+
+    def errand(self):
+        """What the town has them doing, wherever they are."""
+        if self.deep.progress["clear"] and self.deep.objective():
             return self.deep.objective()
         if self.app.cave_story.get("call_stone_lead"):
             return towpath.upriver_objective(self.app.cave_story)
@@ -576,6 +757,10 @@ class WindehusTown:
 
     def on_step(self, tile):
         """Start whatever this step walks into. True if it did."""
+        if self.road.inside:
+            return self.road.on_step(tile)
+        if self.drovers.inside:
+            return self.drovers.on_step(tile)
         if self.hushwood.inside:
             return self.hushwood.on_step(tile)
         if self.city.inside:
@@ -590,6 +775,8 @@ class WindehusTown:
             if tile[1] < GALLERY_TOP or self.deep.progress["seen"]:
                 return False
             self.deep.notice_foul_water()
+            return True
+        if self.room is None and (self.app.emeric.on_street() or self.app.roost.on_street(tile)):
             return True
         # Leave the doorway clear. The normal path up the aisle ends at the wheel.
         if self.miller_item is None or self.app.cave_story.get("mill_reunion"):
@@ -619,6 +806,9 @@ class WindehusTown:
             self._thank_for_the_water()
         elif self._owed_talk():
             self._talk_upriver()
+        elif self.app.cave_story.get("mill_reunion") and mill_road.mill_owes(a)[-1]:
+            a.dialogue.show([DialogueLine(*line) for line in mill_road.mill_pays(a, FATHER) if line[0] != "Temur" or self._with_temur()])
+            a._update_world()
         elif self._owed_water():
             self._four_gold()
         elif not self._with_temur():
@@ -778,6 +968,30 @@ class WindehusTown:
         a._update_world(force=True)
         a._start_area_music()
 
+    def go_west(self):
+        """Out by the chained gate at the end of the field road, onto the Drovers' Road."""
+        self._go_under(self.drovers.enter, town=False)
+
+    def resume_west(self, tile, direction):
+        """Set the party down on the Drovers' Road, where it saved."""
+        if not self.drovers.walkable((tile[0] + .5) * TILE, (tile[1] + .5) * TILE):   # a map that has since changed
+            tile = drovers_road.RESUME
+        self._go_under(lambda: self.drovers.arrive(*tile, direction), town=False)
+
+    def go_up_the_road(self):
+        """North out of the fields by the cut in their cliff, onto the Mill Road."""
+        self._go_under(self.road.enter, town=False)
+
+    def go_down_the_road(self):
+        """South out of town, onto the other end of it."""
+        self._go_under(lambda: self.road.enter(from_town=True), town=False)
+
+    def resume_road(self, tile, direction):
+        """Set the party down on the Mill Road, where it saved."""
+        if tile not in mill_road.M.floor(self.road.progress["stair"]) - {mill_road.M.TRADER} - mill_road.M.BY_THE_LIGHT:      # a map that has since changed
+            tile = mill_road.RESUME
+        self._go_under(lambda: self.road.arrive(*tile, direction), town=False)
+
     def go_east(self):
         """In under the trees past the watch's fence, into the East Woods."""
         self._go_under(self.east.enter, town=False)
@@ -819,6 +1033,17 @@ class WindehusTown:
     def surface(self, door):
         """Leave a level by whichever way the party walked."""
         a = self.app
+        if self.road.inside:
+            self.road.leave()
+            if door in mill_road.M.TO_TOWN:
+                self.enter()
+            else:
+                self.leave(mill_road.FIELD_DOORSTEP)
+            return
+        if self.drovers.inside:
+            self.drovers.leave()
+            self.leave(drovers_road.FIELD_DOORSTEP, "right")
+            return
         if self.hushwood.inside:
             self.hushwood.leave()
             self._go_under(lambda: self.east.arrive(*towpath.FROM_HUSHWOOD, "left"), town=False)
@@ -891,7 +1116,7 @@ class WindehusTown:
             else:
                 self.exit_room()
         elif windehus.leaves_town(tile):
-            self.leave(FROM_TOWN)
+            self.go_down_the_road()
         elif tile == TOWN_ARCH:
             self.descend(DRAIN)
         else:
@@ -927,8 +1152,14 @@ class WindehusTown:
         self._place_things()
         a._update_world(force=True)
 
+    def redraw(self):
+        """Something about the street or the room has changed: stand it all up again."""
+        self._place_things()
+        self.app._update_world(force=True)
+
     def _arrive(self):
         a = self.app
+        a.riding.arrived()
         a._area_step_latch = True
         a.encounters.reset()
         a.chunk_cache.clear()
@@ -963,23 +1194,40 @@ class WindehusTown:
             else:
                 c.tag_raise(item, self.last_item)
 
+    def _swing_yard_gate(self, now):
+        """The gate of The Roost's yard, a frame at a time: open while one of the party is by it, or Nessa is showing them
+        round, and shut after them."""
+        if self.yard_gate is None:
+            return
+        item, frame, moved = self.yard_gate
+        a = self.app
+        tiles = {a._world_tile(), *((int(x // TILE), int(y // TILE)) for x, y, _ in a.party_trail.positions), *(extra.tile for extra in a.stage.extras.values())}
+        goal = YARD_GATE_FRAMES - 1 if tiles & windehus.YARD_GATE else 0
+        if frame != goal and now - moved >= YARD_GATE_SECONDS:
+            frame += 1 if goal > frame else -1
+            self.yard_gate[1:] = frame, now
+            a.canvas.itemconfigure(item, image=self.sprite(f"yard-gate-{frame}"))
+
     def animate(self, now):
         if self.underground:
             self.underground.animate(now)
             return
         if not self.here() or not self.layers:
             return
+        if self.walks:
+            self._walk_folk(now)
         c = self.app.canvas
         frame = int(now / SAIL_SECONDS) % 4
         if self.sails is not None and frame != self.sail_frame:
             self.sail_frame = frame
             c.itemconfigure(self.sails, image=self.sprite(f"windmill-sails-{frame}"))
+        self._swing_yard_gate(now)
         for bird in self.birds:
-            item, facing, phase, shown = bird
+            item, pose, phase, shown = bird
             frame = _frame_at((now * 1000 + phase) % sum(BIRD_MS), BIRD_MS)
             if frame != shown:
                 bird[3] = frame
-                c.itemconfigure(item, image=self.sprite(f"sheepbird-{facing}-{frame}"))
+                c.itemconfigure(item, image=self.sprite(f"{pose}-{frame}"))
         for lamp in self.lamps:
             item, phase, shown = lamp
             frame = _frame_at((now * 1000 + phase) % sum(LAMP_MS), LAMP_MS)

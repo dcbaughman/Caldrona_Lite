@@ -130,7 +130,7 @@ class MineInPlayTests(StoryCase):
             edge = [picture.get_at((x, y)) for y in range(h) for x in range(w) if not clear(x, y) and any(clear(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
             return sum(cave_paint.luma(c) < 20 for c in edge) / len(edge)
         for name in (*(f"mine/{n}" for n in ("tools", "broken-prop", "ledger-lamp", "cart-loaded", "cart-ore", "lamp-0", "lamp-3", "beam", "seam-silver", "seam-gold", "seam-dug", "lockbox-closed", "lockbox-open")),
-                     *(f"mine-polish/{n}" for n in ("forecourt-gate", "selvar-inscription-cut", "drift-stairwell", "workings/ledger-post", "workings/stele-r1", "workings/knocker-burrow", "workings/shortcut", "workings/charcoal"))):
+                     *(f"mine-polish/{n}" for n in ("forecourt-gate", "selvar-inscription-cut", "drift-stairwell", "workings/ledger-post", "workings/stele-r1", "workings/knocker-burrow", "workings/selvar-door", "workings/selvar-lintel", "workings/charcoal"))):
             with self.subTest(name):
                 self.assertLess(rim(pygame.image.load(str(assets / f"{name}.png"))), .06)
 
@@ -153,6 +153,58 @@ class MineInPlayTests(StoryCase):
             self.stand(tile)
             stack = self.a.canvas.find_all()
             self.assertEqual(stack.index(self.a.player_item) < stack.index(cart), before, tile)
+
+    def in_the_hollow(self, tile, direction="down"):
+        self.stand((12, 26))
+        self.a.in_chamber = self.a.boss_cleared = True
+        self.a.chunk_cache.clear()
+        self.place(tile, direction)
+
+    def test_the_way_out_of_astral_hollow_can_be_seen(self):
+        """The player forgot they could go back: there was nothing drawn there at all."""
+        a, (x, y) = self.a, self.a.inner_door
+        self.in_the_hollow((x, y - 4))
+        bright = lambda tile, us=range(16), vs=range(1, 11): sum(sum(self.pixel(tile, u, v)) for u in us for v in vs) / len(us) / len(vs)
+        wall = max(bright((x + dx, y)) for dx in (-4, -3, 3, 4))
+        self.assertGreater(bright((x, y)), 1.6 * wall)                       # the lamplight in the way through
+        for step, us in ((-1, range(11, 15)), (1, range(1, 5))):
+            self.assertGreater(bright((x + step, y), us), 2 * wall)          # and a jamb to either side of it
+        self.assertGreater(bright((x, y - 1)), 1.25 * bright((x - 5, y - 1)))    # it falls on the floor inside
+
+    def test_they_can_walk_out_of_it_and_the_words_do_not_lie_across_them(self):
+        a, (x, y) = self.a, self.a.inner_door
+        self.in_the_hollow((x, y - 1))
+        a._update_interaction_hint()
+        self.assertTrue(a.canvas.itemcget(a.interaction_hint, "text").startswith("LEAVE"))
+        feet = a.canvas.coords(a.player_item)[1] + 24
+        self.assertGreater(a.canvas.coords(a.interaction_hint)[1] - 8, feet)
+        self.step("down")
+        self.assertFalse(a.in_chamber)
+        self.assertEqual(a._world_tile()[0], a.outer_door[0])
+        self.assertLessEqual(a._world_tile()[1] - a.outer_door[1], 2)
+
+    def test_people_go_behind_the_blue_stone_and_not_over_it(self):
+        a = self.a
+        (x, y), stone = a.stone_tile, a.stones["ondastela"].item
+        self.in_the_hollow((x, y + 3), "up")
+        friend, = a.follower_items
+        for tile in ((x, y - 1), (x, y - 2), (x, y - 3), (x, y - 4), (x - 1, y - 2), (x + 1, y - 3)):
+            for face in ("up", "down"):
+                self.in_the_hollow(tile, face)
+                stack = a.canvas.find_all()
+                self.assertLess(stack.index(a.player_item), stack.index(stone), (tile, face))
+                if a.canvas.coords(friend)[1] < a.canvas.coords(stone)[1]:
+                    self.assertLess(stack.index(friend), stack.index(stone), (tile, face))
+        for tile in ((x, y + 1), (x + 1, y + 1), (x, y + 2)):
+            self.in_the_hollow(tile, "up")
+            stack = a.canvas.find_all()
+            self.assertGreater(stack.index(a.player_item), stack.index(stone), tile)
+        self.assertFalse(a._can_walk_world((x + .5) * TILE, (y + .5) * TILE))        # nor on its pedestal
+        self.in_the_hollow((x, y + 1), "right")                                     # and so while they are walking round it
+        for direction in ("right", "up", "up", "up", "left", "left", "left", "down"):
+            self.step(direction)
+            stack, behind = a.canvas.find_all(), a._world_tile()[1] <= y
+            self.assertEqual(stack.index(a.player_item) < stack.index(stone), behind, a._world_tile())
 
     def test_lanterns_flicker(self):
         self.stand((12, 26))

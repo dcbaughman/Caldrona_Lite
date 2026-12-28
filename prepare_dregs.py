@@ -1,4 +1,7 @@
-"""The Dregs of Windehus. One set of faces for 16x24 field cells and 32x32 combat.
+"""The Dregs of Windehus, and of the Drovers' Road. One set of faces for 16x24 field cells and 32x32 combat.
+
+Ragwort (the Drover), Burr (rustler0) and Tick (rustler1) have the crew's build, clasps and stance. What is theirs is
+scarlet where the men in town wear orange, and what they have on their heads, which is what their portraits have on.
 
 All heads face down, left and up. The combatant faces right, so the profile is
 reversed over a new fighting stance. Coordinates are native pixels, boots on
@@ -14,13 +17,25 @@ CLOTH = {
     "vetch": "20242a 465629 80943e c0ca62 e85c19 ffa634",
     "dreg0": "1d2228 384a26 718334 acc159 de5214 ff9226",
     "dreg1": "1b2123 3b5224 78943b bcd258 eb5617 ff9d2c",
+    "drover": "1b2036 343f64 5a6d98 98abca c42c26 f8683c",
+    "rustler0": "1c2119 38482a 627a38 a0b04e c42c26 f8683c",
+    "rustler1": "2a1a1e 623a2a a06a3c dca662 c42c26 f8683c",
+}
+# What only one of them wears: a drover's felt hat, the glass in a pair of goggles, and the fold in a scarlet cloth.
+OWN = {
+    "drover": dict(A="3c2224", D="683c2a", X="98623a", T="cc9656", O="86202a"),
+    "rustler0": dict(O="86202a"),
+    "rustler1": dict(O="86202a", N="5aa6dc"),
 }
 DETAIL = dict(O="96371c", j="ff3435", J="ffaaa0", z="731932",
               I="383449", m="6d7891", M="c1ced5", p="ffdc73", P="bd7726")
 HAIR = {"vetch": "211c29 423042 714753 b07758",
         "dreg0": "4b2020 863321 c65924 f49433",
-        "dreg1": "231824 453037 805044 c08156"}
-EYES = {"vetch": "43263e", "dreg0": "61311e", "dreg1": "284035"}
+        "dreg1": "231824 453037 805044 c08156",
+        "drover": "474357 7c788e b0acbe ebe6e4",
+        "rustler0": "4a1c18 8e3618 d0602a fca048",
+        "rustler1": "1c1a28 38344c 5e5878 948eac"}
+EYES = {"vetch": "43263e", "dreg0": "61311e", "dreg1": "284035", "drover": "2c3a5c", "rustler0": "284035", "rustler1": "3c2a4c"}
 
 # Vetch's silk knot and forked beard, the Bruiser's riveted iron brow and
 # copper beard, and the Lookout's pointed hood and high orange face wrap.
@@ -169,6 +184,150 @@ HEADS = {
 ..kkbdddddk.....
 ....kkkkkk......
 """,
+    "drover": """
+....kkk..kkk....
+...kTXXkkTXDk...
+...kXXXDXXDAk...
+..kXXXDDXXDDAk..
+..kyGyyypyyOzk..
+kkkXXXXXXXXXDkkk
+kTXXXXXXXXXDDDAk
+.kkDDAAAAAAAAkk.
+.kLHskkffkkshHk.
+.kHhfwuffuwfhLk.
+.kLHffuffufsHhk.
+..kLWLLttLLHHk..
+..kHLWLLLWLHhk..
+...kHLLWLLHhk...
+....khHLHHhk....
+.....kkhhkk.....
+=
+......kkkkk.....
+.....kTXXXDkk...
+....kTXXDXXDAk..
+....kXXDXXXDAk..
+....kyypyOOOzk..
+.kkkkXXXXXXDDkk.
+kTXXXXXXXXDDDDAk
+.kkDDAAAAAAAAkk.
+...kskksHLHLhk..
+...kfuwsfHLHHhk.
+...kfufsfkHLHhk.
+..kLWHLsLLHHhhk.
+..kWLLLHLLHhhk..
+...kLWLLHLHhk...
+....kHLLHhk.....
+.....kkhkk......
+=
+....kkk..kkk....
+...kTXXkkTXDk...
+...kXXXDXXDAk...
+..kXXXDDXXDDAk..
+..kyyyyyyOOOzk..
+kkkXXXXXXXXXDkkk
+kTXXXXXXXXXDDDAk
+.kkDDAAAAAAAAkk.
+..kLWLHLLHLHhk..
+..kWLHLLHLHLhk..
+..kLHLHHLHHLhk..
+..kHLHhHHhHhhk..
+...khHhHhHhhk...
+....kkkhhkkk....
+""",
+    "rustler0": """
+......kkkkk.....
+....kkllBBbk....
+...klBBBBbbdk...
+..klBlBBbbbdkk..
+..kBlBBBbbbdkk..
+.kBlBkkkkbbbdk..
+.kBBkLHLHkkbdk..
+.kBkLHHfHLHkbk..
+.kbkHkksskkHdk..
+.kdkfwuffuwfkk..
+.kbksfuffufskk..
+..kGyyGyyyOkk...
+...kyyyyOOyk....
+....kOyyOOk.....
+.....kkkkk......
+=
+........kkkkk...
+......kklBBbdk..
+....kklBBBbbdk..
+...klBlBBBBbdk..
+..klBBBbbbbbdk..
+..kBBbbbdbbbbk..
+.kBkkLHLkkbbbdk.
+..kLHHfHLHkbbdk.
+...kkksHHhkbbdk.
+...kfuwsfhkbdk..
+...kfufsskbddk..
+..kGyyyOOkbdk...
+...kyyOOykkk....
+....kyyOkk......
+.....kkk........
+=
+......kkkkk.....
+....kkllBBbk....
+...klBBBBbbdk...
+..klBlBBbbbdkk..
+..kBlBBBbbbdkk..
+.kBlBbbbbbbbdk..
+.kBBbbbbdbbbdk..
+.kBBbbbbbddbdk..
+.kbBbbbbbbddkk..
+.kdbBbbbbbdkk...
+.kbbbbbddbdkk...
+..kkbdddddk.....
+....kkkkkk......
+""",
+    "rustler1": """
+......kkkkk.....
+....kkllBBbk....
+...klBBBBbbdk...
+..klBlBBbbbdkk..
+.kBpppPkpppPdk..
+.kPpMNPkpMNPPk..
+.kBkPPakkPPakk..
+.kBkLHhHHLhkbk..
+.kbkHkksskkhdk..
+.kdkfwuffuwfkk..
+.kbksfuffufskk..
+..kGyyGyyyOkk...
+...kyyyyOOyk....
+....kOyyOOk.....
+.....kkkkk......
+=
+........kkkkk...
+......kklBBbdk..
+....kklBBBbbdk..
+...klBlBBBBbdk..
+..kpppPbbbbbdk..
+.kpMNpPPPPPPPPk.
+.kPNmPakaaaaaak.
+..kPPkHLHkkbbdk.
+...kkksHhhkbbdk.
+...kfuwsfhkbdk..
+...kfufsskbddk..
+..kGyyyOOkbdk...
+...kyyOOykkk....
+....kyyOkk......
+.....kkk........
+=
+......kkkkk.....
+....kkllBBbk....
+...klBBBBbbdk...
+..klBlBBbbbdkk..
+..kBlBBBbbbdkk..
+.kPPPpPPPPPPPk..
+.kaaaaaaaaaaak..
+.kBBbbbbbddbdk..
+.kbBbbbbbbddkk..
+.kdbBbbbbbdkk...
+.kbbbbbddbdkk...
+..kkbdddddk.....
+....kkkkkk......
+""",
 }
 
 
@@ -177,8 +336,12 @@ SHOULDER = {
     "vetch": ".kkk/kpGyk/kyjzk/kObbk/.kkk",
     "dreg0": ".kkkk/kMMmmk/kmImIk/kPjpPk/.kkkk",
     "dreg1": ".kkk/klBBk/kByOk/kbjzk/.kkk",
+    "drover": ".kkk/kGGyk/kpjzk/kOyyk/.kkk",
+    "rustler0": ".kkk/klBBk/kByOk/kbjzk/.kkk",
+    "rustler1": ".kkk/klBBk/kByOk/kbjzk/.kkk",
 }
-ROLES = {"vetch": "vetch", "bruiser": "dreg0", "thief": "dreg1"}
+ROLES = {"vetch": "vetch", "bruiser": "dreg0", "thief": "dreg1", "burr": "rustler0", "rustler": "rustler1", "drover": "drover"}
+ROPE = ("thief", "burr", "rustler", "drover")                # those who fight with one
 BOOTS = """
 .kkkkkkkkkk
 .klBbdkBbbk
@@ -193,7 +356,9 @@ COATS = {
     "vetch": ".kkkkkkkkkk/klBBGyykBBbk/kBBbyGOppBBk/kBbbbyjzlbk/kbdbbOPybbk/kdkkrrrrPpk/kBBbyyOyyOk/kBbOOkbbbk/kOOkk.kbbk/kk.....kkk",
     "bruiser": ".kkkkkkkkkk/kmmMBbbBmmmk/kImkBbyOkImk/kkbkkyGybkk/kBbdkOybbbk/kbbdbPjPdbk/kaarrppraak/kbBGyOyybbk/kbbOk.kkbbk/.kkk....kkk",
     "thief": ".kkkkkkkkk/kBlBBBykkbk/kBBlbbOGyyk/kbBBdbbOyOk/kdbbbppjkBk/kbbbrkaakbk/kddraappppk/kbBByyOyyOk/kbbykkkbbk/kOkk...kkk",
+    "drover": ".kkkkkkkkkk/klBBGykBBbbk/kBBbGyOBBbbk/kBbbbGyjzlbk/kbdbbbGyPbbk/kdkrrrrrPpkk/kBBbbkBBbbbk/kBBbbkBBbbdk/kbbbdkbbbdk/.kkkk.kkkk",
 }
+COATS.update(burr=COATS["thief"], rustler=COATS["thief"])
 # Offset, dip, grip X and grip Y. Two breathing poses followed by gather,
 # lift, strike, follow-through, and return. Frame zero is the resting sheet.
 POSES = (
@@ -237,7 +402,7 @@ def pose(role, index):
     stamp(10+dx, 13+dy, COATS[role])
     if role == "vetch":
         stamp(7+dx, 15+dy, "..kByk/.kByOk/.kbOk/kbyOk/kOk/.k")
-    if role == "thief":
+    if role in ROPE:
         stamp(7+dx, 14+dy, "...kGy/.kkOy/kGOOk/.kkk" if index in (2, 4, 5) else "...kGy/..kOy/.kGOk/.kOk/kOk/kk")
 
     # Far arm reaches the weapon. The near padded sleeve crosses the torso.
@@ -296,14 +461,79 @@ def pose(role, index):
     return px
 
 
-def build(folder):
+def inks(who):
+    """What each letter of somebody's stands for."""
+    colors = dict(k="181420", f="f8c088", s="c86838", w="fff8dc", t="6f2e22",
+                  a="984828", o="b45e2c", r="502531", u=EYES[who], **DETAIL)
+    colors.update(zip("dbBlyG", CLOTH[who].split()))
+    colors.update(zip("hHLW", HAIR[who].split()))
+    colors.update(zip("123", ("a69983", "766853", "3d3136")))
+    colors.update(OWN.get(who, {}))
+    return colors
+
+
+# Flat on his back with his head to the left: asleep with his boots up, going along behind a bird by one of them, and in a blanket.
+ASLEEP = """
+....kkkkkk....kk
+..kkBlBBBBkk.kok
+.klBBBBBBBBbkkaok
+.kBBGyyBBBBb2kaok
+kBBBOyjpbBbb3kark
+kBbbbOypbbbb3karrk
+kbbbbbObfskd3karrk
+kbdbbbbbsokd3krrrk
+.kbdddbbbkkd33kkkk
+..kkkkkkkkkkkkk
+"""
+DRAGGED = """
+..............kkk
+.........kkkkkook
+..kkkkkkkbBBB2kaok
+.klBGyyBBBbbb2kark
+.kBBGyjpBBkkkkkarrk
+kBBbbOypbbbk...kkk
+kBbbbkObobbBkkkkk
+kbbdkffkbrbBBB2kook
+.kbdkfsokbrdbb3karrk
+..kkk.kk..kkkkkkkkk
+"""
+BLANKET = """
+...kkkkkkkk
+.kkCCCQCCcckk
+kCCCCCQccccckk
+kCCcccQcccccVkkk
+kCccccQccccVVkok
+kcccccQcccVVVkaok
+kccccVUcccVVVkakk
+kcccVVUccVVVVkark
+kVVVVVUVVVVVkkkk
+.kkkkkkkkkkkk
+"""
+
+
+def lying(who, body=ASLEEP, at=(10, 4), awake=False):
+    """Somebody on his back in profile, his face to the sky: his own head turned on its side, and shut eyes unless he is awake."""
+    px = {}
+    for j, row in enumerate(body.strip().splitlines()):
+        for i, ink in enumerate(row):
+            if ink != ".":
+                px[at[0]+i, at[1]+j] = ink
+    face = HEADS[who].strip().split("\n=\n")[1].splitlines()
+    for y, row in enumerate(face):
+        for x, ink in enumerate(row):
+            if ink != ".":
+                if not awake and y in (9, 10) and x in (5, 6):
+                    ink = "t" if x == 5 else "f"
+                px[y, x] = ink
+    return px
+
+
+def build(folder, only=None):
     folder.mkdir(parents=True, exist_ok=True)
     for role, who in ROLES.items():
-        colors = dict(k="181420", f="f8c088", s="c86838", w="fff8dc", t="6f2e22",
-                      a="984828", o="b45e2c", r="502531", u=EYES[who], **DETAIL)
-        colors.update(zip("dbBlyG", CLOTH[who].split()))
-        colors.update(zip("hHLW", HAIR[who].split()))
-        colors.update(zip("123", ("a69983", "766853", "3d3136")))
+        if role == "drover" or only and role not in only:
+            continue                                         # he is put on his bird first: prepare_drovers_cast.py
+        colors = inks(who)
         for suffix, cells in (("", [0]), ("-stride", range(1, len(POSES)))):
             width = 32 * len(cells)
             rows = [bytearray(width*4) for _ in range(32)]

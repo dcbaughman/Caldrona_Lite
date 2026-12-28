@@ -8,6 +8,7 @@ Nothing here is ever in the way: what is on the floor is flat, and what stands u
 from math import sin
 from pathlib import Path
 import tkinter as tk
+from puddles import Footfalls
 
 ART = Path(__file__).resolve().parent / "assets" / "mine"
 TILE = 16
@@ -16,7 +17,7 @@ MINE_BOX, WORKINGS_BOX = (0, 0, 84, 36), (0, 40, 44, 80)
 # Lamps, only where somebody would be working by one: the mouth where the carts were tallied, the junction,
 # both ends of the seam still being cut, the gate, and Larvel's drift; and below, the timbering, the foreman's
 # cache and the refuge. Each hangs from a braced post on the wall above one of these floor tiles.
-MINE_LAMPS = ((5, 3), (15, 21), (25, 2), (32, 2), (44, 5), (18, 14))
+MINE_LAMPS = ((5, 3), (15, 21), (25, 2), (32, 2), (44, 5), (18, 14), (57, 3), (67, 3), (75, 2))
 WORKINGS_LAMPS = ((22, 45), (17, 64), (34, 63))
 LAMP_FRAMES, LAMP_BEAT = 4, .13
 LAMP_OFF = 7, -24                       # from the middle of the tile's top edge to the top of the lamp, px
@@ -70,6 +71,7 @@ def floor_kind(tile, floor):
 class MineLook:
     def __init__(self, app, scale):
         self.app, self.scale = app, scale
+        self.footfalls = Footfalls(app, ART / "workings-water.png", (WORKINGS_BOX[0]*TILE, WORKINGS_BOX[1]*TILE), scale)
         self.art = {}
         self.lamps = {}                 # {tile: canvas item}, made the first time the mine is seen
         self.beams = {}
@@ -81,7 +83,7 @@ class MineLook:
             self.art[name, zoom] = image.zoom(zoom) if zoom > 1 else image
         return self.art[name, zoom]
 
-    def cover(self, photo, key, tiles, workings):
+    def cover(self, photo, key, tiles, workings, dark):
         """Lay the piece for chunk `key`, `tiles` square, over the tiles already in `photo`."""
         box, name, s = (WORKINGS_BOX, "workings", self.scale) if workings else (MINE_BOX, "cover", self.scale)
         art = self._picture(name)
@@ -91,6 +93,15 @@ class MineLook:
         if left < right and top < bottom:
             photo.tk.call(photo, "copy", art, "-from", left, top, right, bottom,
                           "-to", (left - x0) * s, (top - y0) * s, "-zoom", s, "-compositingrule", "overlay")
+        if not workings:
+            # The drift and Astral Hollow share an atlas, but are on different levels.
+            # Keep the other level beyond the rock even with the camera against the wall.
+            holes = ((0, 0, 84, 7), (0, 7, 62, 36)) if self.app.in_chamber else ((62, 7, 84, 36),)
+            for x, y, end_x, end_y in holes:
+                l, t = max(0, x - key[0] * tiles), max(0, y - key[1] * tiles)
+                r, b = min(tiles, end_x - key[0] * tiles), min(tiles, end_y - key[1] * tiles)
+                if l < r and t < b:
+                    photo.put(dark, to=tuple(v * TILE * s for v in (l, t, r, b)))
 
     def _make(self):
         c = self.app.canvas
@@ -104,7 +115,7 @@ class MineLook:
     def render(self, camera):
         """After the field has placed the party: the lamps behind them, the beams over their heads."""
         a, c, s = self.app, self.app.canvas, self.scale
-        here = not a.outdoors and not a._in_den()
+        here = not a.outdoors and not a._in_den() and not a.in_chamber
         if not here:
             c.itemconfigure(TAG, state="hidden")
             return

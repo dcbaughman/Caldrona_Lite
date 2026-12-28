@@ -69,6 +69,7 @@ class Sheet:
         self.w, self.h = (box[2] - box[0]) * TILE, (box[3] - box[1]) * TILE
         self.rooms = rooms                                         # [(tiles, how bright it is out of the lanterns' reach)]
         self.prop, self.film, self.shadow, self.lights = {}, {}, {}, []
+        self.water = set()
         self.level = {}
         for tiles, bright in rooms:
             for tile in tiles:
@@ -330,6 +331,7 @@ def pool(s, inside, seed=0):
                         deep[x, y] = d
                     elif d > -.12:
                         s.shade_at(x, y, -1.5)                       # wet rock round it
+    s.water.update(deep)
     for (x, y), d in deep.items():
         rim = (x, y - 1) not in deep or (x - 1, y) not in deep
         tone = 1.9 + (vnoise(x, y * 2.4, 19, 102 + seed) - .5) * 2.0 - min(1, d) * .5
@@ -708,6 +710,81 @@ def lockbox(opened):
     return P.grounded(s.out, 12)
 
 
+def danger_board(kind="mouth"):
+    """Split pit planks, marked in red ochre. The last one doubles as a tally."""
+    s = Thing(18, 20)
+    seed = {"mouth": 5, "bend": 9, "fire": 14, "rope": 19}[kind]
+    for y in range(1, 18):
+        for x in range(7, 10):
+            s.dot(x, y, WOOD, (3.6, 2.7, 1.4)[x-7] - (y < 13))
+    for y in range(9):
+        for x in range(1, 16):
+            if (x in (1, 15) and ihash(x, y, seed) < .32) or (kind == "fire" and x-y > 12):
+                continue
+            v = (4.5, 3.4, 3, 2.7, 1.2, 3.8, 3.1, 2.6, 1.6)[y]
+            v += grain(x, y, seed) - .05*x
+            if kind == "fire" and x > 9:
+                v -= (x-9)*.32
+            row = y + 2 + (kind == "bend" and x > 9)
+            s.dot(x, row, wood(x, y, seed), v)
+            if 1 <= y <= 7:
+                if kind == "rope":
+                    if x in (5, 7, 9, 11) and 2 <= y <= 6:
+                        s.ink(x, row, (157, 134, 115) if y != 4 else (101, 85, 84))
+                elif abs(x-8) in (abs(y-4), abs(y-4)+1):
+                    s.ink(x, row, (105, 46, 46) if y == 4 else
+                          (188, 80, 54) if (x+y) % 3 else (150, 57, 46))
+    for x in (3, 13):
+        y = 4 + (kind == "bend" and x > 9)
+        s.dot(x, y+1, IRON, 1)
+        s.dot(x, y, STEEL, 4)
+    # A rag tied round the post matches the marks further along the drift.
+    for y in (12, 13):
+        for x in range(6, 11):
+            s.ink(x, y, (152, 60, 46) if y == 12 else (91, 39, 46))
+    for i in range(4):
+        s.ink(10+i, 13+i//2, (130, 52, 46))
+    s.rock(6, 17, 1.7, 3.8)
+    s.rock(10, 17, 1.3, 3.3)
+    return s.done(16, lit=.09)
+
+
+def signal_rope(pull):
+    """A pit rope over an iron roller. The red whipping moves with the line."""
+    s = Thing(16, 26)
+    for x in range(1, 10):
+        for y in range(4, 8):
+            s.dot(x, y, STEEL, (4, 5, 2, 1)[y-4])
+    for y in range(2, 23):
+        x = 7 + round(sin((y-2)*pi/21) * (3-pull))
+        for k in range(3):
+            s.dot(x+k, y, WOOD, (5.9, 4.8, 2.2)[k] - (y+k)%3*.65)
+        if y in range(9+pull*2, 12+pull*2):
+            for k, color in enumerate(((253, 173, 92), (220, 66, 43), (158, 45, 35), (93, 37, 43))):
+                s.ink(x+k, y, color)
+    for x in range(5, 12):
+        for y in range(1, 8):
+            if hypot(x-8, y-4) < 3.4:
+                s.dot(x, y, IRON, 5-(x+y-8)*.6 if hypot(x-8, y-4)>1.5 else 2)
+    return s.out
+
+
+def survey_sheet():
+    s = Thing(20, 16)
+    for y in (4, 8, 12):
+        s.baulk(1, y, 17, y, 4, 4.8, seed=y)
+    for y in range(2, 11):
+        for x in range(4, 15):
+            if x + y < 8:
+                continue
+            s.ink(x, y, (169, 132, 95) if x == 9 or y == 6 else (239, 212, 155))
+    for i in range(4):
+        for k in range(3):
+            s.dot(5 + i + k, 8-i, ROCK, 2)
+    s.baulk(12, 2, 15, 5, 2, 2)
+    return s.done(13)
+
+
 def excavation(floor_tiles):
     hollow = tiles(64, 9, 77, 21)
     s = Sheet(M.MINE_BOX, floor_tiles, (
@@ -720,6 +797,13 @@ def excavation(floor_tiles):
         portal(s, *spot)
     timbering(s, 23, 27, 25, gap=4, seed=5)                          # the ends of the two level halls
     timbering(s, 37, 41, 8, gap=4, seed=15)
+    timbering(s, 59, 72, 3, gap=4, seed=35)
+    timbering(s, 53, 55, 13, gap=2, seed=31)
+    for x, y in ((57, 10), (62, 5), (71, 4), (78, 4)):
+        cracks(s, x*TILE, y*TILE, 6, 32, x)
+        cracks(s, x*TILE, y*TILE, 3, 20, x, ramp=EMBER, value=3.8)
+        s.light(x*TILE, y*TILE, 54, 1.5, RUDDY, .32)
+    rope(s, 79*TILE, 2*TILE-20)
     lamp_posts(s, M.MINE_LAMPS)
     # The upper seam is where they were still cutting: ore as it came down, a pick stood against the face, rope.
     heap(s, 28.6 * TILE, 2 * TILE, 38, 13, ICE, 1)
@@ -733,7 +817,8 @@ def excavation(floor_tiles):
     crystal_lights(s)
     s.light(35.5 * TILE, 24.4 * TILE, 72, 2.4, AMBER, .22)            # the lantern left burning on the floor
     s.light(47.5 * TILE, 6.4 * TILE, 58, 2.2, ICY, .22)               # the shrine
-    s.light(17 * TILE, 15.6 * TILE, 40, 1.4, AMBER, .18)              # somebody's lamp, down the stairwell
+    s.light(16.5 * TILE, 15.6 * TILE, 40, 1.4, AMBER, .18)
+    s.light(78 * TILE, 4 * TILE, 68, 2.3, RUDDY, .42)
     boulders(s, ((3.6 * TILE, 12.4 * TILE, 3.2), (4.3 * TILE, 12.7 * TILE, 2.2), (13.3 * TILE, 11.8 * TILE, 2.8), (22.6 * TILE, 31.3 * TILE, 3.4),
                  (47.4 * TILE, 31.4 * TILE, 3.6), (46.6 * TILE, 31.7 * TILE, 2.2), (52.4 * TILE, 17.3 * TILE, 3.2), (22.5 * TILE, 14.4 * TILE, 3)))
     # Nobody works the last hall, and something has been coming out of it at night.
@@ -765,6 +850,42 @@ def astral_hollow(s):
                                          (63.5, 19.6, 13), (77.5, 19.2, 12))):
         crystals(s, x * TILE, foot * TILE, 200 + n, tall)
     s.light(cx, cy - 6, 118, 3.1, ICY, .24)
+    way_back(s, 70 * TILE, 21 * TILE)
+
+
+def way_back(s, left, top):
+    """The way out of Astral Hollow, from inside: the far side of the iron gate, standing open in the south wall. A
+    stone jamb to either side, the two leaves swung back flat against the wall, and the lamplight of the excavation
+    coming in across the floor, so the way back shows from the stone."""
+    for y in range(top, top + TILE):                                  # the sill, and the passage running off into the dark
+        for x in range(left, left + TILE):
+            n = y - top
+            flags = (n % 6 == 5) or (x - left + n // 6 * 5) % 9 == 8
+            s.paint(x, y, ROCK, 6.0 - n * .12 - flags * 1.5 - max(0, n - 11) * 1.1 + (ihash(x // 2, y // 2, 171) - .5) * .7)
+    for side in (0, 1):
+        jamb = left - 6 if side == 0 else left + TILE
+        for y in range(top - 8, top + TILE):
+            k = y - top + 8
+            for n in range(6):
+                value = 4.6 - n * .45 - side * .3 - max(0, k - 15) * .16 + (ihash(jamb + n, y, 172) - .5) * .4
+                value += 1.0 - k * .3 if k < 3 else -1.6 if k in (3, 11, 19) else 0      # the cap, and its courses
+                s.paint(jamb + n, y, IRON, value)
+        leaf = jamb - 11 if side == 0 else jamb + 6
+        for y in range(top - 5, top + TILE - 1):                      # an iron leaf: a rim, two bands and their rivets
+            k = y - top + 5
+            for n in range(11):
+                rim = n in (0, 10) or k in (0, 19)
+                value = 3.3 - n * .1 - k * .05 - (n == 5) * .8 - rim * .9
+                if k in (4, 14):
+                    value = 5.0 - n * .1 + (n in (2, 8)) * 1.0
+                elif k in (5, 15):
+                    value -= 1.3
+                s.paint(leaf + n, y, IRON, value - .5)
+        for x in range(leaf, leaf + 11):
+            s.shade_at(x, top + TILE - 1, -1.6)
+    for x in range(left - 17, left + TILE + 17):                      # all of it stands on the floor in its own shade
+        s.shade_at(x, top - 9 if left - 6 <= x < left + TILE + 6 else top - 6, -.8)
+    s.light(left + TILE / 2, top + 2, 60, 3.4, AMBER, .2)
 
 
 # --- the Lower Workings -----------------------------------------------------------------------------------------
@@ -836,16 +957,24 @@ def pump(s, x, foot):
 
 
 def refuge(s):
-    """Crew Refuge: four blankets laid out along the far wall. They have been in here a while."""
-    cloth = {28.5: (WOOD, 1.0), 30.6: (FACE, 3.0), 33.0: (EMBER, -.2), 35.0: (WOOD, .4)}
-    for left, (ramp, tone) in cloth.items():
-        for Y in range(int(65 * TILE) + 2, int(66 * TILE) - 2):
+    """Crew Refuge: four blankets laid out along the walls, clear of the door. They have been in here a while."""
+    cloth = {(28.9, 65): (WOOD, 1.0), (34.9, 63): (FACE, 3.0), (33.4, 65): (EMBER, -.2), (35.15, 65): (WOOD, .4)}
+    for (left, row), (ramp, tone) in cloth.items():
+        for Y in range(row * TILE + 2, (row + 1) * TILE - 2):
             for X in range(int(left * TILE), int(left * TILE) + 25):
-                v = Y - 65 * TILE - 2
+                v = Y - row * TILE - 2
                 edge = v in (0, 11) or X in (int(left * TILE), int(left * TILE) + 24)
                 roll = X - int(left * TILE) < 6                      # rolled at the head for a pillow
                 s.paint(X, Y, ramp, tone + (1.0 if roll else 0) + (v % 4 == 1) * .6 + (ihash(X // 3, Y // 3, 161) - .5) * .5 - edge * (.5 if v == 0 else 1.1))
             s.shade_at(int(left * TILE) + 25, Y, -1.4)
+
+
+def water_mask(sheet):
+    """The exact shoreline, separate from the tint of gas and torchlight."""
+    out = pygame.Surface((sheet.w, sheet.h), pygame.SRCALPHA)
+    for x, y in sheet.water:
+        out.set_at((x - sheet.x0, y - sheet.y0), (255, 255, 255, 255))
+    return out
 
 
 def main(folder=OUT):
@@ -854,12 +983,18 @@ def main(folder=OUT):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     pygame.image.save(excavation(frozenset(CavernInstance().public_floor)).finish(), str(folder / "cover.png"))
-    pygame.image.save(lower_workings().finish(), str(folder / "workings.png"))
+    workings = lower_workings()
+    pygame.image.save(workings.finish(), str(folder / "workings.png"))
+    pygame.image.save(water_mask(workings), str(folder / "workings-water.png"))
     pygame.image.save(beam(), str(folder / "beam.png"))
     for frame in range(M.LAMP_FRAMES):
         pygame.image.save(lamp(frame), str(folder / f"lamp-{frame}.png"))
+    for pull in range(4):
+        pygame.image.save(signal_rope(pull), str(folder / f"signal-rope-{pull}.png"))
     for name, picture in (("cart-loaded", cart("shale")), ("cart-ore", cart("ore")), ("broken-prop", broken_prop()),
                           ("tools", dropped_tools()), ("ledger-lamp", ledger_lamp()),
+                          ("danger", danger_board()), ("survey-sheet", survey_sheet()),
+                          *((f"danger-{kind}", danger_board(kind)) for kind in ("bend", "fire", "rope")),
                           ("lockbox-closed", lockbox(False)), ("lockbox-open", lockbox(True))):
         pygame.image.save(picture, str(folder / f"{name}.png"))
 

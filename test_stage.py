@@ -32,6 +32,38 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(walker.at(99), (24, 24, "left", 0))
 
 
+class FollowingTests(unittest.TestCase):
+    """The party going along behind somebody who leads."""
+    WAY = [(9, 0), (9, 1), (9, 2), (9, 3), (8, 3), (7, 3), (6, 3), (5, 3), (4, 3), (4, 2)]
+
+    def setUp(self):
+        self.stage = stage.Stage.__new__(stage.Stage)
+        self.stage._walkable = lambda tile: 0 <= tile[0] < 16 and 0 <= tile[1] < 6
+
+    def test_they_go_in_her_steps_and_nobody_treads_on_anybody(self):
+        way = stage.Walker(self.WAY, "down", 0)
+        for marks in ((None,) * 4, (((3, 4), "up"), ((4, 4), "up"), ((5, 4), "up"), ((6, 4), "up"))):
+            starts = (10, 0), (11, 0), (12, 0), (13, 0)             # in line, as they are when she sets off
+            walks = [self.stage._in_the_steps_of(self.WAY, start, n, mark) for n, (start, mark) in enumerate(zip(starts, marks), 1)]
+            for walk in walks:
+                for here, there in zip(walk.path, walk.path[1:]):
+                    self.assertEqual(abs(here[0] - there[0]) + abs(here[1] - there[1]), 1, walk.path)
+                self.assertTrue(set(walk.path) & set(self.WAY))
+            self.assertGreaterEqual(len(set(walks[0].path) & set(self.WAY)), 5)
+            for quarter in range(80):
+                spots = [walk.at(quarter / 4)[:2] for walk in (way, *walks)]
+                for one, (x, y) in enumerate(spots):
+                    for u, v in spots[one + 1:]:
+                        self.assertGreaterEqual(abs(x - u) + abs(y - v), 12, (quarter, spots))
+            if marks[0]:
+                self.assertEqual([(walk.path[-1], walk.facing) for walk in walks], list(marks))
+            else:
+                self.assertEqual([walk.path[-1] for walk in walks], [(4, 3), (5, 3), (6, 3), (7, 3)])
+
+    def test_with_nowhere_to_go_they_stand_still(self):
+        self.assertEqual(self.stage._in_the_steps_of([(9, 0), (9, 1)], (8, 0), 1).path, [(8, 0)])
+
+
 class StageTests(StoryCase):
     def watch(self, go, stepped=False, pick=0):
         """Play a scene at sixty frames a second, pressing on through the words. {who: the furthest they went

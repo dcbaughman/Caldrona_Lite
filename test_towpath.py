@@ -623,6 +623,9 @@ class MillSendsThemEastTests(unittest.TestCase):
         self.assertIn("take the east trail by the woods", said)
         self.assertTrue(a.cave_story["call_stone_lead"])
         self.assertEqual(a.windehus.objective(), M.OBJECTIVE)
+        self.assertTrue(a.roost.due())
+        self.assertNotIn("roost", a.cave_story)
+        self.assertFalse(a.drovers_gate.open)
         self.assertIn("watchman knows", self.talk(walk_in=False))
 
     def test_a_town_that_has_already_thanked_them_still_has_the_talk_waiting(self):

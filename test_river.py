@@ -3,6 +3,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock
 
+from field_grass import Breeze
 import ruins
 from grassland import (FENCE, FROM_TOWN, GATE, GrasslandInstance, KORWARD, RIDGE, ROAD, TOWN_ROAD)
 from river import (BLOCKED, BRIDGE, COURSE, FALLS, FRAME_SECONDS, FRAMES, PIECES, RIVER, TAG, TILE, strips,
@@ -108,6 +109,7 @@ class RiverWorldTests(unittest.TestCase):
 
     def test_water_moves_and_lies_between_the_ground_and_everything_else(self):
         a, c = self.a, self.a.canvas
+        a.meadow_wind = Breeze(a, 3, (320, 180))        # the living grass would paint the water itself
         self.assertEqual(self.showing(), [])
         a._change_area(True)
         self.assertEqual(self.showing(), [])            # nowhere near the shelter

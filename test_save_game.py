@@ -7,6 +7,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import Caldrona_Lite as game
+from bindings import bind
+from classes import BLUE_STONE, SENBRANKA
 from equipment import stat_value
 from save_game import capture, read_slot, write_slot, SaveError, slot_path
 from stats import TEMUR, member
@@ -27,8 +29,10 @@ class SaveJourneyTests(unittest.TestCase):
     def test_four_files_overwrite_and_roundtrip_from_home(self):
         a=self.app
         a._recruit(member('Temur',TEMUR));a.temur_story='joined'
-        a.party[0].update(job='Seer',researched=['seer_gale'],rp=7,attuned_stone='first_stone')
-        a.party[1].update(job='Saint',active=False)
+        self.assertTrue(bind(a.party[0], 'Seer', BLUE_STONE))
+        self.assertTrue(bind(a.party[1], 'Saint', SENBRANKA))
+        a.party[0]['rp']=7
+        a.party[1]['active']=False
         a.gold=125;a.potions=4;a.supplies={'Ether':2};a.materials={'bat_wing':3}
         a.materials_sold={'bat_wing':2};a.bazaar_bought={'test_item'}
         a.analects={'Echo Analect':1};a.gear_inventory['pickpocket_dirk']=1

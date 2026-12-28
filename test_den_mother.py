@@ -492,7 +492,7 @@ class DenLairTests(unittest.TestCase):
         self.assertIn("Pitch Torch", SUPPLIES)
         self.assertEqual(SUPPLIES["Pitch Torch"][0], 8)
         self.assertFalse(SUPPLIES["Pitch Torch"][1] == "")
-        a.shop_selection = tuple(SUPPLIES).index("Pitch Torch")
+        a.shop_selection = tuple(a._shop_stock()).index("Pitch Torch")
         a._buy_supply()
         self.assertEqual(a.supplies.get("Pitch Torch"), 1)
         self.assertEqual(a.gold, 12)

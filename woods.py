@@ -10,6 +10,10 @@ its top-left:
        the party walks through it and on a step, and the next step takes it into the East Woods
        (towpath.py)
     S  the waystone at the fork, pointing the way to Windehus
+    :  the old track west, from the corner of the road to
+    G  the chained gate at the head of the Drovers' Road (drovers_gate.py), with
+    P  a stone pillar either side of it, and
+    ,  the track on under the trees behind it. A step in, and the next is the road (drovers_road.py)
     .  anything else (the field, its roads, the river, the cliffs: their own modules draw those)
 prepare_woods.py draws all of it. The pines are the same trees as Windehus's
 (prepare_town_tiles.pine), so the field and the town are one country.
@@ -36,9 +40,9 @@ WOODS_MAP = (
     "TT.....................................................TTTTTTTTT",
     "TT....................................................TTTTTTTTTT",
     "TT....................................................TTTTTTTTTT",
-    "TT....................................................TTTTTTTTTT",
-    "TT...............................======================F--------",
-    "TT...............................S.....................TTTTTTTTT",
+    "TTP...................................................TTTTTTTTTT",
+    ",,G::::..........................======================F--------",
+    "TTP..............................S.....................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
@@ -83,7 +87,14 @@ TRAIL = _MARKS.get("=", frozenset())
 TRAIL_UNDER_TREES = _MARKS.get("-", frozenset())
 TRAIL_FENCE = one(_MARKS.get("F", ()))
 WAYSTONE = one(_MARKS.get("S", ()))
-BLOCKED = WOODS | TRAIL_UNDER_TREES | {tile for tile in (TRAIL_FENCE, WAYSTONE) if tile}
+TRACK_WEST = _MARKS.get(":", frozenset())
+WEST_UNDER_TREES = _MARKS.get(",", frozenset())
+WEST_PILLARS = _MARKS.get("P", frozenset())
+WEST_GATE = one(_MARKS.get("G", ()))
+# Through the gate once it is open, and a step on under the trees; the step after that is the Drovers' Road.
+WEST_INSIDE = (WEST_GATE, (WEST_GATE[0] - 1, WEST_GATE[1])) if WEST_GATE else ()
+DROVERS_WEST = (WEST_GATE[0] - 2, WEST_GATE[1]) if WEST_GATE else None
+BLOCKED = WOODS | WEST_UNDER_TREES | WEST_PILLARS | TRAIL_UNDER_TREES | {tile for tile in (TRAIL_FENCE, WAYSTONE, WEST_GATE) if tile}
 # Through the fence once it is open, and a step on under the trees; the step after that goes east.
 TRAIL_INSIDE = (TRAIL_FENCE, (TRAIL_FENCE[0] + 1, TRAIL_FENCE[1])) if TRAIL_FENCE else ()
 TRAIL_EAST = (TRAIL_FENCE[0] + 2, TRAIL_FENCE[1]) if TRAIL_FENCE else None

@@ -22,10 +22,13 @@ import arms
 from consumables import item_gain_text
 from dialogue import DialogueLine
 from loot import loot_name
+from item_slots import hold_up, put_down
+import odras_flute
 import river_key
 from seal import SealPuzzle
 from spillway import TILE, Underground
 import tomb_map as M
+from towpath import upriver_objective
 
 TAG = "tomb"
 PALLBEARER_FLAG = "pallbearer_defeated"
@@ -33,7 +36,6 @@ WAKE_SECONDS = 1.9
 WAKE_FX_TAG = "tomb_wake_fx"
 LAMP_MS = (170, 210, 160, 200)
 OPEN_SECONDS = 1.5
-OBJECTIVE_DONE = "Follow the Dregs upriver, into the Hushwood"
 
 # The walls' faces, as the tile the party faces from the floor in front of them.
 NICHE_FACES = {(x, y - 1): name for (x, y), (name, _) in M.NICHES.items()}
@@ -53,7 +55,6 @@ class Tomb(Underground):
         super().__init__(app, assets / "tomb", scale, self._lamps, size=(M.WIDTH, M.HEIGHT), floor=M.floor(),
                          strips=(), lamps=M.LAMPS)
         self.rumble = assets / "audio" / "selvar-rumble.wav"
-        self.left_key = False          # the last fight in here dropped the River Key, and nobody has said so yet
         self.items = {}
         self.opening = None            # [seal key, when it started, frame shown]
         self.awakening = None          # [when started, frame shown] while Odra's sarcophagus splits open
@@ -101,8 +102,8 @@ class Tomb(Underground):
 
     def objective(self):
         p = self.progress
-        if p["done"]:
-            return OBJECTIVE_DONE
+        if p["done"] and self.app.cave_story.get(PALLBEARER_FLAG):
+            return upriver_objective(self.app.cave_story)
         if self.is_open("vault"):
             return "Find the first keeper"
         return f"Open the keepers' seals ({len(p['seals'])} of {len(M.SEALS)})"
@@ -129,16 +130,13 @@ class Tomb(Underground):
     def river_open(self):
         return bool(self.app.cave_story.get(river_key.DOOR))
 
-    def won(self):
-        """A fight has been won in here."""
-        self.left_key = river_key.won(self.app.cave_story, self.app.encounters.rng)
-
     def finish_battle(self, model, outcome):
         """Record The Pallbearer's defeat when the vault boss fight ends."""
         if self.boss_pending:
             self.boss_pending = False
             if outcome == "victory":
-                self.app.cave_story[PALLBEARER_FLAG] = True
+                # What Odra was buried with: her flute, and the key to the river door. The way on needs them both.
+                self.app.cave_story.update({PALLBEARER_FLAG: True, odras_flute.FLAG: True, river_key.FLAG: True})
                 self.boss_just_beaten = True
 
     def after_battle(self):
@@ -146,23 +144,24 @@ class Tomb(Underground):
             self.boss_just_beaten = False
             self.sync()
             self.app._update_world()
-            lines = [("", "The split stone settles back into stillness. Odra's little blue lamp burns softly on."),
-                     ("Temur", "It was guarding her—or whatever was left awake inside it.")]
-            if self.left_key:
-                self.left_key = False
-                lines += [*river_key.FOUND, ("", f"Received the {river_key.NAME}. It's with the Story items.")]
-            self.say(*lines)
-            return
-        if self.left_key:
-            self.left_key = False
-            self.say(*river_key.FOUND, ("", f"Received the {river_key.NAME}. It's with the Story items."))
+            self.say(("", "The split stone settles back into stillness. Odra's little blue lamp burns softly on."),
+                     ("Temur", "It was guarding her—or whatever was left awake inside it."),
+                     *odras_flute.FOUND, then=self._take_flute)
+
+    def _take_flute(self):
+        hold_up(self.app, odras_flute.NAME)
+        self.say(odras_flute.received(odras_flute.NAME), then=lambda: (put_down(self.app), self.say(*river_key.FOUND, then=self._take_key)))
+
+    def _take_key(self):
+        hold_up(self.app, river_key.NAME)
+        self.say(odras_flute.received(f"the {river_key.NAME}"), then=lambda: put_down(self.app))
 
     def _river_door(self):
         if not river_key.held(self.app.cave_story):
             self.say(("", "A low stone door in the vault's back wall, sealed with two glyphs Retri has never seen."),
                      ("", "Cold air moves round its edges. Between the glyphs is a slot, about as big as a thumb."),
                      ("Temur", "Not one of the stones out there taught those. Somebody in here had the key to it, once."),
-                     ("Retri", "Somebody in here might still."))
+                     ("Retri", "Then ask her."))
             return
         self.solved("river")
 
@@ -322,6 +321,7 @@ class Tomb(Underground):
                       ("Temur", "Cut on a teaching stone, so apprentices would know it. They weren't afraid to say it.")]
         elif word == "veska":
             lines += [("Retri", "Veska. \"Cut.\""),
+                      ("Temur", "The cutter. That's what they wrote to every roost. They took his name and left him what he did.") if self._read_the_ledger() else
                       ("Temur", "Veskar's not a quarry word, then. It's 'the cutter'. They took his name and left him what he did.")]
         self.say(*lines)
 
@@ -455,19 +455,26 @@ class Tomb(Underground):
         first = self._first(key)
         lines = [("", line) for line in M.MURALS[key][1]]
         if first and key == "waking":
-            lines += [("Temur", "The Red Night. Father told it as a children's story. The night the river ran red."),
-                      ("Retri", "Doesn't look like a children's story.")]
+            lines += ([("Temur", "The Red Night. So this is what they put the lamps out for."),
+                       ("Retri", "And nobody told the roosts why.")] if self._read_the_ledger() else
+                      [("Temur", "The Red Night. Father told it as a children's story. The night the river ran red."),
+                       ("Retri", "Doesn't look like a children's story.")])
         elif first and key == "carry":
             lines += [("Temur", "An enchanter, walking with the keepers. That's a Call Stone in her hands. A blue one.")]
         elif first and key == "night4":
             lines += [("Retri", "Her niche. Up in the gallery, the first one on the left.")]
         self.say(*lines)
 
+    def _read_the_ledger(self):
+        """Whether the last page of the couriers' ledger, up on the Drovers' Road, has told them of him already."""
+        return bool((self.app.cave_story.get("drovers") or {}).get("ledger"))
+
     def _struck(self):
         first = self._first("struck")
         self.say(("", "A niche whose name has been cut away, stroke by stroke. A newer hand has scratched one word under it."),
                  ("", "VESKAR."),
-                 *((("Temur", "Veskar... like the cuts. It was a keeper."),
+                 *((("Temur", "Veskar. He had a niche here, the same as the rest of them.") if self._read_the_ledger() else
+                    ("Temur", "Veskar... like the cuts. It was a keeper."),
                     ("", "Below, small and careful: HE CUT THE FIRST VERSE TO HEAR ITS ANSWER. THE RED NIGHT WAS ITS ANSWER."),
                     ("Retri", "So whoever's cutting the tablets now knows exactly what they're doing."),
                     ("Temur", "Or they're doing it for the same reason he did.")) if first else ()))
@@ -480,7 +487,10 @@ class Tomb(Underground):
                  ("", "\"While the song is whole it dreams of the river and the spring. Cut the song, and it dreams of us.\""),
                  ("", "\"Keepers who come after: we did not make it sleep. We asked it to. Ask kindly.\"")]
         if first:
-            lines += [("Temur", "Someone's cutting verses all the way from the dig to the river."),
+            lines += [("Temur", "Ask kindly. I did. Averil just asked louder."),
+                      ("Seren", "Averil shouted. It isn't the same."),
+                      ("Retri", "Then how did she ask?")] if self.app.cave_story.get("glade_truth") else [
+                      ("Temur", "Someone's cutting verses all the way from the dig to the river."),
                       ("Retri", "And there's a red stone upriver with its voice in it. That isn't asking."),
                       ("Temur", "No. That's shouting in its ear."),
                       ("Retri", "Then we find the stone before it wakes up. The Dregs went upriver. So do we.")]

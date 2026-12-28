@@ -15,8 +15,12 @@ and what was under it can be walked on. What still stands in the water is drawn 
 
 Progress is app.cave_story["city"]. The way in, through the tomb, is river_key.py; the way out is
 chapel_stair_open, which ChapelStair draws in the fields. keepers_verse is the verse, once the bells have
-rung it: Temur has it at the black thorn (thorn_song.py). Nothing in the story waits on any of this, and
-the party counts as in town down here, so nothing attacks it.
+rung it, and once the Drowned Colossus has been answered Temur has the notes as well: the black thorn
+won't let anybody by without them (thorn_song.py, odras_flute.py), so the way upriver goes through here.
+
+The great door at the top of the city does not have to be opened. It wants the shabti out of Den Mother's
+Lair, and what is behind it is still to be made: the Forgotten Sixth. The bells are answered from there
+once all five have rung, and the door, the night book and the shabti's own page point the same way.
 """
 import math
 import time
@@ -28,6 +32,7 @@ from city_rooms import GOLD, RP
 from consumables import item_gain_text
 from dialogue import DialogueLine
 from loot import loot_name
+import odras_flute
 from research import initialize_research
 from seal import SealPuzzle
 import shabti
@@ -129,6 +134,15 @@ SUNG_TEMUR = (*(("Temur", line) for line in thorn_song.FIRST_VERSE),
               ("Temur", "That's how it starts. Every tablet I've ever logged has the end of it. Nobody's got the start."),
               ("Retri", "You'd better write it down."),
               ("Temur", "I won't need to."))
+LEARNED = (("", "The five notes go round again, softer. Temur lifts the flute, and gives them back."),
+           ("Temur", "That's it. That's all of it. That's what she asked with."))
+LEARNED_ALONE = (("", "The five notes go round again, softer. Temur hums them back until he has them."),
+                 ("Temur", "I've got it. I just haven't got anything to play it on."))
+# The Forgotten Sixth: something behind the great door answers the other five. Nobody has to go and see.
+SIXTH = (("", "Far up the steps, from behind the great door, a sixth note answers."),
+         ("Retri", "What was that one?"),
+         ("Temur", "I don't know. There are only five bells in here."))
+SIXTH_BOOK = (("Temur", "Sixth bell. The songhouse only has five."),)
 SUNG_ALONE = (("Retri", thorn_song.FIRST_VERSE[0]), ("Retri", "...Temur ought to hear this."))
 
 
@@ -214,6 +228,8 @@ class City(Underground):
     def objective(self):
         if self.level < len(M.LAMP_ORDER):
             return f"Light the keepers' lamps ({self.level} of {len(M.LAMP_ORDER)})"
+        if not self.app.cave_story.get(COLOSSUS_FLAG):
+            return thorn_song.ANSWER_CITY
         if not self.stair_open:
             return "Take the low road to the long stair"
         return upriver_objective(self.app.cave_story)
@@ -410,6 +426,8 @@ class City(Underground):
 
     def finish_battle(self, model, outcome):
         """Record The Drowned Colossus's defeat (or pause retry trigger if fled)."""
+        if outcome == "defeat":                              # they wake somewhere else: out in the streets, or in a room
+            self._frame(self.app._world_tile())
         if not self.boss_pending:
             return
         self.boss_pending = False
@@ -426,7 +444,10 @@ class City(Underground):
             self.app._update_world()
             self.say(("", "The cracked blue light sinks back under the Songhouse stones. All five bells settle into a quiet hum."),
                      ("Temur", "That wasn't a keeper's ward. That was the city itself waking up when we finished the verse."),
-                     ("Retri", "And it still let us pass. Come on—the low road's open."))
+                     ("Retri", "And it still let us pass. Come on—the low road's open."),
+                     *(LEARNED if odras_flute.held(self.app.cave_story) else LEARNED_ALONE),
+                     ("", f"Learned: {odras_flute.SONG}, five notes."),
+                     *SIXTH)
         elif self._colossus_retreated:
             self.say(("", "The light recedes down through the seams. Step clear of the ring to breathe, or touch the lamp when ready."))
 
@@ -946,7 +967,9 @@ class City(Underground):
     def _great_door(self):
         first = self._first("great door")
         self.say(("", "A door at the top of the city, with no handle and no sockets."),
-                 ("", "A hollow is cut in the middle of it: a small figure, wrapped, its arms crossed."),
+                 ("", "Cut small, above it: five bells in a ring, and a sixth set apart, with a line struck through it."),
+                 ("", "A hollow is cut in the middle: a small figure, wrapped, its arms crossed."),
+                 *((("Temur", "The sixth note. It came from in there."),) if self.app.cave_story.get(COLOSSUS_FLAG) else ()),
                  *((("", "Retri holds the shabti up to it. It would fit. On the other side, something knocks, once."),
                     ("Temur", "No."), ("Retri", "No. Not today.")) if shabti.carried(self.app.cave_story) else
                    (("Retri", "Something goes there. We haven't got it."),) if first else ()))
@@ -981,6 +1004,9 @@ class City(Underground):
     def _look(self, key):
         """Something in one of the houses: what it is, and the first time, what is in it."""
         look = M.LOOKS[key]
+        if key == "night book" and self.app.cave_story.get(VERSE):
+            self.say(*look.lines, *SIXTH_BOOK)
+            return
         if look.finds and key in self.progress["chests"]:
             self.say(*(look.after or look.lines[:1]))
         elif look.finds:

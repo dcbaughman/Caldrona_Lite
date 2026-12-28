@@ -14,6 +14,7 @@ class EnemySkill:
     palette: str = ""
     element: str = ""
     harm: bool = True            # False for a move that lands no blow (webs, summons, wind-ups)
+    fx: str = ""                 # Optional bespoke cue ID in enemy_skill_fx.ENEMY_SKILL_CUES
 
 
 SKILLS = {
@@ -38,36 +39,48 @@ SKILLS = {
         EnemySkill("Venom Fang", "sollers_venom_edge", "poison", .70),
         EnemySkill("Rime Howl", "seer_mist_ray", "frozen", .60, magic=True, element="ice"),
     ),
+    "Gorse Hornet": (EnemySkill("Gorse Sting", "sollers_venom_edge", "poison", .45),),
+    "Galemane Wolf": (EnemySkill("Cutting Wind", "seer_gale", magic=True, element="wind"),
+                      EnemySkill("Raking Lunge", "unbound_hard_edge", rank=3)),
+    "Cairn Ram": (EnemySkill("Rockfall Charge", "unbound_quarry_echo", rank=5, element="earth"),),
+    "Thistle Hornet": (EnemySkill("Thistle Sting", "sollers_venom_edge", "poison", .40),),
+    "Chaff Hornet": (EnemySkill("Chaff in the Eyes", "sollers_smoke_spark", "darkness", .40, rank=3),
+                     EnemySkill("Thistle Sting", "sollers_venom_edge", "poison", .45)),
+    **dict.fromkeys(("Sorrel Wolf", "Hedge Howler", "Harrow"), (EnemySkill("Run Down", "unbound_hard_edge", rank=3),)),
+    **dict.fromkeys(("Bracken Ram", "Millstone Ram"), (EnemySkill("Charge", "unbound_quarry_echo", rank=5, element="earth"),)),
+    **dict.fromkeys(("Dreg Rustler", "Burr", "Tick"),
+                    (EnemySkill("Trip Rope", "unbound_quick_cut", rank=3, fx="trip_rope"),
+                     EnemySkill("Handful of Peat", "sollers_smoke_spark", "darkness", .50, element="earth"))),
     "Cinder Scarab": (
-        EnemySkill("Solar Carapace", "unbound_ember_arc", magic=True, palette="ember", element="fire"),
-        EnemySkill("Rending Horn", "unbound_hard_edge", rank=3, element="earth"),
+        EnemySkill("Solar Carapace", "unbound_ember_arc", magic=True, palette="ember", element="fire", fx="solar_carapace"),
+        EnemySkill("Rending Horn", "unbound_hard_edge", rank=3, element="earth", fx="rending_horn"),
     ),
     "Votive": (
-        EnemySkill("Buried Flame", "unbound_ember_arc", "darkness", .35, magic=True, palette="ember", element="fire"),
-        EnemySkill("Wick Lash", "seer_mist_ray", "silence", .35, magic=True, element="light"),
+        EnemySkill("Buried Flame", "unbound_ember_arc", "darkness", .35, magic=True, palette="ember", element="fire", fx="buried_flame"),
+        EnemySkill("Wick Lash", "seer_mist_ray", "silence", .35, magic=True, element="light", fx="wick_lash"),
     ),
     "Gravehand": (
-        EnemySkill("Knuckle Crush", "unbound_quarry_echo", rank=5, element="earth"),
-        EnemySkill("Seal Grip", "seer_farseal", "webbed", .45, magic=True, element="dark"),
+        EnemySkill("Knuckle Crush", "unbound_quarry_echo", rank=5, element="earth", fx="knuckle_crush"),
+        EnemySkill("Seal Grip", "seer_farseal", "webbed", .45, magic=True, element="dark", fx="seal_grip"),
     ),
     "Sepulcher Hound": (
-        EnemySkill("Tomb Fang", "sollers_venom_edge", "darkness", .45),
-        EnemySkill("Gilded Pounce", "unbound_hard_edge", rank=3, element="earth"),
+        EnemySkill("Tomb Fang", "sollers_venom_edge", "darkness", .45, fx="tomb_fang"),
+        EnemySkill("Gilded Pounce", "unbound_hard_edge", rank=3, element="earth", fx="gilded_pounce"),
     ),
     "Chime Wraith": (
-        EnemySkill("Sunken Toll", "seer_farseal", "silence", .45, magic=True, element="water"),
-        EnemySkill("Cold Echo", "seer_mist_ray", magic=True, element="light"),
+        EnemySkill("Sunken Toll", "seer_farseal", "silence", .45, magic=True, element="water", fx="sunken_toll"),
+        EnemySkill("Cold Echo", "seer_mist_ray", magic=True, element="light", fx="cold_echo"),
     ),
     "Kiln-Drowned": (
-        EnemySkill("Amphora Slam", "unbound_quarry_echo", rank=5, element="earth"),
-        EnemySkill("Silt Surge", "sollers_smoke_spark", "darkness", .45, element="water"),
+        EnemySkill("Amphora Slam", "unbound_quarry_echo", rank=5, element="earth", fx="amphora_slam"),
+        EnemySkill("Silt Surge", "sollers_smoke_spark", "darkness", .45, element="water", fx="silt_surge"),
     ),
     "Sluice Eel": (
-        EnemySkill("Quay Lash", "sollers_venom_edge", "poison", .45, element="water"),
-        EnemySkill("Lamp Lure", "seer_mist_ray", "darkness", .40, magic=True, element="water"),
+        EnemySkill("Quay Lash", "sollers_venom_edge", "poison", .45, element="water", fx="quay_lash"),
+        EnemySkill("Lamp Lure", "seer_mist_ray", "darkness", .40, magic=True, element="water", fx="lamp_lure"),
     ),
     "Watch-Husk": (
-        EnemySkill("Boat-Hook Thrust", "unbound_hard_edge", rank=4),
-        EnemySkill("Undertow Sweep", "seer_mist_ray", magic=True, element="water"),
+        EnemySkill("Boat-Hook Thrust", "unbound_hard_edge", rank=4, fx="boat_hook_thrust"),
+        EnemySkill("Undertow Sweep", "seer_mist_ray", magic=True, element="water", fx="undertow_sweep"),
     ),
 }

@@ -95,9 +95,12 @@ class OpeningTrail:
         self.startle = c.create_text(0,0,text="!",fill="#fff1ad",font=app._font(23,True),state="hidden")
         app._play_music(music)
         self.dialogue([
-            DialogueLine("Branto", "Retri. Here, take the lamp oil. Ena's still up on the ridge."),
-            DialogueLine("Branto", "Light the cave lamp last. Once it's dark, that's how she finds the trail home."),
-            DialogueLine("Retri", "I'll see to it. You get some rest."),
+            DialogueLine("Branto", "Retri, got those bearings for the mill in Windehus?"),
+            DialogueLine("Retri", "Aye. I can feel every one of them."),
+            DialogueLine("Branto", "And see to their road lamps while you're there. They've been dark for weeks."),
+            DialogueLine("Retri", "Lamps I can carry."),
+            DialogueLine("Branto", "Here, take the oil. Ena's still up on the ridge. Light the cave lamp last."),
+            DialogueLine("Retri", "Keep an eye out for her green light. She'll flash it twice when she sees ours."),
         ])
 
     def load_lanterns(self, folder):
@@ -183,6 +186,7 @@ class OpeningTrail:
             return
         if target == self.BRANTO:
             self.talk_to_branto()
+            self.app.dialogue.player_initiated = True
             return
         if target not in self.LAMPS or target in self.lit:
             return
@@ -307,8 +311,10 @@ class OpeningTrail:
         direction = facing(self.TEMUR,self.position,"down")
         self.canvas.itemconfigure(self.temur_item,image=self.temur_frames[direction][0])
         self.dialogue([
-            DialogueLine("Retri", "Temur? Since when do you take paper and charcoal up the mountain?"),
-            DialogueLine("Temur", "Since you started asking so many questions. I'll be quick."),
+            DialogueLine("Retri", "Temur? You'll get charcoal all over your good shirt again."),
+            DialogueLine("Temur", "The miners sent a copy of the prayer. It's a line shorter than Father's."),
+            DialogueLine("Retri", "So you're going in there to check their spelling?"),
+            DialogueLine("Temur", "Just one rubbing. I'll be quick."),
             DialogueLine("Retri", "I'll light the last lamp. You'll see it on your way out."),
         ], lambda: setattr(self,"depart_at",time.monotonic()))
 
@@ -340,5 +346,5 @@ class OpeningTrail:
             self.rumble_at=None
             self.finished=True
             self.dialogue([DialogueLine("Retri", "Temur! Can you hear me?"),
-                           DialogueLine("Retri", "No answer. The entrance is still shedding rock.",thought=True)],
-                          lambda: c.itemconfigure(self.objective,text="Find Temur at the cave entrance"))
+                           DialogueLine("Retri", "He'll never see the lamp from in there.",thought=True)],
+                          lambda: c.itemconfigure(self.objective,text="Go into the cave after Temur"))

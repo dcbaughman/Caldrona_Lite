@@ -14,8 +14,8 @@ is upriver:
     the landing    the old ferry landing: a stone pier out into the water with a shrine on it, and
                    the far bank's own landing across the river; a quiet place to stop
     the shoals     boulders in the shallows, two more posts
-    the stair      a few steps up the bluff to a carved door: the Keepers' Tomb (tomb.py), there to
-                   be searched or not
+    the stair      a few steps up the bluff to a carved door: the Keepers' Tomb (tomb.py), which the
+                   way on goes through in the end
     the headland   the path climbs over its shoulder, past two old boundary stones, and on under
                    the trees: the Hushwood (hushwood.py), where nobody from Windehus goes
 Fenn, who runs the port's steam crane, went up the bluff when the Dregs came down the row. Once their boat
@@ -46,6 +46,7 @@ import time
 
 import brothers
 from dialogue import DialogueLine
+import roost
 from spillway import Underground
 import thorn_song
 import townsfolk
@@ -87,14 +88,14 @@ WOODS_END = 22                     # east of this the trees are behind the party
 WOODS_START = 100                  # and from here east, under the trees again: the edge of the Hushwood
 LEAD = 26                          # the camera looks this far (px) below the party, out over the water
 OBJECTIVE = "Take the east trail upriver \u2014 trace the red Call Stone"
-TOMB_OBJECTIVE = "Search the keepers' tomb above the towpath"
 DREGS_OBJECTIVE = "Follow the Dregs upriver"
 HUSHWOOD_OBJECTIVE = "Follow the Dregs upriver, into the Hushwood"
 
 
 def upriver_objective(story):
-    """What to do next, once Temur's father has sent them east. The tomb is theirs to search or not:
-    once the Dregs are away, the way on is the Hushwood, and then whatever it holds."""
+    """What to do next, once Temur's father has sent them east. Once the Dregs are away the way on is the Hushwood,
+    as far as the black thorn, and then whatever the thorn wants (thorn_song.way_on): what is in the tomb, and
+    under it. They can search either before they are sent."""
     if not story.get("towpath_dregs_fled"):
         return OBJECTIVE
     hushwood = story.get("hushwood") or {}
@@ -272,7 +273,7 @@ class Towpath(Underground):
         self.arrive(*ARRIVAL, "right")
 
     def arrive(self, x, y, direction):
-        self.floor = floor() - (self.fenns_tiles() if self.fenn_is_back() else set())
+        self.floor = floor() - (self.fenns_tiles() if self.fenn_is_back() else set()) - roost.Roost.tiles("towpath")
         super().arrive(x, y, direction)
 
     def exit_at(self, tile):
@@ -289,6 +290,7 @@ class Towpath(Underground):
     # --- what stands here ------------------------------------------------------------------------------
     def _stand(self):
         a = self.app
+        yield from a.roost.stand_in(self, "towpath")
         for x, y in POSTS:
             yield (y + 1) * TILE, self._image(self.scaled("post"), (x + .5) * TILE, (y + 1) * TILE, "s")
         for (x, y), name in ((MARKER, "marker"), (CUT_MARKER, "marker-cut"), *((stone, "boundary") for stone in STONES)):
@@ -357,7 +359,8 @@ class Towpath(Underground):
                      ("Temur", "They're upriver now. They won't be back for it."),
                      ("Fenn", "Then I'm open. Fenn. I haul up what the river drops, and I buy what other people pull out of it."),
                      ("Fenn", "Toadstone, sunstone, lamp ash, old bronze. Merren's the one for silk and shale."),
-                     ("Fenn", "But put something off a riverbed on that stall, and all you'll get is a shrug.")]
+                     ("Fenn", "But put something off a riverbed on that stall, and all you'll get is a shrug."),
+                     ("Fenn", "And look at the big bottles while you're here. You'll want them, the way you're heading.")]
             if brothers.along(a, "Rando"):
                 lines += [("Rando", "Now, about your prices, friend..."),
                           ("Fenn", "They're on the slate. The slate's stone. So am I.")]
@@ -561,6 +564,8 @@ class Towpath(Underground):
     def hint(self, tile):
         if tile == SHRINE:
             return "SAVE"
+        if self.app.roost.hint(tile):
+            return self.app.roost.hint(tile)
         if self.fenn_is_back() and tile in self.fenns_tiles():
             return "TALK" if tile == FENN.tile else "INSPECT"
         if (tile in (MARKER, CUT_MARKER) or tile in MOORINGS or tile in LOCK_SIDE or tile in STONES
@@ -575,6 +580,8 @@ class Towpath(Underground):
         a, tile = self.app, self.app._facing_tile()
         if tile == SHRINE:
             a._open_save_slots("save")
+        elif a.roost.interact():
+            pass
         elif self.fenn_is_back() and tile == FENN.tile:
             self.talk_to_fenn()
         elif self.fenn_is_back() and tile in BENCH:

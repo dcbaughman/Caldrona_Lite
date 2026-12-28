@@ -1,4 +1,4 @@
-"""What is said at the black thorn, and by the log that night (hushwood.py stages it).
+"""What is said at the black thorn, and by the log that night (hushwood.py stages it), and what to do about it.
 
 At the thorn, Temur says the keepers' line and the wood hears it. Then the dead chip of the Call
 Stone wakes in his satchel, first in Ena's voice, then in Averil's: she keeps the High Order's vault,
@@ -6,27 +6,63 @@ she took the red stone, and hers is the slash on the foreman's silver, the freig
 the dig. Back at the glade Seren owns up to whose breath is in the glass, and in the night they see
 Ena's green lamp on the ridge, going the wrong way.
 
+The thorn wants asking the way the first keeper asked: with her flute, and all five notes (odras_flute.py). The
+flute is in the Keepers' Tomb and the notes are in Velakanta, under it, so the way on goes through both. Whoever
+has been there already gets another scene at the thorn, and only has to come back once it is morning. Then THE_ASKING
+is played, and the way to the Headwaters is open for good.
+
 Everything here is text. (speaker, line); "" is narration. Rando's and Larvel's lines are only spoken by whichever
 of them is walking with the party (brothers.py). Flags live at the top of the cave story:
     thorns_answered    the scene at the thorn has played
     red_chip_kept      Retri kept the chip (absent if he left it in the thorn)
     glade_truth        the night by the log has played
     lamp_recut         they have found the carved lamp cut over, sharp as new
+    thorn_open         the thorn has let them by
 """
+import odras_flute
+import river_key
+
 BACK_TO_GLADE = "Go back to the glade and rest"
-HELD = "The thorn holds the way upriver"
+SEEK_KEEPERS = "Seek the first keeper, in the tomb above the towpath"
+TAKE_STAIR = "Take the low door behind Odra, and the stair down"
+FIND_SONG = "Find the keepers' song in Velakanta"
+ANSWER_CITY = "Answer what woke under the songhouse"
+PLAY_IT = "Play the keepers' song to the black thorn"
+HEADWATERS = "Follow the river to the Headwaters"
 CHIP_OPTIONS = ("Keep the chip", "Leave it in the thorn")
 
 
 def objective(story, otherwise):
     """What to do next once Seren is along; `otherwise` until they've come to the thorn."""
     if story.get("glade_truth"):
-        return HELD
+        return way_on(story)
     return BACK_TO_GLADE if story.get("thorns_answered") else otherwise
 
 
-def at_the_thorn(tomb_done, verse=False):
-    """verse: Temur has the start of the song as well as the end of it, from the bells of the sunken city."""
+def way_on(story):
+    """What the thorn still wants of them, in the order they can get it."""
+    if story.get(odras_flute.OPEN):
+        return HEADWATERS
+    if not odras_flute.held(story):
+        return SEEK_KEEPERS
+    if not story.get("keepers_verse"):
+        return FIND_SONG if story.get(river_key.DOOR) else TAKE_STAIR
+    return PLAY_IT if odras_flute.knows_song(story) else ANSWER_CITY
+
+
+TOUCH = ("", "He lays his palm flat on the nearest stem, the way he'd steady a stone before a cut.")
+LIFTS = ("", "He stands in close to the nearest stem, and lifts the flute. This near the river, it's humming already.")
+
+
+def at_the_thorn(tomb_done, verse=False, flute=False, song=False):
+    """verse: Temur has the start of the song as well as the end of it, from the bells of the sunken city. flute, song:
+    he has Odra's flute, and all five notes for it. Whichever it is, he goes up to the thorn at TOUCH or LIFTS."""
+    if flute:
+        asks = (("Temur", "And I've got what she asked with."), LIFTS,
+                ("", "The first note, and the second. The stems lean in to hear it. He has the third one ready.") if song else
+                ("", "He plays the end of the verse, the only part he has, the way his father says it over the lamp."))
+    else:
+        asks = (TOUCH, *((("Temur", line) for line in FIRST_VERSE) if verse else ()), ("Temur", "Sleep, mountain. We keep the song."))
     return (
         ("", "The path stops at a wall of black thorn. The stems are thick as a wrist, and still wet."),
         ("Seren", "This wasn't here when I came down. The stone's stirring the wood as it goes."),
@@ -35,9 +71,7 @@ def at_the_thorn(tomb_done, verse=False):
         ("Temur", "Maybe it isn't for cutting. The boundary stone says walk quiet. That's manners, not a warning."),
         ("Temur", "Odra said they never made it sleep. They asked. So somebody ought to ask.") if tomb_done else
         ("Temur", "There's a line every tablet I've ever logged ends on. My father says it over the lamp when he shuts up the mill."),
-        ("", "He lays his palm flat on the nearest stem, the way he'd steady a stone before a cut."),
-        *((("Temur", line) for line in FIRST_VERSE) if verse else ()),
-        ("Temur", "Sleep, mountain. We keep the song."),
+        *asks,
     )
 
 
@@ -66,8 +100,13 @@ THE_CHIP = (
 )
 
 
-def averil(trail_search):
-    """trail_search: this journey began on the mountain trail, so it was she who shut Temur in."""
+def averil(trail_search, flute=False):
+    """trail_search: this journey began on the mountain trail, so it was she who shut Temur in. flute: he has Odra's."""
+    hers = (
+        ("Averil", "And is that Odra's flute? Thirty years, and that tomb never once opened for me."),
+        ("Temur", "Did you ask it?"),
+        ("Averil", "...No. I don't believe I ever did."),
+    ) if flute else ()
     stair = (
         ("Averil", "And you've the lad with the charcoal. I'm sorry about the stair. I couldn't have that rubbing go down the hill before I was done."),
         ("Temur", "That was you? You shut me in with Shalehorn!"),
@@ -81,6 +120,7 @@ def averil(trail_search):
         ("Averil", "It was, my dear. You'd have broken it, and you'd never have forgiven yourself. It still knows your breath."),
         ("", "Temur looks at Seren. Seren looks at the burn on her hand."),
         *stair,
+        *hers,
         ("Retri", "What do you want with the mountain?"),
         ("Averil", "Thirty years I've walked these markers. The letters are wearing through, and there's nobody left to cut them."),
         ("Averil", "It's going to wake. I'd sooner it woke with somebody sitting by the bed."),
@@ -112,7 +152,14 @@ LEFT = (
 )
 
 
-def thorn_again(tomb_done, verse=False):
+def thorn_again(tomb_done, verse=False, flute=False, song=False):
+    if flute and song:                                        # and it isn't morning yet
+        return (("Temur", "I could finish it. I know how it goes."),
+                ("Seren", "Not tonight. The glade first. You should hear what I did before you play that."))
+    if flute:
+        return (("", "Temur plays it what he has. The stems stir, and settle again."),
+                ("Temur", "It's waiting for the rest. That's only how it ends. I haven't got how it starts."),
+                ("Retri", "Then we find somebody who did."))
     if verse:
         return (
             ("", "Temur says the first verse to it, quietly, all the way through."),
@@ -125,7 +172,7 @@ def thorn_again(tomb_done, verse=False):
         ("Temur", "It heard me, though."),
         ("Seren", "It did. It heard her better."),
         ("Retri", "Then next time there's three of us asking."),
-        *(() if tomb_done else (("Temur", "There'll be more of the verse in that tomb over the towpath, if we want it."),)),
+        *(() if tomb_done else (("Temur", "There'll be more of the verse in that tomb over the towpath."),)),
     )
 
 
@@ -192,6 +239,55 @@ MORNING = (
     ("Retri", "And that's where Ena's walking. Good. Then it's one road."),
     ("Temur", "With a hedge in it."),
 )
+
+
+def morning(story):
+    """MORNING, and then what they mean to do about the hedge, which depends on what they have found already."""
+    if odras_flute.ready(story):
+        plan = (("Temur", "She stopped me at the third note. I don't think she'll want to hear the fifth."),
+                ("Seren", "Then play it before she's awake."))
+    elif odras_flute.held(story):
+        plan = (("Seren", "It wanted to open for that flute. It was waiting for you to go on."),
+                ("Temur", "There isn't any more. The end of the verse is all anybody's got."),
+                ("Retri", "There's a stair behind Odra that goes down to the water. Somebody built that for a reason."))
+    else:
+        plan = (("Seren", "It wanted to open. She was louder than you, that's all."),
+                ("Temur", "Odra asked it, and it listened to her. Nobody was louder than Odra.") if (story.get("tomb") or {}).get("done") else
+                ("Temur", "The first keepers asked it, and it listened. If anybody knows how, it's them."),
+                ("Retri", "They're a long time dead, Temur."),
+                ("Temur", "They're up the steps over the towpath. And they never stopped writing things down."))
+    return (*MORNING, *plan)
+
+
+# The Breath of the Keepers. hushwood.py plays it: APPROACH, five notes on the flute, and then ANSWERED.
+def approach(from_chapel):
+    """from_chapel: they have opened the long stair from the city, up into the fields."""
+    left = "the chapel" if from_chapel else "the city"
+    return (
+        ("Retri", "Well?"),
+        ("Temur", "Give me a moment."),
+        ("Retri", f"You've been playing that thing since we left {left}."),
+        ("Temur", "And you've been complaining about it since we left " + left + "."),
+        ("Seren", "Both of you. Listen."),
+    )
+
+
+ANSWERED = (
+    ("Temur", "Did you hear that?"),
+    ("Seren", "It remembers."),
+    ("Retri", "Come on. We've kept Ena waiting long enough."),
+)
+OLD_STONE = (("", "A boundary stone, older than the two at the edge of the wood. There are two words left on it: ASK KINDLY."),)
+OLD_STONE_LIT = (("", "A boundary stone, older than the two at the edge of the wood. ASK KINDLY, it says, in blue light."),)
+# As far as the way goes, for now.
+FIRST_LOOK = (
+    ("", "Past the thorn the path climbs, and the river comes down to meet it, white over bare rock."),
+    ("Seren", "The Headwaters. It's a day's climb, if it lets us."),
+    ("Temur", "It's breathing. Between the falls. Can you hear it?"),
+    ("Retri", "Then we go up rested. Once we start on that, I'm not turning round."),
+)
+LOOK_AGAIN = (("Retri", "Not yet. Once we start on that climb, I'm not turning round."),)
+TO_COME = ("", "The Headwaters are the next chapter of this journey. The way up isn't open yet.")
 LOG_RECUT = ("", "The little lamp carved in the bark has been cut over in the night, sharp as new.")
 LOG_FOUND = (
     LOG_RECUT,

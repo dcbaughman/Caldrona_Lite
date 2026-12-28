@@ -160,6 +160,24 @@ CATALOG = {
         Equipment("ferrymans_knot", "Ferryman's Knot", "accessory", {"strength": 2, "defense": 1, "max_hp": 10},
                   "Nobody has ever got it undone. Immune to Webbed.", icon="goods/rope_coil.png",
                   status_immunities=("webbed",)),
+        # Found on the Drovers' Road.
+        Equipment("couriers_spurs", "Courier's Spurs", "accessory", {"agility": 3, "evasion": 2},
+                  "Brass, and blunt as a spoon. No courier ever used them on a bird.", icon="accessories/couriers_spurs.png"),
+        Equipment("roostwardens_horn", "Roostwarden's Horn", "accessory", {"max_hp": 14, "defense": 1, "magic_defense": 2},
+                  "They blew it at dusk, to say the lamps were lit. Immune to Silence.", icon="accessories/roostwardens_horn.png",
+                  status_immunities=("silence",)),
+        Equipment("drovers_hat", "Drover's Hat", "accessory", {"defense": 2, "luck": 3, "evasion": 1},
+                  "Keeps the sun, the rain and handfuls of peat out of the eyes. Immune to Darkness.", icon="accessories/drovers_hat.png",
+                  status_immunities=("darkness",)),
+        # From the Mill Road (mill_road.py): the watchtower, the hollow, and what the lost wagon was carrying.
+        Equipment("watchmans_compass", "Watchman's Compass", "accessory", {"accuracy": 3, "agility": 1},
+                  "The needle has been stuck on Windehus for years. That was all he needed it for.", icon="goods/compass.png"),
+        Equipment("harrow_tuft", "Tuft of Harrow", "accessory", {"max_hp": 12, "strength": 1},
+                  "It came off on the brambles. He has plenty more.", icon="goods/wolf_pelt.png"),
+        Equipment("millguard_cuirass", "Millguard Cuirass", "armor", {"defense": 4, "max_hp": 6, "agility": -1},
+                  "Off a lost wagon. There's a tooth mark in it, and the tooth lost.", icon="armor/steel_cuirass.png"),
+        Equipment("carters_buckler", "Carter's Buckler", "shield", {"defense": 2, "evasion": 2},
+                  "Small enough to hang on a tailboard. Off a lost wagon.", icon="armor/iron_buckler.png"),
         # From the deepest seam in the old mine, and from Brisa at the armourer's (ore_seams.py, townsfolk.py).
         Equipment("seamheart", "Seamheart", "accessory", {"strength": 2, "max_hp": 14},
                   "A warm lump of ore with something like a pulse in it. Cuts incoming fire damage by 10%.",
@@ -226,7 +244,13 @@ def preview_value(member, slot, item_id, stat):
     return stat_value(member, stat, equipment=equipment)
 
 
+# What each of them walked in carrying. It's theirs, whatever stone they are or aren't bound to.
+OWN = {"Seren": "starglass_rod", "Rando": "steel_dirk", "Larvel": "crowsbeak_watch_hammer"}
+
+
 def can_wear(member, item):
+    if OWN.get(member.get("name")) == item.id:
+        return True
     return ((not item.characters or member.get("name") in item.characters)
             and (not item.jobs or (current_job(member) or "Unbound") in item.jobs))
 

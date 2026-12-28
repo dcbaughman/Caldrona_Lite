@@ -113,6 +113,23 @@ class StoryCase(unittest.TestCase):
 
 
 class TownTests(StoryCase):
+    def test_the_rescue_can_wait_until_after_the_east_trail_and_a_reload(self):
+        self.upriver("joined")
+        self.reload()
+        a = self.a
+        a.windehus.enter()
+        self.read()
+        self.assertTrue(a.roost.due())
+        self.assertNotIn("roost", self.story)
+        self.assertFalse(a.drovers_gate.open)
+        before = a.windehus.objective()
+        x, y = a.windehus.walks["shepherd"].tile
+        self.place((x - 1, y), "right")
+        self.assertTrue(a.windehus.interact())
+        self.read()
+        self.assertTrue(a.drovers_gate.open)
+        self.assertEqual(a.windehus.objective(), before)
+
     def miller(self):
         self.room("mill", (W.MILLER[0] - 1, W.MILLER[1]), "right")
         self.a._activate()
@@ -344,7 +361,8 @@ class ThornTests(StoryCase):
         self.story["trail_search"] = False
         self.story["tomb"] = {"done": True}
         self.assertTrue(self.wood._tomb_done())
-        song = " ".join(text for _, text in (*thorn_song.at_the_thorn(True), *thorn_song.averil(False), *thorn_song.thorn_again(True)))
+        song = " ".join(text for _, text in (*thorn_song.at_the_thorn(True), *thorn_song.averil(False, False),
+                                             *thorn_song.thorn_again(True)))
         self.assertIn("Odra said they never made it sleep", song)
         self.assertNotIn("Shalehorn", song)
         self.assertNotIn("the stair", song)
@@ -369,7 +387,7 @@ class ThornTests(StoryCase):
         self.assertGreater(a.party[0]["hp"], 1)
         self.assertIsNone(self.wood.night)
         self.assertFalse(a.canvas.find_withtag(H.NIGHT))
-        self.assertEqual((a.screen, self.wood.objective()), ("game", thorn_song.HELD))
+        self.assertEqual((a.screen, self.wood.objective()), ("game", thorn_song.SEEK_KEEPERS))
         self.place((37, 11), "up")
         a._activate()
         self.assertIn("I know. It's good", self.words())
@@ -432,7 +450,7 @@ class SavedStoryTests(StoryCase):
         self.place((H.SHRINE[0], H.SHRINE[1] + 1), "up")
         state = self.reload()
         self.assertTrue(all(self.story[flag] is True for flag in STORY_FLAGS))
-        self.assertEqual(self.a.windehus.objective(), thorn_song.HELD)
+        self.assertEqual(self.a.windehus.objective(), thorn_song.HEADWATERS)
         for flag in STORY_FLAGS:
             with self.assertRaises(SaveError):
                 validate(dict(state, cave_story=dict(state["cave_story"], **{flag: "yes"})))

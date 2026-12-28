@@ -7,13 +7,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from classes import OUTFIT_JOBS
+import field_grass
 from field_actors import STEP_BEATS, HEIGHT, PHASES, STEP_SECONDS, stack, stand, walk_frame
-from prepare_field_cast import EYES, build
+from prepare_field_cast import EYES, build, palette
 from dialogue import DialogueBox, portrait_icon
 from display_settings import ScaledCanvas
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 NAMES = "retri temur miller branto korward larvel rando hesk theo merren".split()
+VILLAGERS = "neighbour elder shepherd millhand seamstress fiddler".split()
 
 
 class FieldArtTests(unittest.TestCase):
@@ -24,7 +26,7 @@ class FieldArtTests(unittest.TestCase):
         cls.addClassCleanup(cls.root.destroy)
 
     def test_portraits(self):
-        for name in NAMES:
+        for name in NAMES + VILLAGERS:
             with self.subTest(name=name):
                 portrait = tk.PhotoImage(master=self.root, file=str(ASSETS / "portraits/cast" / f"{name}.png"))
                 self.assertEqual((portrait.width(), portrait.height()), (128, 128))
@@ -79,7 +81,7 @@ class FieldArtTests(unittest.TestCase):
         self.assertEqual(canvas.find_all(), before)
 
     def test_field_cast(self):
-        names = NAMES + ["crew0", "crew1", "crew2", "vetch", "dreg0", "dreg1"]
+        names = NAMES + VILLAGERS + ["crew0", "crew1", "crew2", "vetch", "dreg0", "dreg1", "drover", "rustler0", "rustler1"]
         names += ["innkeep", "bartender", "shopkeeper_m", "shopkeeper_f", "quest_giver", "fenn"]
         names += [hero + "-" + job.lower() for hero in NAMES[:2] for job in OUTFIT_JOBS]
         with TemporaryDirectory() as tmp:
@@ -103,14 +105,25 @@ class FieldArtTests(unittest.TestCase):
                         self.assertEqual(len(frames), 9 if y in (HEIGHT, 2 * HEIGHT) else 3)
                     who = name.split("-")[0]
                     iris = tuple(bytes.fromhex(EYES[who]))
+                    front_iris = tuple(bytes.fromhex(palette(who)["Z"])) if who == "korward" else iris
                     for x in (6, 9):
-                        self.assertEqual(atlas.get(x, 8 if who == "theo" else 9), iris)
+                        self.assertEqual(atlas.get(x, 8 if who == "theo" else 9), front_iris)
                         if who == "theo":
                             self.assertEqual(atlas.get(x, 9), (248, 192, 136))
                     for col in range(9):
+                        if who in VILLAGERS:
+                            eyes = {i for i in range(16) for j in range(7, 12) if atlas.get(col*16+i, j) == iris}
+                            self.assertEqual(eyes, {6, 9}, (who, col))
                         for row, count in enumerate((2, 1, 1)):
                             pixels = [atlas.get(col*16+i, row*HEIGHT+j) for i in range(16) for j in range(7, 12)]
-                            self.assertGreaterEqual(pixels.count(iris), count)
+                            if who == "korward" and row == 0:
+                                for eye in (6, 9):
+                                    strip = [atlas.get(col*16+eye, y) for y in range(8, 13)]
+                                    skin = (248, 192, 136)
+                                    brow = (24, 20, 32)
+                                    self.assertIn([brow, front_iris, front_iris, skin], (strip[:4], strip[1:]))
+                            else:
+                                self.assertGreaterEqual(pixels.count(iris), count)
                             if who == "theo":
                                 self.assertEqual(pixels.count(iris), count)
                                 self.assertEqual(pixels.count((255, 248, 220)), count)
@@ -118,12 +131,15 @@ class FieldArtTests(unittest.TestCase):
 
                     # The swing foot lifts and crosses the planted foot. Measuring the
                     # legs alone catches a frozen lower body even if both arms move.
+                    skin = ((248, 192, 136), (200, 104, 56))
+                    if who in VILLAGERS:
+                        skin = tuple(tuple(bytes.fromhex(palette(who)[v])) for v in ("f", "s"))
                     for row in (1, 2):
                         soles = set()
                         for phase in range(PHASES):
                             x, y = 16 * (phase + 1), HEIGHT * row
                             hands = [i for i in range(16) for j in range(14, 20)
-                                     if atlas.get(x+i, y+j) in ((248, 192, 136), (200, 104, 56))]
+                                     if atlas.get(x+i, y+j) in skin]
                             # The far hand peeks out only at full extension.
                             if phase in (0, 4):
                                 self.assertGreaterEqual(max(hands) - min(hands), 4)
@@ -135,6 +151,16 @@ class FieldArtTests(unittest.TestCase):
                             self.assertEqual(foot[:6], list(range(toe, toe + 6)))
                             self.assertEqual(len(foot), 9 if phase % 4 == 0 else 6)
                         self.assertEqual(len(soles), PHASES)
+
+    def test_the_rescue_party_and_elders_have_different_head_silhouettes(self):
+        for group in (("hesk", "crew0", "crew1", "crew2"), ("elder", "theo"), ("neighbour", "shopkeeper_f")):
+            for row in (0, 1, 3):
+                outlines = set()
+                for key in group:
+                    sheet = pygame.image.load(ASSETS / "field-cast" / f"{key}.png")
+                    head = sheet.subsurface((0, row * HEIGHT, 16, 12))
+                    outlines.add(pygame.image.tobytes(head, "RGBA")[3::4])
+                self.assertEqual(len(outlines), len(group), (group, row))
 
 
 class FieldMovementTests(unittest.TestCase):
@@ -264,6 +290,7 @@ class FieldMovementTests(unittest.TestCase):
 
     def test_the_map_ahead_is_painted_before_it_comes_into_view(self):
         a = self.a
+        a.meadow_wind = field_grass.Breeze(a, 3, (320, 180))        # the living grass has no use for blocks of map
         a.grass_intro_seen = True
         a._change_area(True)
         a.dialogue.clear()
@@ -280,6 +307,7 @@ class FieldMovementTests(unittest.TestCase):
 
     def test_the_map_is_the_same_picture_whichever_way_it_is_enlarged(self):
         a = self.a
+        a.meadow_wind = field_grass.Breeze(a, 3, (320, 180))
         a.grass_intro_seen = True
         a._change_area(True)
         a.dialogue.clear()

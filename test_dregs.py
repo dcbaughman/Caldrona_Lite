@@ -12,14 +12,33 @@ import test_battle_ui
 
 
 class DregTests(unittest.TestCase):
-    def test_source_rebuilds_the_six_live_files(self):
+    def test_source_rebuilds_the_live_files(self):
         with TemporaryDirectory() as tmp:
             prepare_dregs.build(Path(tmp))
             files = list(Path(tmp).glob("*.png"))
-            self.assertEqual(len(files), 6)
+            self.assertEqual(len(files), 2 * (len(prepare_dregs.ROLES) - 1))     # Ragwort's have his bird in them
             for file in files:
                 live = Path(__file__).parent / "assets/battle" / file.name
                 self.assertEqual(file.read_bytes(), live.read_bytes())
+
+    def test_the_whole_crew_has_one_build(self):
+        """Party height, boots on row 27 in every pose, and the same two pixels to look out of. In town and on the tops."""
+        for role, who in prepare_dregs.ROLES.items():
+            with self.subTest(role=role):
+                rows = {y for _, y in prepare_dregs.pose(role, 0)}
+                self.assertEqual((min(rows), max(rows)), (2, 27))
+                for n in range(len(prepare_dregs.POSES)):
+                    self.assertEqual(max(y for _, y in prepare_dregs.pose(role, n)), 27)
+                front, side, _ = (part.splitlines() for part in prepare_dregs.HEADS[who].strip().split("\n=\n"))
+                eyes = lambda face: {(x, y) for y, row in enumerate(face) for x, ink in enumerate(row) if ink == "u"}
+                self.assertEqual(eyes(front), {(6, 9), (9, 9), (6, 10), (9, 10)})
+                self.assertEqual(eyes(side), {(5, 9), (5, 10)})
+
+    def test_a_man_lying_down_is_about_as_long_as_he_is_tall(self):
+        for who in ("drover", "dreg0", "dreg1"):
+            for body, at in ((prepare_dregs.ASLEEP, (10, 4)), (prepare_dregs.DRAGGED, (10, 4)), (prepare_dregs.BLANKET, (11, 4))):
+                across = {x for x, _ in prepare_dregs.lying(who, body, at)}
+                self.assertLessEqual(max(across) - min(across) + 1, 30)
 
     def test_patrols_keep_group_size_and_stop_after_the_barricade(self):
         rng = random.Random(30)
