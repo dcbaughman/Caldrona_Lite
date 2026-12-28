@@ -1,7 +1,6 @@
 """Riqizaurkeis gear: 4 wands and 4 reliquary off-hands locked to the job."""
 import hashlib
 import json
-from dataclasses import replace
 import unittest
 from pathlib import Path
 
@@ -46,10 +45,7 @@ class RiqizaurkeisGearTests(unittest.TestCase):
         for item_id in OFF_HANDS:
             self.assertEqual(CATALOG[item_id].slot, "shield", item_id)
         for item_id, item in RIQIZAURKEIS_GEAR.items():
-            if item_id in LIVE_ARMS:                 # the catalogue's copy has its live stats, and the rest is the pack's
-                self.assertEqual(replace(CATALOG[item_id], bonuses=item.bonuses, element=item.element), item)
-            else:
-                self.assertIs(CATALOG[item_id], item)
+            self.assertIs(CATALOG[item_id], item)
             self.assertEqual(item.jobs, (RIQIZAURKEIS,))
             self.assertEqual(item.characters, ())
 
@@ -69,15 +65,16 @@ class RiqizaurkeisGearTests(unittest.TestCase):
                 self.assertEqual(can_wear(member, item), job == RIQIZAURKEIS, (job, item_id))
                 self.assertEqual(ok, job == RIQIZAURKEIS, (job, item_id, message))
 
-    def test_only_the_stats_in_live_arms_are_live(self):
-        member = {"name": "Tester", "job": RIQIZAURKEIS, "hp": 10, "magic": 9, "defense": 4}
-        before = {s: stat_value(member, s, 0) for s in ("magic", "defense", "magic_defense", "max_hp")}
+    def test_live_magic_bonuses(self):
+        member = {"name": "Tester", "job": RIQIZAURKEIS, "hp": 10, "magic": 9, "defense": 4, "strength": 5}
+        stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility", "accuracy")
+        before = {s: stat_value(member, s, 0) for s in stats}
         member["equipment"] = {"weapon": "sepulchre_wand", "shield": "black_reliquary"}
         after = {s: stat_value(member, s, 0) for s in before}
         live = [LIVE_ARMS[item][0] for item in member["equipment"].values()]
         self.assertEqual({s: before[s] + sum(b.get(s, 0) for b in live) for s in before}, after)
         for item in RIQIZAURKEIS_GEAR.values():
-            self.assertEqual(item.bonuses, {}, item.id)
+            self.assertTrue(item.bonuses, item.id)
 
     def test_existing_lineup_and_class_kits_are_untouched(self):
         self.assertEqual(len(SIGNATURE), 36)

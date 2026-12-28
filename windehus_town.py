@@ -38,6 +38,7 @@ import gates
 import hushwood
 import roost
 import townsfolk
+import traders
 import towpath
 import windehus
 import windehus_rooms
@@ -661,6 +662,8 @@ class WindehusTown:
             turn_back()
             if person.key in arms.TITLES:
                 self.app.arms_shop.open(person.key)
+            elif person.key == "shopkeeper_m":
+                self.app._open_shop(traders.PELL)
         self._say(*((person.name, line) for line in lines), then=finish)
 
     def _rando_asks(self, key):

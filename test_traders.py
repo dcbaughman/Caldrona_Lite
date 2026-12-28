@@ -3,7 +3,7 @@ import unittest
 
 import brothers
 from battle import BattleModel, CHIME_WRAITH
-from consumables import SECOND_STAGE, SUPPLIES
+from consumables import KEY_ITEMS, SECOND_STAGE, SUPPLIES
 from equipment import item_for
 from loot import BAZAAR_MATERIALS, PROFILES, loot_inspect
 from save_game import SaveError, capture, validate
@@ -14,10 +14,12 @@ from traders import FENN, MERREN
 
 
 class ListTests(unittest.TestCase):
-    def test_everything_has_one_buyer(self):
+    def test_only_toadstone_has_buyers_in_both_regions(self):
         self.assertEqual({**MERREN.buys, **FENN.buys}, BAZAAR_MATERIALS)
-        self.assertFalse(set(MERREN.buys) & set(FENN.buys))
-        self.assertEqual(set(MERREN.buys), {"Spider Silk", "Echo Wing", "Shale Chip", "Brood Silk", "Silver Ore"})
+        self.assertEqual(set(MERREN.buys) & set(FENN.buys), {"Toadstone"})
+        self.assertEqual((MERREN.buys["Toadstone"], FENN.buys["Toadstone"]), (8, 9))
+        self.assertEqual(set(MERREN.buys), {"Spider Silk", "Echo Wing", "Shale Chip", "Brood Silk",
+                                            "Silver Ore", "Wolf Pelt", "Toadstone"})
 
     def test_each_bazaar_opens_with_what_its_keeper_buys(self):
         self.assertFalse(set(MERREN.bazaar) & set(FENN.bazaar))
@@ -30,7 +32,7 @@ class ListTests(unittest.TestCase):
     def test_only_fenn_has_the_stronger_bottles_and_only_merren_the_torch(self):
         self.assertEqual(set(FENN.supplies) - set(MERREN.supplies), set(SECOND_STAGE))
         self.assertEqual(set(MERREN.supplies) - set(FENN.supplies), {"Pitch Torch"})
-        self.assertEqual(set(MERREN.supplies) | set(FENN.supplies), set(SUPPLIES))
+        self.assertEqual(set(MERREN.supplies) | set(FENN.supplies), set(SUPPLIES) | set(KEY_ITEMS))
 
     def test_the_first_country_never_drops_them_and_the_second_does(self):
         gives = {name for name, profile in PROFILES.items()
@@ -99,7 +101,7 @@ class CounterTests(unittest.TestCase):
         self.assertTrue(fight.command("Greater Potion", target=0))
         self.assertEqual((hero["hp"], fight.supply_count("Greater Potion"), fight.potions), (220, 0, 1))
         self.assertEqual(fight.healed, {0: 100})
-        self.assertEqual(fight.item_names(), rows)               # the row stays, at none
+        self.assertEqual(fight.item_names(), tuple(name for name in rows if name != "Greater Potion"))
         self.assertEqual(validate(capture(a))["supplies"]["Greater Ether"], 1)
 
     def test_having_met_fenn_is_kept_with_the_journey(self):
@@ -114,6 +116,7 @@ class CounterTests(unittest.TestCase):
 
     def test_each_sends_the_party_to_the_other_for_what_they_dont_take(self):
         a = self.a
+        a.materials["Gilded Ash"] = 1
         for trader in (MERREN, FENN):
             a._open_shop(trader)
             self.assertEqual(a.shop_feedback, "")

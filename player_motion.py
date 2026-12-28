@@ -75,7 +75,7 @@ MOTIONS["bow"] = Motion("bow", 255, FLIGHT_MS, IMPACT_MS)
 
 def _cast_style(item):
     kind = item.weapon_type if item else ""
-    if kind == "staff":
+    if kind in ("staff", "scythe"):
         return "cast_staff"
     if kind in ("wand", "rod"):
         return "cast_wand"
@@ -98,6 +98,10 @@ def action_motion(member, tag="attack"):
     kind = item.weapon_type.strip().lower()
     if kind in ("sword", "greatsword", "staff", "pike", "halberd", "bow", "whip"):
         return MOTIONS[kind]
+    if kind == "scythe":
+        return MOTIONS["staff"]
+    if kind == "grapple":
+        return MOTIONS["whip"]
     if kind == "great sword":
         return MOTIONS["greatsword"]
     if kind in ("longbow", "shortbow"):

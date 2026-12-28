@@ -7,7 +7,8 @@ from city_map import CHESTS as CITY_CHESTS
 from classes import JOBS, STONE_PATHS, bind_job
 from depths import DEN_CHESTS
 from elements import ELEMENTS, element, weapon_element
-from equipment import CATALOG, LIVE_ARMS, can_wear, item_for, stat_value, worn_id
+from equipment import (CATALOG, CLASS_KITS, CLASS_WEAPONS_20261224, LIVE_ARMS, WEAPONS_BATCH_20261227,
+                       can_wear, item_for, stat_value, worn_id)
 from stats import RETRI, member
 from test_story_scenes import CLEAN, StoryCase
 from tomb_map import CHESTS as TOMB_CHESTS
@@ -59,9 +60,17 @@ class StockTests(unittest.TestCase):
         self.assertTrue(all(CATALOG[item].bonuses for item in arms.PRICES))
 
     def test_every_elemental_weapon_a_path_can_hold_can_be_found(self):
+        catalog_only = set(CLASS_WEAPONS_20261224) | set(WEAPONS_BATCH_20261227)
+        self.assertFalse(catalog_only.intersection(arms.PRICES))
         for item in CATALOG.values():
-            if element(item.element) and item.jobs != ("Limotex",):
+            if element(item.element) and item.jobs != ("Limotex",) and item.id not in catalog_only:
                 self.assertIn(item.id, arms.PRICES)
+
+    def test_class_kits_are_stocked_by_the_right_windehus_merchants(self):
+        for job, kit in CLASS_KITS.items():
+            for key in kit:
+                keeper = arms.SMITH if CATALOG[key].slot == "weapon" else arms.ARMOURER
+                self.assertIn(key, arms.stock(keeper, hero(job)))
 
     def test_what_a_chest_adds_always_suits_somebody(self):
         for job in (None, *JOBS):
@@ -107,6 +116,17 @@ class ShopTests(StoryCase):
         self.assertTrue(a.dialogue.active)
         self.read()
         self.assertEqual((a.screen, a.arms_shop.keeper), ("arms_shop", arms.ARMOURER))
+
+    def test_pell_opens_general_goods_after_dialogue(self):
+        a = self.a
+        self.room("goods", (8, 6), "up")
+        a._activate()
+        self.assertTrue(a.dialogue.active)
+        self.read()
+        self.assertEqual((a.screen, a.trader.name), ("shop", "Pell"))
+        self.assertEqual(a._shop_tabs(), ("SUPPLIES",))
+        self.assertIn("Potion", a._shop_stock())
+        self.assertNotIn("Greater Potion", a._shop_stock())
 
     def test_buying(self):
         a, shop = self.a, self.a.arms_shop

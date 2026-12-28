@@ -12,7 +12,7 @@ from classes import RIQIZAURKEIS, current_job
 from combat_math import CRIT_MULTIPLIER, magic_damage, physical_damage
 from crescendo import add_progress
 from ctb import recovery
-from equipment import stat_value
+from equipment import ability_bonus_percent, stat_value
 from stats import RETRI
 from elements import MOVE_ELEMENTS
 from research import EITHER_ARM, HEAL_SHARE, PURIFY_CURES, RINSE_CURES
@@ -89,8 +89,21 @@ class KitMixin:
             self.kit_notes = []
 
     # ------------------------------------------------------------- formulas
+    def _ability_scale(self, amount):
+        ability_id = getattr(self, "_kit_current", None)
+        if not ability_id or amount <= 0:
+            return amount
+        member = self.party[self.actor]
+        from abilities import learned_abilities
+        ability = next((row for row in learned_abilities(member) if row.id == ability_id), None)
+        return self._boost_ability(amount, ability)
+
+    def _boost_ability(self, amount, ability):
+        bonus = ability_bonus_percent(self.party[self.actor], getattr(ability, "name", ""))
+        return math.ceil(amount * (100 + bonus) / 100) if bonus else amount
+
     def _spell(self, member, mult, power=4):
-        return max(1, math.ceil(mult * self._spell_base(member, power)))
+        return self._ability_scale(max(1, math.ceil(mult * self._spell_base(member, power))))
 
     def _spell_base(self, member, power=4, move=None):
         """What one plain spell is worth. EITHER_ARM moves may use the caster's Strength instead."""
@@ -113,7 +126,7 @@ class KitMixin:
             if current_job(member) == "Seer" or self.statuses.has(("enemy", index), "sinking"):
                 armor = 0
         strength = stat_value(member, "strength", RETRI["strength"] + member.get("level", self.level) - 1)
-        return max(1, math.ceil(mult * physical_damage(strength, armor, self.rng.randint(240, 271), power)))
+        return self._ability_scale(max(1, math.ceil(mult * physical_damage(strength, armor, self.rng.randint(240, 271), power))))
 
     # ------------------------------------------------------------ CTB helpers
     def _delay(self, key):
@@ -168,7 +181,7 @@ class KitMixin:
         if ally["hp"] <= 0 or amount <= 0:
             return 0
         before = ally["hp"]
-        ally["hp"] = min(stat_value(ally, "max_hp"), before + int(amount))
+        ally["hp"] = min(stat_value(ally, "max_hp"), before + int(self._ability_scale(amount)))
         gained = ally["hp"] - before
         if credit is not None:
             add_progress(self.party[credit], "Tidecaller", gained)
@@ -641,7 +654,7 @@ class KitMixin:
             nonlocal hit_element
             element = hit_element = element or MOVE_ELEMENTS.get(lid)
             amount = max(1, math.ceil(mult * self._spell_base(member, ability.power or 4, lid)))
-            dealt = self._kit_hit(member, amount, index=index, element=element)
+            dealt = self._kit_hit(member, self._boost_ability(amount, ability), index=index, element=element)
             if echo and dealt:
                 self._echo_spell()
             return dealt

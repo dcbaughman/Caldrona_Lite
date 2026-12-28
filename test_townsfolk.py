@@ -163,7 +163,8 @@ class StandingInTownTests(StoryCase):
                 self.a._activate()
                 person = next(p for p in F.PEOPLE if p.where == room and p.key != "innkeep")
                 self.assertEqual(self.read()[0][0], person.name.upper())
-                self.assertEqual(self.a.screen, "arms_shop" if room in ("weapons", "armour") else "game")
+                counter = {"weapons": "arms_shop", "armour": "arms_shop", "goods": "shop"}
+                self.assertEqual(self.a.screen, counter.get(room, "game"))
                 if self.a.screen != "game":
                     self.a._back()
 

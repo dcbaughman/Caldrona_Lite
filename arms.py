@@ -18,6 +18,7 @@ from classes import RIQIZAURKEIS, current_job
 from elements import draw_icon, element, gear_words
 from equipment import CATALOG, available_count, can_wear, equip, item_for, preview_value, worn_id
 from items import gear_icon
+from shops import weapon_shop_prices
 import mill_road
 
 SMITH, ARMOURER = "smith", "shopkeeper_f"            # townsfolk.py's names for them
@@ -45,7 +46,8 @@ SHELVES = {                    # the other hand
     "Warden": ("nightwatch_heater_shield", "vigil_pavise")}
 ANYBODY = {SMITH: ("embersteel_blade",), ARMOURER: ("field_guard",)}
 OFF_THE_WAGON = ("millguard_cuirass", "carters_buckler")
-PRICES = {"embersteel_blade": 75, "field_guard": 30, "nightwatch_heater_shield": 60, "millguard_cuirass": 140, "carters_buckler": 90,
+CLASS_STOCK = weapon_shop_prices()
+PRICES = {**CLASS_STOCK, "embersteel_blade": 75, "field_guard": 30, "nightwatch_heater_shield": 60, "millguard_cuirass": 140, "carters_buckler": 90,
           **{item: 120 for items in RACK.values() for item in items},
           **{item: 240 for items in FORGE.values() for item in items},
           **{item: 110 if CATALOG[item].rung < 4 else 200 for items in SHELVES.values() for item in items
@@ -62,8 +64,14 @@ def stock(keeper, member, wagon=False):
     (mill_road.py), and Brisa has them."""
     job = current_job(member)
     if keeper == ARMOURER:
-        return (*ANYBODY[ARMOURER], *(OFF_THE_WAGON if wagon else ()), *SHELVES.get(job, ()))
-    return (*ANYBODY[SMITH], *RACK.get(job, ()), *FORGE.get(job, ()))
+        items = (*ANYBODY[ARMOURER], *(OFF_THE_WAGON if wagon else ()), *SHELVES.get(job, ()))
+        slot = "shield"
+    else:
+        items = (*ANYBODY[SMITH], *RACK.get(job, ()), *FORGE.get(job, ()))
+        slot = "weapon"
+    # The smith and armourer also sell the class kits, split by hand.
+    return (*items, *(key for key in CLASS_STOCK if key not in items and CATALOG[key].slot == slot
+                      and can_wear(member, CATALOG[key])))
 
 
 def ready(item_id, clear):

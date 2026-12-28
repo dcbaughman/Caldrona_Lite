@@ -162,19 +162,19 @@ class WeaponsHats20261215Tests(unittest.TestCase):
             self.assertTrue(item.hook, item.id)
             self.assertTrue(item.hook_parts, item.id)
 
-    def test_only_the_stats_in_live_arms_are_live(self):
+    def test_live_stats(self):
         for job, weapon in (("Saint", "dawnward_sword"), ("Sollers", "nightjar_latchbow"),
                             ("Tidecaller", "deepcurrent_harpoon"), ("Weaver", "nightloom_batten"),
                             ("Riqizaurkeis", "sepulchre_staff")):
             member = {"name": "Tester", "job": job, "hp": 10, "magic": 9, "defense": 4, "strength": 5}
-            stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility")
+            stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility", "accuracy")
             before = {s: stat_value(member, s, 0) for s in stats}
             member["equipment"] = {"weapon": weapon}
             live = [LIVE_ARMS[item][0] for item in member["equipment"].values()]
             self.assertEqual({s: before[s] + sum(b.get(s, 0) for b in live) for s in stats},
                              {s: stat_value(member, s, 0) for s in stats})
         for item in WEAPONS_BATCH_20261215.values():
-            self.assertEqual(item.bonuses, {}, item.id)
+            self.assertTrue(item.bonuses, item.id)
             self.assertEqual(item.crit_bonus, 0, item.id)
 
     def test_existing_lineup_and_class_kits_are_untouched(self):

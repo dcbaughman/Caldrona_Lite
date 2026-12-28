@@ -283,7 +283,7 @@ class FieldTests(BrotherCase):
                 self.assertEqual((dict(a.gear_inventory), dict(a.supplies), a.potions) != before, bool(townsfolk.FOR_RANDO[person.key][1]))
                 w._talk_to_folk(*w.folk[person.tile])
                 self.assertNotIn("RANDO", [who for who, _ in self.read()])
-                if a.screen == "arms_shop":                                  # Brisa has things to sell
+                if a.screen in ("arms_shop", "shop"):                        # Brisa and Pell have things to sell
                     a._back()
 
     def test_what_they_say_fits_the_box(self):

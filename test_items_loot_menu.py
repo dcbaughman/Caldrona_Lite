@@ -9,7 +9,7 @@ from display_settings import DisplayConfig
 from game_menu import (ITEM_ROW_HEIGHT, ITEM_ROW_TOP, ITEM_TAB_LOOT, ITEM_TAB_SUPPLIES,
                        ITEM_TAB_Y, VISIBLE_ITEM_ROWS)
 from item_slots import SLOT_TAG
-from loot import BAZAAR_MATERIALS
+from loot import BAZAAR_MATERIALS, loot_name
 from research import ECHO_ANALECT, QUARRY_ANALECT, SELVAR_ANALECT
 import traders
 
@@ -41,25 +41,30 @@ class ItemsLootMenuTests(unittest.TestCase):
         self.assertTrue(any(text == "LOOT" for text in labels))
         self.assertTrue(any("Potion" in text for text in labels))
         self.menu.navigate("right", 1)
+        self.assertEqual(self.menu.item_tab, "keys")
+        self.menu.navigate("right", 2)
         self.assertEqual(self.menu.item_tab, "loot")
         labels = _labels(self.app, self.menu)
         self.assertFalse(any("Potion" in text and "x" in text for text in labels))
         self.assertTrue(any("No loot collected yet." in text for text in labels))
-        self.menu.navigate("left", 2)
+        self.menu.navigate("left", 3)
+        self.assertEqual(self.menu.item_tab, "keys")
+        self.menu.navigate("left", 4)
         self.assertEqual(self.menu.item_tab, "supplies")
         self.menu.click(ITEM_TAB_LOOT[0] + 8, ITEM_TAB_Y)
         self.assertEqual(self.menu.item_tab, "loot")
         self.menu.click(ITEM_TAB_SUPPLIES[0] + 8, ITEM_TAB_Y)
         self.assertEqual(self.menu.item_tab, "supplies")
         self.menu.change_equipment_member(1)
-        self.assertEqual(self.menu.item_tab, "loot")
+        self.assertEqual(self.menu.item_tab, "keys")
         self.menu.change_equipment_member(-1)
         self.assertEqual(self.menu.item_tab, "supplies")
 
     def test_a_traders_lists_stay_clear_of_the_words_under_them(self):
         app = self.app
         self.menu.close()
-        for trader, tab in ((trader, tab) for trader in (traders.MERREN, traders.FENN) for tab in range(3)):
+        for trader, tab in ((trader, tab) for trader, count in ((traders.MERREN, 4), (traders.FENN, 3))
+                            for tab in range(count)):
             app._open_shop(trader)
             app.shop_tab, app.shop_feedback = tab, trader.elsewhere
             for app.shop_selection in range(len(app._shop_stock())):
@@ -74,7 +79,9 @@ class ItemsLootMenuTests(unittest.TestCase):
     def test_merrens_long_list_scrolls_and_a_second_click_is_for_the_same_thing(self):
         app = self.app
         self.menu.close()
-        app._open_shop(replace(traders.MERREN, buys=dict(BAZAAR_MATERIALS)))        # if he took everything there is
+        # Keep a spare copy of each item after selling one, so the list retains its length.
+        app.gear_inventory = dict.fromkeys(app.gear_inventory, 2)
+        app._open_shop(replace(traders.MERREN, buys=dict(BAZAAR_MATERIALS)))
         app._change_shop_tab(1)
         names = list(app._shop_stock())
         self.assertGreater(len(names), game.SHOP_ROWS)
@@ -87,17 +94,20 @@ class ItemsLootMenuTests(unittest.TestCase):
             rows = app._shop_rows()
             self.assertEqual(len(rows), game.SHOP_ROWS)
             self.assertIn(index, dict(rows))
-            self.assertIn(name, shown())
+            self.assertIn(loot_name(name), shown())
         self.assertIn("▲", shown())
         self.assertNotIn("▼", shown())
-        app.materials = {name: 1 for name in names}
+        app.materials = dict.fromkeys(BAZAAR_MATERIALS, 1)
         click = lambda x, y: app._click(Mock(x=app.canvas._value(x), y=app.canvas._value(y)))
         for index, y in app._shop_rows():                    # with the list at its foot: once to choose, again to sell
             app._choose_ware(len(names) - 1 if index != len(names) - 1 else index - 1)
+            key = names[index]
+            inventory = app.materials if key in BAZAAR_MATERIALS else app.gear_inventory
+            before = inventory[key]
             click(300, y)
-            self.assertEqual((app.shop_selection, app.materials[names[index]]), (index, 1))
+            self.assertEqual((app.shop_selection, inventory[key]), (index, before))
             click(300, y)
-            self.assertEqual((app.shop_selection, app.materials[names[index]]), (index, 0))
+            self.assertEqual((app.shop_selection, inventory[key]), (index, before - 1))
         click(game.SHOP_SCROLL_X, 214)        # the arrow, then the wheel all the way up and down
         self.assertEqual(app._shop_rows()[0][0], len(names) - game.SHOP_ROWS - 1)
         for delta, last in ((120, 0), (-120, len(names) - 1)):
@@ -114,6 +124,7 @@ class ItemsLootMenuTests(unittest.TestCase):
         })
         self.app.analects.update({QUARRY_ANALECT: 1, ECHO_ANALECT: 1, SELVAR_ANALECT: 1})
         self.menu.navigate("right", 1)
+        self.menu.navigate("right", 2)
         self.assertEqual(self.menu.item_tab, "loot")
         labels = _labels(self.app, self.menu)
         for name in ("Spider Silk", "Brood Silk", "Echo Wing", "Shale Chip", "Toadstone",
@@ -146,6 +157,7 @@ class ItemsLootMenuTests(unittest.TestCase):
         })
         self.app.analects.update({QUARRY_ANALECT: 1, ECHO_ANALECT: 1, SELVAR_ANALECT: 1})
         self.menu.navigate("right", 1)
+        self.menu.navigate("right", 2)
         entries = self.menu._item_entries()
         self.assertGreater(len(entries), VISIBLE_ITEM_ROWS)
         labels = _labels(self.app, self.menu)

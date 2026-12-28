@@ -10,7 +10,7 @@ import tkinter as tk
 from dialogue import portrait_icon
 from stats import PARTY_NAMES, RETRI, RETRI_HP_PER_LEVEL, grow
 from classes import OUTFIT_JOBS, current_job
-from equipment import equipment_crit_bonus, item_for, stat_bonus, stat_value, worn_id
+from equipment import equipment_crit_bonus, item_for, stat_bonus, stat_value, status_hook_chances, worn_id
 from combat_math import critical_chance, critical_damage, physical_damage
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text, supply_names
 from shalehorn_fx import ShalehornEffects
@@ -33,11 +33,11 @@ from brood_fx import BROOD_DURATION, BroodSilk, brood_shade
 from enemy_motion import (BROOD_SHADE_STEPS, enemy_pose_frame, idle_offset, load_brood_shades, load_enemy_frames,
                           load_garnet_frames, load_enemy_sprite, lunge_offset, DREG_CONTACT)
 from research import ATTACK_MULTIPLIERS, LESSONS, SPELL_MULTIPLIERS
-from elements import (COLORS, ELEMENTS, MOVE_ELEMENTS, Badge, attack_badge, badge, draw_icon, resist,
+from elements import (COLORS, ELEMENTS, MOVE_ELEMENTS, OLD_WORDS, Badge, attack_badge, badge, draw_icon, resist,
                       weapon_element)
 from abilities import RESEARCH_FX, frame_index, learned_abilities, lesson_variant, strike_variant
 from arrow_fx import FLIGHT_MS, TAG as BOW_SHOT_TAG, draw_shot
-from loot import PROFILES, loot_name, roll_kill, roll_steal
+from loot import PROFILES, guarantee_analects, loot_name, roll_kill, roll_steal
 from research import Lesson, record_observation
 from item_slots import draw_item_slot
 from items import supply_icon
@@ -194,9 +194,10 @@ class OpenReliquary:
 
 ENEMIES = (
     Enemy("Ivory Spider", "spider.png", 22, (5, 8), 1, 8, "bites", 4, 6, 1, 1, 1, 7, 6, 4, 5,
-          fire_damage_percent=150, elements=(("light", 150), ("dark", 75))),
+          fire_damage_percent=150, ice_damage_percent=125, elements=(("light", 150), ("dark", 75))),
     Enemy("Echo Bat", "bat.png", 19, (4, 7), 0, 6, "swoops", 4, 5, 0, 1, 1, 9, 6, 5, 5,
-          sprite_lift=10, trait="flying", elements=(("wind", 150), ("light", 150), ("earth", 50))),
+          sprite_lift=10, trait="flying", elements=(("wind", 150), ("light", 125), ("earth", 50),
+                                                   ("dark", 75), ("ancient", 110))),
     Enemy("Rock Crawler", "crawler.png", 25, (6, 9), 2, 12, "rams", 3, 7, 2, 1, 2, 5, 6, 2, 5,
           level=2, trait="armored", water_damage_percent=200, elements=(("earth", 50),)),
 )
@@ -204,15 +205,15 @@ ENEMIES = (
 GRASSLAND_ENEMIES = (
     Enemy("Cinder Hornet", "cinder-hornet-wild.png", 30, (7, 10), 0, 15, "stings",
           mp=4, strength=8, agility=11, evasion=6, accuracy=7, level=3, trait="flying", water_damage_percent=150,
-          fire_damage_percent=50, elements=(("wind", 150), ("earth", 50)),
+          fire_damage_percent=50, ice_damage_percent=125, elements=(("wind", 150), ("earth", 50)),
           sprite_scale=(2, 1), sprite_lift=FIELD_GRID),
     Enemy("Ashmane Wolf", "ashmane-wolf-wild.png", 38, (8, 12), 1, 19, "lunges",
           mp=4, strength=10, defense=1, agility=12, luck=8, accuracy=8, pursuit=12, level=4, trait="agile",
-          fire_damage_percent=50, water_damage_percent=150, elements=(("earth", 150),),
+          fire_damage_percent=50, water_damage_percent=150, ice_damage_percent=110, elements=(("earth", 150),),
           sprite_scale=(2, 1)),
     Enemy("Torshield Ram", "torshield-ram-wild.png", 46, (9, 13), 3, 22, "rams",
           mp=4, strength=11, defense=3, magic_defense=2, agility=7, level=5, trait="armored",
-          fire_damage_percent=200, elements=(("dark", 200), ("earth", 50)),
+          fire_damage_percent=200, water_damage_percent=110, elements=(("dark", 200), ("earth", 50)),
           sprite_scale=(2, 1)),
 )
 
@@ -226,12 +227,12 @@ SILK_SARCOPHAGUS = Enemy(
     "Silk Sarcophagus", "silk-sarcophagus.png", 59, (11, 15), 2, 21, "sweeps",
     mp=4, strength=10, defense=2, magic=8, magic_defense=2, agility=8, luck=8, pursuit=9,
     fire_damage_percent=125, status_immunities=("webbed",), level=6,
-    sprite_lift=FIELD_GRID, sprite_bob=3, trait="flying", elements=(("ancient", 150), ("dark", 75)),
+    sprite_lift=FIELD_GRID, sprite_bob=3, trait="flying", elements=(("ancient", 150), ("dark", 75), ("light", 110)),
 )
 
 DEPTHS_OUTER_ENEMIES = (
     Enemy("Hollow Weaver", "hollow-weaver.png", 40, (9, 13), 1, 12, "bites", mp=4,
-          strength=8, agility=10, pursuit=5, fire_damage_percent=150,
+          strength=8, agility=10, pursuit=5, fire_damage_percent=150, ice_damage_percent=125,
           status_immunities=("webbed",), level=4, elements=(("light", 150), ("dark", 75))),
     EMBERWRAITH,
 )
@@ -240,17 +241,17 @@ DEPTHS_ENEMIES = (
     *DEPTHS_OUTER_ENEMIES,
     SILK_SARCOPHAGUS,
     Enemy("Brood Stalker", "brood-stalker.png", 63, (13, 18), 2, 20, "lunges", mp=4, strength=12,
-          defense=2, agility=13, luck=9, pursuit=15, fire_damage_percent=150,
+          defense=2, agility=13, luck=9, pursuit=15, fire_damage_percent=150, ice_damage_percent=125,
           status_immunities=("poison", "webbed"), level=7, elements=(("light", 150), ("dark", 75))),
 )
 
 DEN_MOTHER = Enemy("Den Mother", "den-mother.png", 335, (26, 36), 4, 76,
                    "bites", 12, 17, 4, 4, 5, 14, 8, 4, 7, level=9,
                    elements=(("light", 125), ("dark", 75)),
-                   pursuit=68, fire_damage_percent=150, status_immunities=("poison", "webbed", "frozen"))
+                   pursuit=68, fire_damage_percent=150, ice_damage_percent=125, status_immunities=("poison", "webbed", "frozen"))
 SPIDERLING = Enemy("Spiderling", "spiderling.png", 18, (9, 12), 0, 0, "nibbles",
                    elements=(("light", 150), ("dark", 75)),
-                   agility=9, level=4, fire_damage_percent=200, status_immunities=("poison", "webbed"))
+                   agility=9, level=4, fire_damage_percent=200, ice_damage_percent=125, status_immunities=("poison", "webbed"))
 
 
 def cave_encounter(rng):
@@ -271,7 +272,7 @@ def depths_encounter(rng, danger, party_size):
 
 SHALEHORN = Enemy("Shalehorn", "shalehorn.png", 150, (16, 22), 4, 32, "charges",
                   strength=14, defense=4, luck=9, agility=9, level=4, status_immunities=("frozen", "silence"),
-                  water_damage_percent=125, ice_damage_percent=125, elements=(("earth", 50),))
+                  water_damage_percent=125, ice_damage_percent=125, elements=(("earth", 50), ("light", 110)))
 
 # The bound beast beneath the Lower Workings.
 WYVERN_GROUND = 312
@@ -416,10 +417,10 @@ def city_encounter(rng, party_size):
 # Sunrest fields' own kinds, grown up on the tops, and mind the same things.
 GORSE_HORNET = replace(GRASSLAND_ENEMIES[0], name="Gorse Hornet", sprite="gorse-hornet.png", hp=225, attack=(38, 45), armor=1, gold=48,
                        mp=6, strength=22, defense=3, magic=20, magic_defense=6, agility=20, luck=10, evasion=7, accuracy=8, level=16,
-                       water_damage_percent=100, fire_damage_percent=150, status_immunities=("poison",))
+                       water_damage_percent=100, ice_damage_percent=100, fire_damage_percent=150, status_immunities=("poison",))
 GALEMANE_WOLF = replace(GRASSLAND_ENEMIES[1], name="Galemane Wolf", sprite="galemane-wolf.png", hp=265, attack=(40, 47), armor=2, gold=52,
                         mp=8, strength=24, defense=4, magic=22, magic_defense=6, agility=19, luck=10, evasion=5, accuracy=9, level=17,
-                        water_damage_percent=100, fire_damage_percent=125, elements=(("earth", 150), ("wind", 50)))
+                        water_damage_percent=100, ice_damage_percent=100, fire_damage_percent=125, elements=(("earth", 150), ("wind", 50)))
 CAIRN_RAM = replace(GRASSLAND_ENEMIES[2], name="Cairn Ram", sprite="cairn-ram.png", hp=330, attack=(42, 49), armor=5, gold=56,
                     mp=6, strength=26, defense=7, magic_defense=5, agility=12, accuracy=7, level=17,
                     water_damage_percent=125, fire_damage_percent=100, elements=(("dark", 150), ("earth", 50)))
@@ -448,11 +449,11 @@ def drovers_encounter(rng, party_size, gang=True):
 # The Mill Road (mill_road.py), between the Sunrest fields and Windehus: the fields' own three, older, and each with a way of
 # going about it (MillBattle). The first three are for a party of about level 6, and the others for about 9.
 THISTLE_HORNET = replace(GRASSLAND_ENEMIES[0], name="Thistle Hornet", sprite="thistle-hornet.png", hp=48, attack=(15, 19), gold=22,
-                         strength=11, agility=14, level=6, fire_damage_percent=150, water_damage_percent=100)
+                         strength=11, agility=14, level=6, fire_damage_percent=150, water_damage_percent=100, ice_damage_percent=100)
 SORREL_WOLF = replace(GRASSLAND_ENEMIES[1], name="Sorrel Wolf", sprite="sorrel-wolf.png", hp=62, attack=(16, 21), gold=26, mp=8,
-                      strength=13, agility=13, level=7)
+                      strength=13, agility=13, level=7, ice_damage_percent=100)
 BRACKEN_RAM = replace(GRASSLAND_ENEMIES[2], name="Bracken Ram", sprite="bracken-ram.png", hp=78, attack=(17, 22), armor=4, gold=30,
-                      strength=14, defense=4, level=8)
+                      strength=14, defense=4, level=8, water_damage_percent=100)
 CHAFF_HORNET = replace(THISTLE_HORNET, name="Chaff Hornet", sprite="chaff-hornet.png", hp=84, attack=(23, 28), gold=32, mp=6, strength=15,
                        defense=2, magic_defense=2, agility=17, evasion=7, level=9)
 HEDGE_HOWLER = replace(SORREL_WOLF, name="Hedge Howler", sprite="hedge-howler.png", hp=102, attack=(25, 31), gold=36, strength=17,
@@ -527,6 +528,7 @@ class BattleModel(KitMixin):
         self.stolen = Counter()
         self.rolled_kills = set()
         self.steal_attempts = set()
+        self.owned_analects = {}
         self.wards = {}
         self.marks = {}
         self.black_thread = None
@@ -768,10 +770,14 @@ class BattleModel(KitMixin):
         return sum(foe.loot.rp for foe in self.enemies if foe.loot is not None)
 
     def collect_kill_drops(self):
+        killed = []
         for index, (foe, hp) in enumerate(zip(self.enemies, self.health)):
             if hp == 0 and index not in self.rolled_kills and foe.loot is not None:
                 self.rolled_kills.add(index)
                 self.drops.update(roll_kill(foe.loot, self.loot_rng))
+                killed.append(foe.name)
+        if killed:
+            guarantee_analects(self.drops, killed, getattr(self, "owned_analects", {}))
 
     def _hit_target(self, damage, physical=False, element=None, *, include_mark=True, can_crit=False):
         if include_mark:damage = self.kit_outgoing(damage, physical)
@@ -798,6 +804,8 @@ class BattleModel(KitMixin):
             self.outcome = "victory"
         self.collect_kill_drops()
         if self.enemy_hp == 0:self.statuses.clear_ko(("enemy",self.target))
+        if physical and self.damage > 0 and self.enemy_hp > 0:
+            self._apply_weapon_status_hooks()
 
     def _take_party_damage(self, index, damage, *, clip=False, incoming=True, elemental=None, single_target=True):
         """``elemental`` is (element, how much of the damage carries it)."""
@@ -903,6 +911,7 @@ class BattleModel(KitMixin):
         return weapon_element(member)
 
     def enemy_element_percent(self, element):
+        element = OLD_WORDS.get(element, element)
         if element == "fire":
             return self.enemy.fire_damage_percent
         if element == "water":
@@ -944,6 +953,11 @@ class BattleModel(KitMixin):
             if elements:
                 hints.append(label + " " + " / ".join(elements))
         return "  ·  ".join(hints)
+
+    def _apply_weapon_status_hooks(self):
+        member = self.party[self.actor]
+        for status, chance in status_hook_chances(member).items():
+            self._inflict(self.target, status, chance / 100)
 
     def _show_element_affinity(self, element):
         percent = self.enemy_element_percent(element)
@@ -990,8 +1004,8 @@ class BattleModel(KitMixin):
         return self.potions if name == "Potion" else self.supplies.get(name, 0)
 
     def item_names(self):
-        """Keep the supply rows stable as the party gains or spends items."""
-        return supply_names(self.supplies)
+        """Owned battle supplies in the same order as the field menu."""
+        return supply_names(self.supplies, self.potions)
 
     def command(self, action, target=None, ability_id=None):
         if self.outcome or self.pending_reply:
@@ -1059,6 +1073,7 @@ class BattleModel(KitMixin):
                 self.potions -= 1
             else:
                 self.supplies[action] -= 1
+            add_charge(self.party[self.actor], SUPPORT_CHARGE)
         elif action == "Flee":
             chance = self.escape_chance()
             if not chance:
@@ -1243,6 +1258,7 @@ class BattleModel(KitMixin):
                 hit = max(1, math.ceil(ATTACK_MULTIPLIERS[ability.id] * self._player_physical_damage(0)))
             else:
                 hit = self._player_physical_damage(power)
+            hit = self._boost_ability(hit, ability)
             self._hit_target(hit, physical=True, element=element, can_crit=True)
             self.message = f"{ability.name} hits for {self.damage}!"
             self._show_element_affinity(element)
@@ -1252,7 +1268,7 @@ class BattleModel(KitMixin):
                 hit = max(1, math.ceil(SPELL_MULTIPLIERS[ability.id] * self._spell_base(member, move=ability.id)))
             else:
                 hit = self._spell_base(member, power)
-            self._hit_target(hit, element=element)
+            self._hit_target(self._boost_ability(hit, ability), element=element)
             self.message = f"{ability.name} hits for {self.damage}!"
             self._show_element_affinity(element)
             self._echo_spell()
@@ -1266,6 +1282,7 @@ class BattleModel(KitMixin):
         elif effect in ("heal", "restore"):
             key = "hp" if effect == "heal" else "mp"
             amount = self._mend_amount(ability.id, power, member, ally) if key == "hp" else power
+            amount = self._boost_ability(amount, ability)
             previous = ally.get(key, 0)
             ally[key] = min(stat_value(ally, f"max_{key}"), previous + amount)
             self.hp = self.party[0]["hp"]

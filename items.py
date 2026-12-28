@@ -5,7 +5,7 @@ piece live in ``equipment.py``. This module only finds the 32×32 pictures.
 """
 from pathlib import Path
 
-from consumables import RARE_SUPPLIES, SUPPLIES
+from consumables import KEY_ITEMS, RARE_SUPPLIES, SUPPLIES
 
 ROOT = Path(__file__).resolve().parent
 ITEMS_DIR = ROOT / "assets" / "items"
@@ -33,6 +33,7 @@ MATERIAL_ICONS = {
     "Gilded Ash": "goods/gilded_ash.png",
     "Drowned Bronze": "goods/drowned_bronze.png",
     "Sea-Glass Chip": "goods/sea_glass_chip.png",
+    "Wolf Pelt": "goods/wolf_pelt.png",
 }
 
 ANALECT_ICONS = {
@@ -77,4 +78,4 @@ def gear_icon(item) -> Path | None:
 
 
 def known_supply(name: str) -> bool:
-    return name in SUPPLIES or name in RARE_SUPPLIES
+    return name in SUPPLIES or name in RARE_SUPPLIES or name in KEY_ITEMS

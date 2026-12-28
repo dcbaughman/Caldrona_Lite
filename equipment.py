@@ -4,14 +4,12 @@ Add items to CATALOG with a unique id, one of the four SLOTS, and stat bonuses.
 The inventory stores total owned copies; equipment on party members reserves
 copies, so the same sword cannot be worn by two characters at once.
 
-Pack weapons are extra catalog rows. Their ATK, SPD, REACH, PEN, magic bonus,
-and suggested price are stored and are not added to ``bonuses``, so they do
-not change the damage, defense, or shop prices already in the game. The ones a
-journey can come by get live numbers of their own in LIVE_ARMS, at the end.
+Pack weapons gain combat bonuses from ATK, magic and supported hooks at load
+time. LIVE_ARMS gives the final numbers for the elemental arms of Windehus.
 
 Signature weapons from ``data/signature_lineup.json`` are four rungs per
 weapon type. Main hands use the weapon slot. Saint spellbooks, Sollers
-coshes, and Seer foci use the shield slot. Hooks are stored and not applied.
+coshes, and Seer foci use the shield slot.
 The borrowed bronze/iron pool stays in the catalog so old ids still resolve.
 It is not part of ``class_kit`` and the cave-exit stall does not sell it.
 """
@@ -46,7 +44,7 @@ class Equipment:
     characters: tuple[str, ...] = ()
     jobs: tuple[str, ...] = ()
     icon: str = ""
-    # Suggested pack numbers. Battle and menus do not read these.
+    # Pack values used to derive bonuses and prices.
     atk: int = 0
     spd: int = 0
     reach: str = ""
@@ -62,7 +60,7 @@ class Equipment:
     hook: str = ""
     element: str = ""
     status_immunities: tuple[str, ...] = ()
-    # Parsed placeholder. Each tuple is (kind, label, amount, qualifier).
+    # Each tuple is (kind, label, amount, qualifier).
     hook_parts: tuple = ()
     lineup_id: str = ""
     crit_bonus: int = 0
@@ -188,6 +186,10 @@ CATALOG = {
         # Seren's own, worn when she joins.
         Equipment("order_mantle", "Order Mantle", "armor", {"defense": 3, "magic_defense": 4, "magic": 1},
                   "The High Order's green cloak, its gold collar stitched with blue glass beads.", icon="armor/red_robe.png"),
+        Equipment("toadstone_charm", "Toadstone Charm", "accessory",
+                  {"magic_defense": 2, "max_mp": 3, "luck": 1},
+                  "A grassland river-stone set in wire. Steadies magic.",
+                  icon="goods/toadstone.png"),
     )
 }
 STARTING_GEAR = {
@@ -276,7 +278,6 @@ def equip(member, slot, item_id, owned, roster):
     else:
         equipment[slot] = item.id
         if item.hook_parts:
-            # TODO: no-op. Hook numbers stay on the item and do not change stats.
             apply_signature_hook(member, item)
     # Reducing maximum HP/MP never revives or heals a character.
     if "hp" in member:
@@ -340,14 +341,155 @@ def _parse_hook(hook: str) -> tuple:
     return tuple(parts)
 
 
-def apply_signature_hook(member, item=None):
-    """No-op. Signature hooks are data until an effect system exists.
+# Status hooks that combat can actually apply. Delay and Sleep stay stored only.
+LIVE_STATUS_HOOKS = {"slow": "slow", "poison": "poison", "frozen": "frozen",
+                     "darkness": "darkness", "silence": "silence", "webbed": "webbed"}
+CLASS_KITS = {
+    "Seer": ("yew_seer_wand", "slate_rune_focus"),
+    "Saint": ("pilgrims_mace", "prayer_book"),
+    "Sollers": ("purse_knife", "leather_sap"),
+    "Tidecaller": ("driftwood_wand", "pearl_lipped_conch"),
+    "Weaver": ("spinners_blackthorn_wand", "ebony_drop_spindle"),
+    "Riqizaurkeis": ("mourners_ash_wand", "iron_banded_casket"),
+    "Corsair": ("deckhands_cutlass",),
+    "Ensifer": ("bearers_bastard_sword",),
+    "Warden": ("watchmans_bec_de_corbin", "nightwatch_heater_shield"),
+}
 
-    TODO: apply element attunement, ability percent, status chance, max HP,
-    max MP, and +MAG from ``item.hook_parts``. The numbers are placeholders
-    for Caleb to tune. This must not change HP, MP, or combat stats.
-    """
+
+def apply_signature_hook(member, item=None):
+    """Hooks live on the item. Equip already reads them through stat_bonus."""
     return None
+
+
+def equipped_items(member):
+    return [item for item_id in member.get("equipment", {}).values()
+            if (item := item_for(item_id)) is not None]
+
+
+def ability_bonus_percent(member, ability_name, qualifier=""):
+    """Sum +N% hooks whose ability name matches the move being used."""
+    if not ability_name:
+        return 0
+    wanted = ability_name.casefold()
+    total = 0
+    for item in equipped_items(member):
+        for kind, label, amount, extra in item.hook_parts:
+            if kind == "ability" and label.casefold() == wanted:
+                total += amount
+            elif kind == "ability_vs" and label.casefold() == wanted:
+                if not qualifier or extra.casefold() == qualifier.casefold():
+                    total += amount
+    return total
+
+
+def status_hook_chances(member):
+    """Implemented status procs from equipped gear. Delay and Sleep are omitted."""
+    chances = {}
+    for item in equipped_items(member):
+        for kind, label, amount, _extra in item.hook_parts:
+            status = LIVE_STATUS_HOOKS.get(label.casefold())
+            if kind == "status" and status:
+                chances[status] = max(chances.get(status, 0), amount)
+    return chances
+
+
+def gear_traits(item):
+    """Short Equip-preview lines for element, immunity, resist, Steal, and hooks."""
+    if item is None:
+        return ()
+    lines = []
+    if item.element:
+        lines.append(f"Element: {item.element}")
+    if item.status_immunities:
+        labels = ", ".join(status.title() for status in item.status_immunities)
+        lines.append(f"Immune: {labels}")
+    if item.fire_resistance:
+        lines.append(f"Fire resist {item.fire_resistance}%")
+    if item.id == "pickpocket_dirk":
+        lines.append("Steal odds 80 / 30 / 22 percent")
+    if item.bonuses.get("magic"):
+        lines.append(f"Magic +{item.bonuses['magic']}")
+    for kind, label, amount, extra in item.hook_parts:
+        if kind == "ability":
+            lines.append(f"+{amount}% {label}")
+        elif kind == "ability_vs":
+            lines.append(f"+{amount}% {label} vs {extra}")
+        elif kind == "status":
+            live = label.casefold() in LIVE_STATUS_HOOKS
+            lines.append(f"{amount}% {label}" + ("" if live else " (not in combat yet)"))
+        elif kind in ("max_hp", "max_mp"):
+            lines.append(f"+{amount} {label}")
+        elif kind == "note":
+            lines.append(label)
+    return tuple(lines)
+
+
+def gear_sell_price(item):
+    if item is None:
+        return 0
+    if item.suggested_price:
+        return max(4, item.suggested_price // 2)
+    live = sum(abs(value) for value in item.bonuses.values())
+    return max(4, 6 + live * 3)
+
+
+def _live_bonuses(item):
+    """Turn stored magic, ATK, and Max HP/MP hooks into combat bonuses."""
+    if item.bonuses and item.id in {
+        "leather_vest", "quarry_coat", "cinder_coat", "training_sword", "miner_blade",
+        "wood_shield", "lucky_charm", "quartz_pendant", "field_guard", "quarry_mantle",
+        "silkweave_coat", "broodguard_seal", "pit_lantern", "embersteel_blade",
+        "pickpocket_dirk", "shalehorn_crook", "toadstone_charm",
+        "hooded_watch_lantern", "nightwatch_heater_shield", "vigil_pavise", "wardens_alarum_horn",
+    }:
+        return dict(item.bonuses)
+    bonuses = dict(item.bonuses)
+    if item.magic_bonus:
+        bonuses["magic"] = bonuses.get("magic", 0) + item.magic_bonus
+    for kind, label, amount, _extra in item.hook_parts:
+        if kind == "max_hp":
+            bonuses["max_hp"] = bonuses.get("max_hp", 0) + amount
+        elif kind == "max_mp":
+            bonuses["max_mp"] = bonuses.get("max_mp", 0) + amount
+        elif kind == "magic" and not item.magic_bonus:
+            bonuses["magic"] = bonuses.get("magic", 0) + 1
+    if item.slot == "weapon" and not item.magic_bonus:
+        strength = item.atk if item.atk else (2 if item.rung else 0)
+        if item.id == "practice_sword":
+            strength = 1
+        if strength:
+            bonuses["strength"] = bonuses.get("strength", 0) + strength
+    if item.slot == "shield" and not bonuses and item.rung:
+        bonuses["defense"] = 1
+    return bonuses
+
+
+def _apply_live_catalog():
+    for item_id, item in CATALOG.items():
+        # The Windehus balance pass sets final values, including any element override.
+        if item_id in LIVE_ARMS:
+            bonuses, *word = LIVE_ARMS[item_id]
+            CATALOG[item_id] = replace(item, bonuses=bonuses, element=word[0] if word else item.element)
+        else:
+            bonuses = _live_bonuses(item)
+            if bonuses != item.bonuses:
+                CATALOG[item_id] = replace(item, bonuses=bonuses)
+    practice = CATALOG.get("practice_sword")
+    if practice is not None:
+        CATALOG["practice_sword"] = replace(
+            practice, jobs=(), bonuses={"strength": 1},
+            description="A blunt wooden trainer anyone can swing.",
+        )
+    for lineup_id, item in list(SIGNATURE.items()):
+        live = CATALOG.get(item.id)
+        if live is not None:
+            SIGNATURE[lineup_id] = live
+    for bucket in (WEAPONS_BATCH_20261205, WEAPONS_BATCH_20261215, WEAPONS_BATCH_20261221,
+                   WARDEN_GEAR, RIQIZAURKEIS_GEAR, CLASS_WEAPONS_20261224, WEAPONS_BATCH_20261227):
+        for item_id in list(bucket):
+            if item_id in CATALOG:
+                bucket[item_id] = CATALOG[item_id]
 
 
 def _signature_price(row, existing):
@@ -366,6 +508,60 @@ def _signature_price(row, existing):
 def _icon_file(relative: str) -> Path:
     return Path(__file__).resolve().parent / "assets" / "items" / relative
 
+# Weapons and portraits 2026-12-27: Seer fans, Sollers katars, and Saint ward
+# shields, by id in file order. Each item is locked to its job. Kept apart
+# from SIGNATURE so the 36-piece lineup and class_kit stay as they were.
+WEAPONS_BATCH_20261227: dict[str, Equipment] = {}
+
+
+def _load_weapons_batch_20261227():
+    """Add the 12 wired items from ``data/weapons_batch_20261227.json``.
+
+    Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
+    no two-handed rule. Fans and katars use the weapon slot. Saint ward shields
+    use the existing shield (off-hand) slot.
+    """
+    path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261227.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Batch id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        hook_parts = tuple(part for part in _parse_hook(hook)
+                           if not (element and part[0] == "note" and part[1].casefold() == element))
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],),
+                                                   "basic_attack_fx": row.get("basic_attack_fx")})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=hook_parts,
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        WEAPONS_BATCH_20261227[item.id] = item
+
+
 # Weapons 2026-12-21: Tidecaller whips and Weaver shears, by id in file order.
 # Each item is locked to its job. Limotex daggers stay art only. Warden spears
 # and Ensifer falchions are promoted from stored_only once those jobs exist.
@@ -378,8 +574,7 @@ def _load_weapons_batch_20261221():
     """Add the 8 wired items from ``data/weapons_batch_20261221.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
     no two-handed rule, so every item uses the weapon slot like any weapon.
     """
     path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261221.json"
@@ -435,8 +630,7 @@ def _load_weapons_batch_20261215():
     """Add the 28 wired items from ``data/weapons_batch_20261215.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
     no two-handed rule, so every item uses the weapon slot like any weapon.
     """
     path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261215.json"
@@ -493,8 +687,10 @@ def _basic_attack_effect(row):
     if existing:
         return existing
     kind = row["weapon_type"]
-    if kind == "thrown knife":
+    if kind in ("thrown knife", "grapple"):
         return "thrown_blade"
+    if kind == "scythe":
+        return "sword_strike"
     if kind in ("focus", "focus (off-hand)", "scepter") or row["id"] == "scrying_orb_staff":
         return "focus_pulse"
     if kind in ("wand", "rod") or (kind == "staff" and "Seer" in row["classes"]):
@@ -513,8 +709,7 @@ def _load_weapons_batch_20261205():
     """Add the 44 batch items from ``data/weapons_batch_20261205.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
     no two-handed rule, so greatswords use the weapon slot like any weapon.
     """
     path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261205.json"
@@ -590,7 +785,7 @@ def _load_pack_equipment():
         # Shield slot, Saint only. No picture. The magic bonus stays 0.
         CATALOG["spellbook"] = Equipment(
             "spellbook", "Spellbook", "shield", {},
-            "A Saint's notes. Its magic bonus is stored and not applied.",
+            "A Saint's notes.",
             jobs=("Saint",), icon="weapons/spellbook.png",
         )
 
@@ -687,9 +882,7 @@ def _load_warden_gear():
     """Add the Warden polearms and off-hands from ``data/warden_gear.json``.
 
     These rows are separate from SIGNATURE so the 36-piece lineup and
-    ``class_kit`` stay as they were. Weapons store suggested numbers only.
-    Shields carry real bonuses, like the Wooden Shield. Hooks are parsed and
-    stored; none are applied.
+    ``class_kit`` stay as they were. Shields carry their own bonuses.
     """
     path = Path(__file__).resolve().parent / "data" / "warden_gear.json"
     if not path.is_file():
@@ -731,8 +924,7 @@ def _load_riqizaurkeis_gear():
     """Add the Riqizaurkeis wands and reliquaries from ``data/riqizaurkeis_gear.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied.
+    they were. _apply_live_catalog finalizes stats after loading.
     """
     path = Path(__file__).resolve().parent / "data" / "riqizaurkeis_gear.json"
     if not path.is_file():
@@ -794,8 +986,7 @@ def _load_promoted_stored_weapons():
     """Equip Corsair, Ensifer and Warden weapons that were committed as art only.
 
     The JSON lists stay stored_only so the asset record is unchanged. Limotex
-    and the v3 hoods are not loaded. No live stat bonuses. Hooks are stored
-    and not applied. Lite has no two-handed rule.
+    and the v3 hoods are not loaded. Lite has no two-handed rule.
     """
     root = Path(__file__).resolve().parent / "data"
     files = ("weapons_batch_20261215.json", "weapons_batch_20261221.json",
@@ -844,14 +1035,68 @@ def _load_promoted_stored_weapons():
             CATALOG[item.id] = item
 
 
+# Class weapons 2026-12-24: Riqizaurkeis scythes, Corsair bucklers and grapples,
+# by id in file order. Each item is locked to its job. Kept apart from
+# SIGNATURE so the 36-piece lineup and class_kit stay as they were.
+CLASS_WEAPONS_20261224: dict[str, Equipment] = {}
+
+
+def _load_class_weapons_20261224():
+    """Add the 12 wired items from ``data/class_weapons_20261224.json``.
+
+    Scythes and grapples use the weapon slot like any weapon.
+    Bucklers use the existing shield (off-hand) slot.
+    """
+    path = Path(__file__).resolve().parent / "data" / "class_weapons_20261224.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Class weapon id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],),
+                                                   "basic_attack_fx": row.get("basic_attack_fx")})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=_parse_hook(hook),
+            lineup_id=row["id"],
+        )
+        if item.slot not in ("weapon", "shield"):
+            raise RuntimeError(f"{row['id']} slot {item.slot} is not weapon or shield")
+        CATALOG[item.id] = item
+        CLASS_WEAPONS_20261224[item.id] = item
+
+
 _load_pack_equipment()
 _load_signature_lineup()
+_load_weapons_batch_20261227()
 _load_weapons_batch_20261221()
 _load_warden_gear()
 _load_riqizaurkeis_gear()
 _load_weapons_batch_20261205()
 _load_weapons_batch_20261215()
 _load_promoted_stored_weapons()
+_load_class_weapons_20261224()
 
 
 # The arms a journey can come by (arms.py) and what they really add. The packs only suggest numbers, and they stay
@@ -884,5 +1129,5 @@ LIVE_ARMS = {
     "vellum_codex": ({"magic": 1, "magic_defense": 1},), "silverbound_antiphonal": ({"defense": 1, "magic_defense": 1},),
     "dawnward_codex": ({"defense": 2, "magic_defense": 2},), "reliquary_tome": ({"magic": 2, "magic_defense": 2},),
 }
-for _key, (_bonuses, *_word) in LIVE_ARMS.items():
-    CATALOG[_key] = replace(CATALOG[_key], bonuses=_bonuses, element=_word[0] if _word else CATALOG[_key].element)
+
+_apply_live_catalog()

@@ -6,19 +6,20 @@ from equipment import item_for
 from research import ANALECTS, ECHO_ANALECT, QUARRY_ANALECT, SELVAR_ANALECT
 
 BAZAAR_MATERIALS = {"Spider Silk": 4, "Echo Wing": 3, "Shale Chip": 5, "Brood Silk": 12,
-                    "Toadstone": 9, "Silver Ore": 16, "Sunstone Shard": 28, "Gilded Ash": 22,
+                    "Toadstone": 9, "Wolf Pelt": 6, "Silver Ore": 16, "Sunstone Shard": 28, "Gilded Ash": 22,
                     "Drowned Bronze": 36, "Sea-Glass Chip": 32}
 LOOT_DESCRIPTIONS = {
     "Spider Silk": "Sticky silk gathered from Sunrest spiders.",
     "Echo Wing": "A thin wing from an Echo Bat.",
     "Shale Chip": "A flake of cavern shale.",
     "Brood Silk": "Dense silk spun by the brood.",
-    "Toadstone": "A river-worn stone from the Waterways.",
+    "Toadstone": "A river-worn stone from the grasslands and the Old Waterway.",
     "Silver Ore": "Good ore, dug out of the old mine by somebody who knows how.",
     "Sunstone Shard": "A warm sliver cracked from a Buried Sun construct's core.",
     "Gilded Ash": "Fine gold-flecked tomb dust swept from the keepers' lamps.",
     "Drowned Bronze": "Green-patinated bronze salvaged from Velakanta's bells and mail.",
     "Sea-Glass Chip": "A cool blue glass float worn smooth in the sunken market.",
+    "Wolf Pelt": "A coarse pelt from an Ashmane Wolf.",
 }
 ANALECT_DESCRIPTIONS = {
     QUARRY_ANALECT: "Quarry notes. Study them in the Tome to research abilities.",
@@ -27,7 +28,9 @@ ANALECT_DESCRIPTIONS = {
 }
 # What Merren takes: what the first country gives, the fields, the quarry and the den. Everything else, and whatever is
 # added to BAZAAR_MATERIALS later, is for Fenn at the towpath's port.
-MERREN_BUYS = ("Spider Silk", "Echo Wing", "Shale Chip", "Brood Silk", "Silver Ore")
+MERREN_BUYS = ("Spider Silk", "Echo Wing", "Shale Chip", "Brood Silk", "Silver Ore", "Wolf Pelt")
+# Both regions drop Toadstones and both bazaars use them. Fenn pays more at the port.
+MERREN_TOADSTONE_PRICE = 8
 # Gear, price, and cumulative materials sold to whoever keeps it: Merren's, then Fenn's.
 BAZAAR = {
     "field_guard": (24, {"Spider Silk": 3, "Shale Chip": 2}),
@@ -35,6 +38,14 @@ BAZAAR = {
     "pickpocket_dirk": (65, {"Spider Silk": 4, "Echo Wing": 3}),
     "silkweave_coat": (46, {"Spider Silk": 3, "Echo Wing": 2}),
     "embersteel_blade": (54, {"Shale Chip": 3, "Echo Wing": 2}),
+    "toadstone_charm": (72, {"Toadstone": 3, "Wolf Pelt": 2}),
+}
+STEAL_ODDS = (0.55, 0.10, 0.15)
+EQUIPPED_STEAL_ODDS = (0.80, 0.30, 0.22)
+# First cave kills of these foes guarantee the matching Analect if the party has none.
+ANALECT_GUARANTEES = {
+    QUARRY_ANALECT: ("Ivory Spider", "Rock Crawler"),
+    ECHO_ANALECT: ("Echo Bat",),
 }
 SALVAGE = {
     "mossheart_charm": (90, {"Toadstone": 4}),
@@ -43,8 +54,6 @@ SALVAGE = {
     "chisel_charm": (240, {"Sunstone Shard": 5, "Gilded Ash": 3}),
     "velakantan_mail": (480, {"Drowned Bronze": 6, "Sea-Glass Chip": 4}),
 }
-STEAL_ODDS = (0.55, 0.10, 0.03)
-EQUIPPED_STEAL_ODDS = (0.80, 0.30, 0.06)
 
 
 @dataclass(frozen=True)
@@ -67,14 +76,14 @@ PROFILES = {
         (("Shale Chip", 0.42), ("Potion", 0.10), ("field_guard", 0.025), (QUARRY_ANALECT, 0.008)),
         ("Shale Chip", "Ether", QUARRY_ANALECT)),
     "Cinder Hornet": LootProfile("Regular", 2,
-        (("Remedy", .28), ("Potion", .14), ("Ether", .06), ("lucky_charm", .02)),
-        ("Remedy", "Potion", "Ether")),
+        (("Remedy", .28), ("Potion", .14), ("Toadstone", .22), ("lucky_charm", .02)),
+        ("Remedy", "Potion", "Toadstone")),
     "Ashmane Wolf": LootProfile("Regular", 2,
-        (("Potion", .32), ("Ether", .10), ("Remedy", .08), ("quarry_coat", .025)),
-        ("Potion", "Ether", "Remedy")),
+        (("Wolf Pelt", .34), ("Potion", .32), ("Ether", .10), ("quarry_coat", .025)),
+        ("Wolf Pelt", "Potion", "Ether")),
     "Torshield Ram": LootProfile("Regular", 2,
-        (("Shale Chip", .30), ("Potion", .22), ("Ether", .08), ("field_guard", .02)),
-        ("Potion", "Shale Chip", "Ether")),
+        (("Shale Chip", .30), ("Potion", .22), ("Toadstone", .18), ("field_guard", .02)),
+        ("Potion", "Shale Chip", "Toadstone")),
     "Hollow Weaver": LootProfile("Regular", 2,
         (("Spider Silk", .72), ("Remedy", .28), ("Brood Silk", .24), ("silkweave_coat", .045)),
         ("Spider Silk", "Remedy", "silkweave_coat")),
@@ -204,11 +213,23 @@ def loot_name(key):
     return gear.name if gear else key
 
 
+def guarantee_analects(drops, killed_names, owned):
+    """Grant the first Quarry or Echo Analect after a matching cave kill."""
+    for analect, foes in ANALECT_GUARANTEES.items():
+        if owned.get(analect, 0) or drops.get(analect, 0):
+            continue
+        if any(name in foes for name in killed_names):
+            drops[analect] += 1
+    return drops
+
+
 def loot_inspect(name):
     """Read-only Items-menu text: description, and who gives what for it."""
     if name in BAZAAR_MATERIALS:
         price = BAZAAR_MATERIALS[name]
         note = LOOT_DESCRIPTIONS.get(name, name)
+        if name == "Toadstone":
+            return f"{note} Sell to Merren for {MERREN_TOADSTONE_PRICE} gold or Fenn at the port for {price} gold."
         who = "Merren" if name in MERREN_BUYS else "Fenn, at the towpath port,"
         return f"{note} Sell to {who} for {price} gold."
     if name in ANALECTS:

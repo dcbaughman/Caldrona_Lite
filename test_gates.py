@@ -225,7 +225,7 @@ class StoryPageTests(GateCase):
         menu, c = self.a.game_menu, self.a.canvas
         self.a._toggle_game_menu()
         menu.activate()
-        for tab in ("loot", "story", "story"):                            # right, right, and no further
+        for tab in ("keys", "loot", "story", "story"):                    # stop at the last tab
             menu._step_item_tab(1)
             self.assertEqual(menu.item_tab, tab)
         menu._set_item_tab("supplies")

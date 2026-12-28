@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 import Caldrona_Lite as game
 from battle import (BattleModel, DEN_MOTHER, DEPTHS_ENEMIES, DenMotherBattle, EMBERWRAITH, ENEMIES,
                     SILK_SARCOPHAGUS, SPIDERLING, depths_encounter)
-from consumables import SUPPLIES
+from consumables import KEY_ITEMS, SUPPLIES
 from classes import NOKTAKORO
 from depths import (BROOD_DOOR, DEN_CHESTS, DEN_HEART_GATE, DEN_NEST_FOOTPRINT, DEN_SHRINE, DUG_BOX, EGG_SACS,
                     SANCTUM, SILK_GALLERY, den_danger)
@@ -60,6 +60,7 @@ class DenMotherTests(unittest.TestCase):
             self.assertEqual(battle.damage, 1)
 
         hero.update(job="Tidecaller", researched=["tidecaller_tide_dart"])
+        self.assertEqual(EMBERWRAITH.water_damage_percent, 150)
         for affinity, expected in ((100, 14), (150, 21)):
             with self.subTest(water=affinity):
                 foe = replace(EMBERWRAITH, water_damage_percent=affinity)
@@ -423,7 +424,7 @@ class DenLairTests(unittest.TestCase):
         a.materials_sold = {"Spider Silk": 3, "Echo Wing": 2, "Shale Chip": 3}
         a.gold = 200
         a._open_shop(traders.MERREN)
-        a._change_shop_tab(-1)
+        a._change_shop_tab(a._shop_tabs().index("BAZAAR"))
         for key in ("silkweave_coat", "embersteel_blade"):
             a.shop_selection = tuple(BAZAAR).index(key)
             a._buy_supply()
@@ -439,7 +440,7 @@ class DenLairTests(unittest.TestCase):
     def test_gate_stays_sealed_without_a_torch(self):
         a = self.app
         self.move_to(game.DEN_APPROACH, "up")
-        self.assertEqual(a.supplies.get("Pitch Torch", 0), 0)
+        self.assertEqual(a.key_items.get("Pitch Torch", 0), 0)
         web, = a.canvas.find_withtag("den_decor")
         self.assertEqual(a.canvas.type(web), "image")
         position = (a.x, a.y)
@@ -466,14 +467,14 @@ class DenLairTests(unittest.TestCase):
 
     def test_torch_burns_the_silk_and_is_spent(self):
         a = self.app
-        a.supplies["Pitch Torch"] = 2
+        a.key_items["Pitch Torch"] = 2
         self.move_to(game.DEN_APPROACH, "up")
         web, = a.canvas.find_withtag("den_decor")
         self.assertEqual(a.canvas.type(web), "image")
         position = (a.x, a.y)
         a._activate()
         self.assertTrue(a.cave_story["den_unsealed"])
-        self.assertEqual(a.supplies["Pitch Torch"], 1)
+        self.assertEqual(a.key_items["Pitch Torch"], 1)
         self.assertTrue(a.dialogue.active)
         self.assertIn("Silk burns away", self._dialogue_text())
         self.assertEqual((a.x, a.y), position)
@@ -489,28 +490,29 @@ class DenLairTests(unittest.TestCase):
         a.gold = 20
         a._open_shop(traders.MERREN)
         self.assertEqual(a.shop_tab, 0)
-        self.assertIn("Pitch Torch", SUPPLIES)
-        self.assertEqual(SUPPLIES["Pitch Torch"][0], 8)
-        self.assertFalse(SUPPLIES["Pitch Torch"][1] == "")
+        self.assertNotIn("Pitch Torch", SUPPLIES)
+        self.assertIn("Pitch Torch", KEY_ITEMS)
+        self.assertEqual(KEY_ITEMS["Pitch Torch"][0], 8)
+        self.assertTrue(KEY_ITEMS["Pitch Torch"][1])
         a.shop_selection = tuple(a._shop_stock()).index("Pitch Torch")
         a._buy_supply()
-        self.assertEqual(a.supplies.get("Pitch Torch"), 1)
+        self.assertEqual(a.key_items.get("Pitch Torch"), 1)
         self.assertEqual(a.gold, 12)
         # No material lock: a second torch can be bought immediately.
         a._buy_supply()
-        self.assertEqual(a.supplies["Pitch Torch"], 2)
+        self.assertEqual(a.key_items["Pitch Torch"], 2)
         self.assertEqual(a.gold, 4)
 
     def test_den_unsealed_survives_save_and_load(self):
         a = self.app
-        a.supplies["Pitch Torch"] = 1
+        a.key_items["Pitch Torch"] = 1
         self.move_to(game.DEN_APPROACH, "up")
         a._activate()
         self.assertTrue(a.cave_story["den_unsealed"])
-        self.assertEqual(a.supplies["Pitch Torch"], 0)
+        self.assertEqual(a.key_items["Pitch Torch"], 0)
         a._load_journey(validate(capture(a)))
         self.assertTrue(a.cave_story["den_unsealed"])
-        self.assertEqual(a.supplies.get("Pitch Torch", 0), 0)
+        self.assertEqual(a.key_items.get("Pitch Torch", 0), 0)
         self.move_to(game.DEN_APPROACH, "up")
         self.assertFalse(a.canvas.find_withtag("den_decor"))
         a._activate()

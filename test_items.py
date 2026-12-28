@@ -54,11 +54,12 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(apply_supply("Greater Ether", full), (True, "Retri recovered 14 MP."))
         self.assertFalse(apply_supply("Greater Potion", {"name": "Retri", "hp": 0, "max_hp": 60})[0])
 
-    def test_they_have_no_row_until_the_party_has_had_one_and_keep_it_after(self):
-        first = supply_names({"Remedy": 2})
-        self.assertFalse(set(SECOND_STAGE) & set(first))
-        self.assertEqual(supply_names({"Greater Potion": 0}), (first[0], "Greater Potion", *first[1:]))
-        self.assertEqual(supply_names(dict.fromkeys(SECOND_STAGE, 1)), (*SUPPLIES, *RARE_SUPPLIES))
+    def test_only_owned_supplies_have_rows_in_catalog_order(self):
+        self.assertEqual(supply_names({"Remedy": 2}, 1), ("Potion", "Remedy"))
+        self.assertEqual(supply_names({"Greater Potion": 0}, 0), ())
+        self.assertEqual(supply_names(dict.fromkeys(SECOND_STAGE, 1), 1),
+                         ("Potion", "Greater Potion", "Greater Ether"))
+        self.assertEqual(supply_names({"Pitch Torch": 1, "Ember Talisman": 1}, 0), ("Ember Talisman",))
 
 
 class MenuIconTests(unittest.TestCase):
@@ -82,7 +83,7 @@ class MenuIconTests(unittest.TestCase):
         self.assertTrue(any("Potion" in text and "x3" in text for text in labels))
         self.assertTrue(any("Ember Feather" in text for text in labels))
         menu.navigate("down", 1)
-        menu.navigate("down", 2)
+        self.assertEqual(menu._item_entries()[menu.item_index][0], "Ember Feather")
         menu.activate()
         menu.activate()
         self.assertEqual(app.party[0]["hp"], app.party[0]["max_hp"])
@@ -140,14 +141,15 @@ class SlotFrameTests(unittest.TestCase):
         app._activate()
         wells = [item for item in app.canvas.find_withtag(SLOT_TAG)
                  if app.canvas.type(item) == "rectangle" and app.canvas.itemcget(item, "fill") == BLACK]
-        rows = len(SUPPLIES)+len(RARE_SUPPLIES)-len(SECOND_STAGE)       # none of the stronger bottles yet, nor a word of them
-        self.assertEqual(len(wells), rows)
-        self.assertEqual(len(menu._slot_boxes), rows)
+        owned = [name for name, count in app._supply_inventory().items() if count]
+        self.assertEqual(len(wells), len(owned))
+        self.assertEqual(len(menu._slot_boxes), len(owned))
         slots = app.canvas.find_withtag(SLOT_TAG)
-        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), rows)
+        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), len(owned))
         labels = [app.canvas.itemcget(item, "text") for item in app.canvas.find_withtag(menu.TAG)
                   if app.canvas.type(item) == "text"]
-        self.assertTrue(any("Ember Talisman  x0" in label for label in labels))
+        self.assertFalse(any("Ember Talisman" in label for label in labels))
+        self.assertFalse(any("Pitch Torch" in label for label in labels))
         self.assertFalse(any("Greater" in label for label in labels))
         selected = menu.glint.after_id
         self.assertTrue(_after_alive(app.canvas, selected))
@@ -175,11 +177,10 @@ class SlotFrameTests(unittest.TestCase):
         app.battle.navigate("down", 0)
         app._activate()  # Items in the first battle.
         slots = app.canvas.find_withtag(SLOT_TAG)
-        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), 4)
-        app.battle.selection = app.battle.model.item_names().index("Ember Talisman")
-        app._activate()
-        self.assertEqual(app.battle.phase, "command")
-        self.assertIn("No Ember Talisman", app.battle.model.message)
+        self.assertGreaterEqual(sum(app.canvas.type(item) == "image" for item in slots), 1)
+        self.assertNotIn("Ember Talisman", app.battle.model.item_names())
+        self.assertNotIn("Pitch Torch", app.battle.model.item_names())
+        self.assertIn("Potion", app.battle.model.item_names())
 
 if __name__ == "__main__":
     unittest.main()

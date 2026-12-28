@@ -1,7 +1,6 @@
 """Weapons batch 2026-12-05: 44 icons in 8 sets, each locked to its job."""
 import hashlib
 import json
-from dataclasses import replace
 import unittest
 from pathlib import Path
 
@@ -85,10 +84,7 @@ class WeaponsBatch20261205Tests(unittest.TestCase):
         self.assertEqual({s["id"]: s["job"] for s in DATA["sets"]}, SET_JOBS)
         for row in GEAR:
             item = WEAPONS_BATCH_20261205[row["id"]]
-            if item.id in LIVE_ARMS:                 # the catalogue's copy has its live stats, and the rest is the pack's
-                self.assertEqual(replace(CATALOG[item.id], bonuses=item.bonuses, element=item.element), item)
-            else:
-                self.assertIs(CATALOG[item.id], item)
+            self.assertIs(CATALOG[item.id], item)
             self.assertEqual(item.jobs, (SET_JOBS[row["set"]],), item.id)
             self.assertEqual(item.characters, ())
             self.assertIn(item.slot, ("weapon", "shield"))
@@ -124,19 +120,19 @@ class WeaponsBatch20261205Tests(unittest.TestCase):
             self.assertEqual((item.slot, item.weapon_type, item.basic_attack_fx),
                              ("weapon", "greatsword", "sword_strike"))
 
-    def test_only_the_stats_in_live_arms_are_live(self):
+    def test_live_stats(self):
         for job, weapon, shield in (("Tidecaller", "deepwood_wand", "pearlcrest_orb"),
                                     ("Weaver", "nightwood_distaff", "nightloom_hand_frame"),
                                     ("Saint", "bastion_warmace", "dawnward_codex")):
             member = {"name": "Tester", "job": job, "hp": 10, "magic": 9, "defense": 4, "strength": 5}
-            stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility")
+            stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility", "accuracy")
             before = {s: stat_value(member, s, 0) for s in stats}
             member["equipment"] = {"weapon": weapon, "shield": shield}
             live = [LIVE_ARMS[item][0] for item in member["equipment"].values()]
             self.assertEqual({s: before[s] + sum(b.get(s, 0) for b in live) for s in stats},
                              {s: stat_value(member, s, 0) for s in stats})
         for item in WEAPONS_BATCH_20261205.values():
-            self.assertEqual(item.bonuses, {}, item.id)
+            self.assertTrue(item.bonuses, item.id)
             self.assertEqual(item.crit_bonus, 0, item.id)
 
     def test_existing_lineup_and_class_kits_are_untouched(self):

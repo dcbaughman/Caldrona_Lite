@@ -12,7 +12,7 @@ from classes import STONE_NAMES, current_job
 from crescendo import MAX_CHARGE, charge, choices_for, equipped_crescendo, is_unlocked, unlock_text
 from elements import badge, draw_icon, draw_words, element, gear_words, ward_element
 from equipment import (SLOTS, SLOT_LABELS, STAT_LABELS, available_count, can_wear,
-                       equip, item_for, owned_items, preview_value, stat_value, worn_id)
+                       equip, gear_traits, item_for, owned_items, preview_value, stat_value, worn_id)
 from item_slots import SlotGlint, draw_item_slot
 from items import gear_icon, item_icon
 from loot import loot_inspect
@@ -28,10 +28,11 @@ ITEM_ROW_TOP = 150
 ITEM_ROW_HEIGHT = 42
 VISIBLE_ITEM_ROWS = 6
 ITEM_TAB_Y = 96
-ITEM_TAB_SUPPLIES = (640, 748)
+ITEM_TAB_SUPPLIES = (560, 668)
+ITEM_TAB_KEYS = (688, 748)
 ITEM_TAB_LOOT = (768, 818)
 ITEM_TAB_STORY = (838, 896)
-ITEM_TABS = ("supplies", "loot", "story")
+ITEM_TABS = ("supplies", "keys", "loot", "story")
 ITEM_SCROLL_X = 908
 ITEM_SCROLL_TRACK = (142, 362)
 ITEM_COUNT_X = 868
@@ -89,6 +90,7 @@ class GameMenu:
         self.member_index = 0
         self.crescendo_index = 0
         self.inventory = lambda: {}
+        self.key_inventory = lambda: {}
         self.loot_inventory = lambda: {}
         self.story_inventory = lambda: {}                          # {name: what the menu says about it}
         self.use_story = lambda name: False                        # the few that can be used from here. True if it was
@@ -239,6 +241,13 @@ class GameMenu:
                     name, _count = entries[self.item_index]
                     self.feedback = loot_inspect(name)
                 return
+            if self.item_tab == "keys":
+                if not entries:
+                    self.feedback = "No key items yet."
+                else:
+                    name, _count = entries[self.item_index]
+                    self.feedback = f"{name}: used on the den gate, not from this list."
+                return
             items = [name for name, _count in entries]
             if not items:
                 self.feedback = "Your pack is empty."
@@ -246,7 +255,10 @@ class GameMenu:
                 self.item_targeting = True
                 self.feedback = "Choose a party member."
             else:
-                self.feedback = self.use_item(items[self.item_index], member)
+                name = items[self.item_index]
+                self.feedback = self.use_item(name, member)
+                if not self.inventory().get(name):
+                    self.item_targeting = False
             return
         if self.detail == 3:
             return
@@ -364,6 +376,9 @@ class GameMenu:
             if ITEM_TAB_Y - 12 <= y <= ITEM_TAB_Y + 12:
                 if ITEM_TAB_SUPPLIES[0] <= x <= ITEM_TAB_SUPPLIES[1]:
                     self._set_item_tab("supplies")
+                    return None
+                if ITEM_TAB_KEYS[0] <= x <= ITEM_TAB_KEYS[1]:
+                    self._set_item_tab("keys")
                     return None
                 if ITEM_TAB_LOOT[0] <= x <= ITEM_TAB_LOOT[1]:
                     self._set_item_tab("loot")
@@ -688,7 +703,8 @@ class GameMenu:
             description = "All copies are equipped by other party members."
             preview = False
         else:
-            description = gear_words(item) + (item.description or item.name)
+            traits = " · ".join(gear_traits(item))
+            description = gear_words(item) + (traits + ". " if traits else "") + (item.description or item.name)
         if browsing and current is not None and selected == current:
             description = "Equipped. " + description
         description_item = text(513, 297, description, 16, muted, anchor="nw", width=396)
@@ -895,8 +911,9 @@ class GameMenu:
         text(328, 430, "LEFT/RIGHT OR L1/R1 CHANGE MEMBER", "#c5d4ec", 15, anchor="w")
 
     def _item_entries(self):
-        source = {"loot": self.loot_inventory, "story": self.story_inventory}.get(self.item_tab, self.inventory)
-        return list(source().items())
+        source = {"keys": self.key_inventory, "loot": self.loot_inventory,
+                  "story": self.story_inventory}.get(self.item_tab, self.inventory)
+        return [(name, value) for name, value in source().items() if value]
 
     def _step_item_tab(self, step):
         """The tab to one side, stopping at the ends."""
@@ -943,7 +960,8 @@ class GameMenu:
 
     def _draw_item_tabs(self):
         c, tag = self.canvas, self.TAG
-        for tab, x, anchor in (("supplies", ITEM_TAB_SUPPLIES[1], "e"), ("loot", ITEM_TAB_LOOT[0], "w"),
+        for tab, x, anchor in (("supplies", ITEM_TAB_SUPPLIES[1], "e"), ("keys", ITEM_TAB_KEYS[0], "w"),
+                               ("loot", ITEM_TAB_LOOT[0], "w"),
                                ("story", ITEM_TAB_STORY[0], "w")):
             c.create_text(x, ITEM_TAB_Y, text=tab.upper(), anchor=anchor,
                           fill="#ffe37e" if tab == self.item_tab else "#9adbe8", font=self.font(16), tags=tag)
@@ -1016,17 +1034,20 @@ class GameMenu:
                     c.create_text(620, 180, text="Nothing to keep\ntrack of yet.", anchor="w",
                                   fill="#ffffff", font=self.font(20), tags=tag)
                 hint = "LEFT/RIGHT tabs · what the journey has put in your hands"
-            elif self.item_tab == "loot":
+            elif self.item_tab in ("loot", "keys"):
                 if items:
                     name, count = items[self.item_index]
                     c.create_text(620, 150, text=name.upper(), anchor="w", fill="#ffe37e",
                                   font=self.font(20, True), tags=tag)
                     c.create_text(620, 182, text=f"Owned  x{count}", anchor="w", fill="#80eaf5",
                                   font=self.font(18), tags=tag)
-                    c.create_text(620, 220, text=loot_inspect(name), anchor="nw", width=240,
+                    detail = (loot_inspect(name) if self.item_tab == "loot"
+                              else "Key item. Use it on the den gate.")
+                    c.create_text(620, 220, text=detail, anchor="nw", width=240,
                                   fill="#ffffff", font=self.font(18), tags=tag)
                 else:
-                    c.create_text(620, 180, text="No loot collected yet.", anchor="w",
+                    empty = "No loot collected yet." if self.item_tab == "loot" else "No key items yet."
+                    c.create_text(620, 180, text=empty, anchor="w",
                                   fill="#ffffff", font=self.font(20), tags=tag)
                 hint = "LEFT/RIGHT tabs · inspect only · cannot use on party"
             elif self.item_targeting:

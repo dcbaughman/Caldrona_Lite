@@ -60,6 +60,7 @@ def capture(app):
     state['bazaar_bought'] = sorted(app.bazaar_bought)
     state['encounter_steps'] = app.encounters.steps_left
     state['cave_story'] = deepcopy(app.cave_story)
+    state['key_items'] = deepcopy(getattr(app, 'key_items', {}))
     # The Old Waterway has shrines of its own, so a journey can be kept down there.
     town = getattr(app, 'windehus', None)
     if getattr(app, 'in_town', False) and town is not None and town.deep.inside:
@@ -108,6 +109,9 @@ def validate(state):
             raise SaveError('Invalid inventory.')
     if not isinstance(state['bazaar_bought'],list) or any(not isinstance(x,str) for x in state['bazaar_bought']):
         raise SaveError('Invalid bazaar progress.')
+    keys = state.get('key_items', {})
+    if not isinstance(keys, dict) or any(not isinstance(k, str) or not count(v) for k, v in keys.items()):
+        raise SaveError('Invalid key items.')
     party=state['party']
     if not isinstance(party,list) or not 1 <= len(party) <= 4:
         raise SaveError('Invalid party.')

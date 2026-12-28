@@ -9,6 +9,10 @@ SUPPLIES = {
     "Greater Ether": (80, "Restores up to 20 MP."),
     "Ember Feather": (30, "Revives a fainted ally at 25% HP."),
     "Remedy": (12, "Cures Poison, Frozen, Darkness, Silence, and Webbed."),
+}
+
+# Key items are bought or found, never used from the battle or field supply lists.
+KEY_ITEMS = {
     "Pitch Torch": (8, "A pitch-soaked torch. Fire loosens the silk on the den gate."),
 }
 
@@ -27,10 +31,10 @@ RESTORES = {                    # what each fills, how much of it, and the share
 }
 
 
-def supply_names(held):
-    """The rows of an Items list, in order. They stay put as things are used up, and the second stage's bottles
-    have no row until the party has had one."""
-    return tuple(name for name in (*SUPPLIES, *RARE_SUPPLIES) if name not in SECOND_STAGE or name in held)
+def supply_names(held, potions):
+    """Show only usable supplies in catalog order, including the stronger bottles."""
+    return tuple(name for name in (*SUPPLIES, *RARE_SUPPLIES)
+                 if (potions if name == "Potion" else held.get(name, 0)))
 
 
 def item_gain_text(name, count=1):
@@ -57,8 +61,8 @@ def apply_supply(name, member, ailments=None):
             return False, f"{target} has no ailments to cure."
         ailments.clear()
         return True, f"{target}'s ailments are cleansed."
-    if name == "Pitch Torch":
-        return False, "The torch is for the silk on the den gate."
+    if name in KEY_ITEMS:
+        return False, "Key items are not used from the supply list."
     if name not in RESTORES:
         return False, "That supply cannot be used."
     key, amount, share = RESTORES[name]
