@@ -438,6 +438,61 @@ def _signature_price(row, existing):
 def _icon_file(relative: str) -> Path:
     return Path(__file__).resolve().parent / "assets" / "items" / relative
 
+# Weapons and portraits 2026-12-27: Seer fans, Sollers katars, and Saint ward
+# shields, by id in file order. Each item is locked to its job. Kept apart
+# from SIGNATURE so the 36-piece lineup and class_kit stay as they were.
+WEAPONS_BATCH_20261227: dict[str, Equipment] = {}
+
+
+def _load_weapons_batch_20261227():
+    """Add the 12 wired items from ``data/weapons_batch_20261227.json``.
+
+    Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
+    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
+    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    no two-handed rule. Fans and katars use the weapon slot. Saint ward shields
+    use the existing shield (off-hand) slot.
+    """
+    path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261227.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Batch id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        hook_parts = tuple(part for part in _parse_hook(hook)
+                           if not (element and part[0] == "note" and part[1].casefold() == element))
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],),
+                                                   "basic_attack_fx": row.get("basic_attack_fx")})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=hook_parts,
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        WEAPONS_BATCH_20261227[item.id] = item
+
+
 # Weapons 2026-12-21: Tidecaller whips and Weaver shears, by id in file order.
 # Each item is locked to its job. Limotex daggers stay art only. Warden spears
 # and Ensifer falchions are promoted from stored_only once those jobs exist.
@@ -918,6 +973,7 @@ def _load_promoted_stored_weapons():
 
 _load_pack_equipment()
 _load_signature_lineup()
+_load_weapons_batch_20261227()
 _load_weapons_batch_20261221()
 _load_warden_gear()
 _load_riqizaurkeis_gear()
