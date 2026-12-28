@@ -7,7 +7,7 @@ from pathlib import Path
 
 from classes import JOBS
 from equipment import (CATALOG, CLASS_WEAPONS_20261224, SIGNATURE, can_wear, class_kit,
-                       equip)
+                       equip, stat_value)
 from items import gear_icon
 
 ROOT = Path(__file__).resolve().parent
@@ -86,7 +86,7 @@ class ClassWeapons20261224Tests(unittest.TestCase):
                 ok, message = equip(member, item.slot, item_id, {item_id: 1}, [member])
                 self.assertEqual(ok, allowed, (job, item_id, message))
 
-    def test_attack_effects_and_no_live_stats(self):
+    def test_attack_effects_and_live_stats(self):
         for item_id in SCYTHES:
             self.assertEqual(CATALOG[item_id].basic_attack_fx, "sword_strike", item_id)
         for item_id in GRAPPLES:
@@ -94,7 +94,16 @@ class ClassWeapons20261224Tests(unittest.TestCase):
         for item_id in BUCKLERS:
             self.assertEqual(CATALOG[item_id].basic_attack_fx, "", item_id)
         for item in CLASS_WEAPONS_20261224.values():
-            self.assertEqual(item.bonuses, {}, item.id)
+            self.assertTrue(item.bonuses, item.id)
+            self.assertIs(item, CATALOG[item.id])
+        riqi = {"name": "Tester", "job": "Riqizaurkeis", "hp": 10, "magic": 9, "strength": 5}
+        riqi["equipment"] = {"weapon": "sepulchre_scythe"}
+        self.assertGreater(stat_value(riqi, "magic"), 9)
+        corsair = {"name": "Tester", "job": "Corsair", "hp": 10, "magic": 9, "strength": 5}
+        corsair["equipment"] = {"weapon": "admirals_anchor_grapple"}
+        self.assertGreater(stat_value(corsair, "magic"), 9)
+        corsair["equipment"] = {"shield": "admirals_anchor_buckler"}
+        self.assertGreater(stat_value(corsair, "magic"), 9)
 
 
 if __name__ == "__main__":

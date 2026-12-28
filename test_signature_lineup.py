@@ -75,7 +75,10 @@ class SignatureLineupTests(unittest.TestCase):
             self.assertEqual(item.spd, int(row["suggested_stats"]["SPD"]))
             self.assertEqual(item.pen, int(row["suggested_stats"]["PEN"]))
             self.assertEqual(item.magic_bonus, int(row["suggested_magic_bonus"] or 0))
-            self.assertEqual(item.bonuses, {})
+            if item.magic_bonus:
+                self.assertEqual(item.bonuses.get("magic"), item.magic_bonus)
+            elif item.slot == "weapon":
+                self.assertGreaterEqual(item.bonuses.get("strength", 0), 1)
             self.assertNotIn("note", [part[0] for part in item.hook_parts])
             self.assertTrue(item.hook_parts, row["id"])
             counts[row["class"]] += 1
@@ -88,7 +91,9 @@ class SignatureLineupTests(unittest.TestCase):
             "pale_ash_crook", "iron_shortsword", "shadow_edge", "bronze_knife",
             "throwing_knife", "spellbook",
         ):
-            self.assertNotIn(CATALOG[borrowed].id, [item.id for item in class_kit(CATALOG[borrowed].jobs[0])])
+            jobs = CATALOG[borrowed].jobs
+            if jobs:
+                self.assertNotIn(CATALOG[borrowed].id, [item.id for item in class_kit(jobs[0])])
 
     def test_icon_hashes_match_lineup_and_legacy_entries_stay(self):
         for row in LINEUP["weapons"]:
@@ -150,10 +155,9 @@ class SignatureLineupTests(unittest.TestCase):
         self.assertTrue(equip(seer, "shield", focus.id, owned, roster)[0])
         self.assertFalse(can_wear(member("Retri", RETRI), mace))
 
-    def test_hooks_are_stored_and_do_not_change_stats(self):
+    def test_hooks_are_stored_and_max_hp_applies(self):
         saint = member("Retri", RETRI)
         saint["job"] = "Saint"
-        before = (saint["hp"], saint["max_hp"], saint["mp"], stat_value(saint, "max_hp"), stat_value(saint, "magic"))
         cairn = SIGNATURE["cairn_mace"]
         self.assertEqual(cairn.hook_parts, (("max_hp", "Max HP", 4, ""),))
         self.assertEqual(SIGNATURE["birch_rune_wand"].hook_parts, (("max_mp", "Max MP", 4, ""),))
@@ -165,13 +169,12 @@ class SignatureLineupTests(unittest.TestCase):
             (("status", "Delay", 20, ""), ("ability_vs", "Backstab", 15, "delayed")),
         )
         owned = {cairn.id: 1}
+        before_max = stat_value(saint, "max_hp")
         self.assertTrue(equip(saint, "weapon", cairn.id, owned, [saint])[0])
         apply_signature_hook(saint, cairn)
-        self.assertEqual(
-            (saint["hp"], saint["max_hp"], saint["mp"], stat_value(saint, "max_hp"), stat_value(saint, "magic")),
-            before,
-        )
+        self.assertEqual(stat_value(saint, "max_hp"), before_max + 4)
         self.assertEqual(saint["equipment"]["weapon"], cairn.id)
+        self.assertEqual(SIGNATURE["birch_rune_wand"].bonuses.get("max_mp"), 4)
 
     def test_cave_stall_is_rung_one_plus_potion_and_ether(self):
         ids = cave_exit_ids()

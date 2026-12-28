@@ -17,7 +17,7 @@ It is not part of ``class_kit`` and the cave-exit stall does not sell it.
 import hashlib
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Mapping
 
@@ -118,6 +118,10 @@ CATALOG = {
         Equipment("shalehorn_crook", "Shalehorn Crook", "weapon", {"strength": 3, "magic": 3, "max_mp": 3},
                   "A Saint's weapon carved from Shalehorn's fallen horn.", jobs=("Saint",), basic_attack_fx="blunt_impact",
                   weapon_type="staff"),
+        Equipment("toadstone_charm", "Toadstone Charm", "accessory",
+                  {"magic_defense": 2, "max_mp": 3, "luck": 1},
+                  "A grassland river-stone set in wire. Steadies magic.",
+                  icon="goods/toadstone.png"),
     )
 }
 STARTING_GEAR = {
@@ -270,14 +274,152 @@ def _parse_hook(hook: str) -> tuple:
     return tuple(parts)
 
 
-def apply_signature_hook(member, item=None):
-    """No-op. Signature hooks are data until an effect system exists.
+# Status hooks that combat can actually apply. Delay and Sleep stay stored only.
+LIVE_STATUS_HOOKS = {"slow": "slow", "poison": "poison", "frozen": "frozen",
+                     "darkness": "darkness", "silence": "silence", "webbed": "webbed"}
+CLASS_KITS = {
+    "Seer": ("yew_seer_wand", "slate_rune_focus"),
+    "Saint": ("pilgrims_mace", "prayer_book"),
+    "Sollers": ("purse_knife", "leather_sap"),
+    "Tidecaller": ("driftwood_wand", "pearl_lipped_conch"),
+    "Weaver": ("spinners_blackthorn_wand", "ebony_drop_spindle"),
+    "Riqizaurkeis": ("mourners_ash_wand", "iron_banded_casket"),
+    "Corsair": ("deckhands_cutlass",),
+    "Ensifer": ("bearers_bastard_sword",),
+    "Warden": ("watchmans_bec_de_corbin", "nightwatch_heater_shield"),
+}
 
-    TODO: apply element attunement, ability percent, status chance, max HP,
-    max MP, and +MAG from ``item.hook_parts``. The numbers are placeholders
-    for Caleb to tune. This must not change HP, MP, or combat stats.
-    """
+
+def apply_signature_hook(member, item=None):
+    """Hooks live on the item. Equip already reads them through stat_bonus."""
     return None
+
+
+def equipped_items(member):
+    return [item for item_id in member.get("equipment", {}).values()
+            if (item := item_for(item_id)) is not None]
+
+
+def ability_bonus_percent(member, ability_name, qualifier=""):
+    """Sum +N% hooks whose ability name matches the move being used."""
+    if not ability_name:
+        return 0
+    wanted = ability_name.casefold()
+    total = 0
+    for item in equipped_items(member):
+        for kind, label, amount, extra in item.hook_parts:
+            if kind == "ability" and label.casefold() == wanted:
+                total += amount
+            elif kind == "ability_vs" and label.casefold() == wanted:
+                if not qualifier or extra.casefold() == qualifier.casefold():
+                    total += amount
+    return total
+
+
+def status_hook_chances(member):
+    """Implemented status procs from equipped gear. Delay and Sleep are omitted."""
+    chances = {}
+    for item in equipped_items(member):
+        for kind, label, amount, _extra in item.hook_parts:
+            status = LIVE_STATUS_HOOKS.get(label.casefold())
+            if kind == "status" and status:
+                chances[status] = max(chances.get(status, 0), amount)
+    return chances
+
+
+def gear_traits(item):
+    """Short Equip-preview lines for element, immunity, resist, Steal, and hooks."""
+    if item is None:
+        return ()
+    lines = []
+    if item.element:
+        lines.append(f"Element: {item.element}")
+    if item.status_immunities:
+        labels = ", ".join(status.title() for status in item.status_immunities)
+        lines.append(f"Immune: {labels}")
+    if item.fire_resistance:
+        lines.append(f"Fire resist {item.fire_resistance}%")
+    if item.id == "pickpocket_dirk":
+        lines.append("Steal odds 80 / 30 / 22 percent")
+    if item.magic_bonus:
+        lines.append(f"Magic +{item.magic_bonus}")
+    for kind, label, amount, extra in item.hook_parts:
+        if kind == "ability":
+            lines.append(f"+{amount}% {label}")
+        elif kind == "ability_vs":
+            lines.append(f"+{amount}% {label} vs {extra}")
+        elif kind == "status":
+            live = label.casefold() in LIVE_STATUS_HOOKS
+            lines.append(f"{amount}% {label}" + ("" if live else " (not in combat yet)"))
+        elif kind in ("max_hp", "max_mp"):
+            lines.append(f"+{amount} {label}")
+        elif kind == "magic":
+            lines.append("+MAG")
+        elif kind == "note":
+            lines.append(label)
+    return tuple(lines)
+
+
+def gear_sell_price(item):
+    if item is None:
+        return 0
+    if item.suggested_price:
+        return max(4, item.suggested_price // 2)
+    live = sum(abs(value) for value in item.bonuses.values())
+    return max(4, 6 + live * 3)
+
+
+def _live_bonuses(item):
+    """Turn stored magic, ATK, and Max HP/MP hooks into combat bonuses."""
+    if item.bonuses and item.id in {
+        "leather_vest", "quarry_coat", "cinder_coat", "training_sword", "miner_blade",
+        "wood_shield", "lucky_charm", "quartz_pendant", "field_guard", "quarry_mantle",
+        "silkweave_coat", "broodguard_seal", "pit_lantern", "embersteel_blade",
+        "pickpocket_dirk", "shalehorn_crook", "toadstone_charm",
+        "hooded_watch_lantern", "nightwatch_heater_shield", "vigil_pavise", "wardens_alarum_horn",
+    }:
+        return dict(item.bonuses)
+    bonuses = dict(item.bonuses)
+    if item.magic_bonus:
+        bonuses["magic"] = bonuses.get("magic", 0) + item.magic_bonus
+    for kind, label, amount, _extra in item.hook_parts:
+        if kind == "max_hp":
+            bonuses["max_hp"] = bonuses.get("max_hp", 0) + amount
+        elif kind == "max_mp":
+            bonuses["max_mp"] = bonuses.get("max_mp", 0) + amount
+        elif kind == "magic" and not item.magic_bonus:
+            bonuses["magic"] = bonuses.get("magic", 0) + 1
+    if item.slot == "weapon" and not item.magic_bonus:
+        strength = item.atk if item.atk else (2 if item.rung else 0)
+        if item.id == "practice_sword":
+            strength = 1
+        if strength:
+            bonuses["strength"] = bonuses.get("strength", 0) + strength
+    if item.slot == "shield" and not bonuses and item.rung:
+        bonuses["defense"] = 1
+    return bonuses
+
+
+def _apply_live_catalog():
+    for item_id in list(CATALOG):
+        bonuses = _live_bonuses(CATALOG[item_id])
+        if bonuses != dict(CATALOG[item_id].bonuses):
+            CATALOG[item_id] = replace(CATALOG[item_id], bonuses=bonuses)
+    practice = CATALOG.get("practice_sword")
+    if practice is not None:
+        CATALOG["practice_sword"] = replace(
+            practice, jobs=(), bonuses={"strength": 1},
+            description="A blunt wooden trainer anyone can swing.",
+        )
+    for lineup_id, item in list(SIGNATURE.items()):
+        live = CATALOG.get(item.id)
+        if live is not None:
+            SIGNATURE[lineup_id] = live
+    for bucket in (WEAPONS_BATCH_20261205, WEAPONS_BATCH_20261215, WEAPONS_BATCH_20261221,
+                   WARDEN_GEAR, RIQIZAURKEIS_GEAR, CLASS_WEAPONS_20261224):
+        for item_id in list(bucket):
+            if item_id in CATALOG:
+                bucket[item_id] = CATALOG[item_id]
 
 
 def _signature_price(row, existing):
@@ -295,6 +437,61 @@ def _signature_price(row, existing):
 
 def _icon_file(relative: str) -> Path:
     return Path(__file__).resolve().parent / "assets" / "items" / relative
+
+# Weapons and portraits 2026-12-27: Seer fans, Sollers katars, and Saint ward
+# shields, by id in file order. Each item is locked to its job. Kept apart
+# from SIGNATURE so the 36-piece lineup and class_kit stay as they were.
+WEAPONS_BATCH_20261227: dict[str, Equipment] = {}
+
+
+def _load_weapons_batch_20261227():
+    """Add the 12 wired items from ``data/weapons_batch_20261227.json``.
+
+    Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
+    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
+    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    no two-handed rule. Fans and katars use the weapon slot. Saint ward shields
+    use the existing shield (off-hand) slot.
+    """
+    path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261227.json"
+    if not path.is_file():
+        return
+    for row in json.loads(path.read_text(encoding="utf-8"))["weapons"]:
+        if row["id"] in CATALOG:
+            raise RuntimeError(f"Batch id {row['id']} is already in the catalog")
+        digest = hashlib.sha256(_icon_file(row["icon"]).read_bytes()).hexdigest()
+        if digest != row["dest_sha256"]:
+            raise RuntimeError(f"{row['icon']} sha256 {digest} != {row['dest_sha256']}")
+        stats = row["suggested_stats"]
+        element = row.get("element") or ""
+        hook = row.get("hook") or ""
+        hook_parts = tuple(part for part in _parse_hook(hook)
+                           if not (element and part[0] == "note" and part[1].casefold() == element))
+        item = Equipment(
+            row["id"], row["name"], row["slot"], dict(row.get("bonuses") or {}),
+            row.get("flavor") or row["name"],
+            jobs=(row["class"],),
+            icon=row["icon"],
+            atk=int(stats.get("ATK") or 0),
+            spd=int(stats.get("SPD") or 0),
+            reach=str(stats.get("REACH") if stats.get("REACH") is not None else ""),
+            pen=int(stats.get("PEN") or 0),
+            magic_bonus=int(row.get("suggested_magic_bonus") or 0),
+            basic_attack_fx=(_basic_attack_effect({"weapon_type": row["type"], "id": row["id"],
+                                                   "classes": (row["class"],),
+                                                   "basic_attack_fx": row.get("basic_attack_fx")})
+                             if row["slot"] == "weapon" else ""),
+            suggested_price=int(row["price"]),
+            weapon_type=row["type"],
+            rung=int(row["rung"]),
+            hook=hook,
+            element=element,
+            hook_parts=hook_parts,
+            lineup_id=row["id"],
+        )
+        CATALOG[item.id] = item
+        WEAPONS_BATCH_20261227[item.id] = item
+
 
 # Weapons 2026-12-21: Tidecaller whips and Weaver shears, by id in file order.
 # Each item is locked to its job. Limotex daggers stay art only. Warden spears
@@ -832,6 +1029,7 @@ def _load_class_weapons_20261224():
 
 _load_pack_equipment()
 _load_signature_lineup()
+_load_weapons_batch_20261227()
 _load_weapons_batch_20261221()
 _load_warden_gear()
 _load_riqizaurkeis_gear()
@@ -839,3 +1037,4 @@ _load_weapons_batch_20261205()
 _load_weapons_batch_20261215()
 _load_promoted_stored_weapons()
 _load_class_weapons_20261224()
+_apply_live_catalog()

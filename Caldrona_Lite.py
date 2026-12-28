@@ -43,8 +43,9 @@ from game_menu import GameMenu
 from party_walk import DIRECTIONS, PartyTrail, facing, field_order
 from opening_trail import OpeningTrail
 from stats import RETRI, member, grow, restore_party
-from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
-from equipment import STARTING_GEAR, item_for, stat_value
+from consumables import KEY_ITEMS, RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
+from equipment import STARTING_GEAR, gear_sell_price, item_for, stat_value
+from shops import weapon_shop_ids, weapon_shop_prices
 from battle import (BattleModel, BattleScene, BattleTransition, EncounterMeter,
                     DenMotherBattle, EmberWyvernBattle, MAX_HP, MAX_POTIONS, gain_xp, SHALEHORN, ShalehornBattle,
                     cave_encounter, depths_encounter, grassland_encounter)
@@ -427,6 +428,7 @@ class CaldronaLite:
         self.game_menu.set_field_leader = self._set_field_leader
         self.game_menu.formation_changed = lambda: self._place_player(self.world_camera)
         self.game_menu.inventory = self._supply_inventory
+        self.game_menu.key_inventory = self._key_inventory
         self.game_menu.loot_inventory = self._loot_inventory
         self.game_menu.use_item = self._use_menu_item
         self.game_menu.gear_inventory = lambda: self.gear_inventory
@@ -995,7 +997,7 @@ class CaldronaLite:
                     self._open_tome()
             elif not self.game_menu.active:
                 self.canvas.itemconfigure(self.interaction_hint, state="hidden")
-                if not (self.in_town or self.lower_workings.interact() or self.mine_story.interact() or self.side_drift.interact() or self._interact_save_sphere() or self._interact_merren()
+                if not (self._interact_town_shop() or self.in_town or self.lower_workings.interact() or self.mine_story.interact() or self.side_drift.interact() or self._interact_save_sphere() or self._interact_merren()
                         or self._interact_korward()
                         or self._interact_white_stone() or self._interact_quarry()
                         or self._interact_den() or self._interact_temur()):
@@ -1324,7 +1326,11 @@ class CaldronaLite:
             return
         if self.screen == "shop":
             if 155 <= x < 805 and 149 <= y <= 176:
-                self._change_shop_tab(int((x - 155) // 217) - self.shop_tab)
+                width = 650 // max(1, len(self._shop_tabs()))
+                self.shop_tab = min(len(self._shop_tabs()) - 1, max(0, int((x - 155) // width)))
+                self.shop_selection = 0
+                self.shop_feedback = ""
+                self._draw_merren_shop()
                 return
             stock = self._shop_stock()
             spacing = self._shop_row_spacing(stock)
@@ -1399,6 +1405,7 @@ class CaldronaLite:
         self.grass_camera = None
         self.merren_shop_pending = False
         self.merren_hint_seen = False
+        self.shop_kind = "merren"
         self.merren_tile = (35, 5)
         self.x, self.y = self.cave.spawn
         if opening or from_trail:
@@ -1457,8 +1464,12 @@ class CaldronaLite:
         self.encounters = EncounterMeter()
         self.hp, self.potions, self.gold = MAX_HP, MAX_POTIONS, 0
         self.supplies = {"Remedy": 2}
+        self.key_items = {}
         for supply, count in trail_supplies.items():
-            self.supplies[supply] = self.supplies.get(supply, 0) + count
+            if supply in KEY_ITEMS:
+                self.key_items[supply] = self.key_items.get(supply, 0) + count
+            else:
+                self.supplies[supply] = self.supplies.get(supply, 0) + count
         self.level, self.xp = 1, 0
         self.party = [member("Retri", RETRI)]
         initialize_research(self.party[0])
@@ -1646,6 +1657,10 @@ class CaldronaLite:
                 self.cave_story["entrance_collapsed"] = False
         for key in SAVE_FIELDS:
             setattr(self, key, state[key])
+        self.key_items = dict(state.get("key_items") or {})
+        torch = self.supplies.pop("Pitch Torch", 0)
+        if torch:
+            self.key_items["Pitch Torch"] = self.key_items.get("Pitch Torch", 0) + torch
         self.field_leader = state.get("field_leader", "Retri")
         self.route_map = state.get("route_map", False)
         self.cordon_open = state.get("cordon_open", False)
@@ -1671,8 +1686,15 @@ class CaldronaLite:
             self._start_area_music()
 
     def _supply_inventory(self):
-        return {name: self.potions if name == "Potion" else self.supplies.get(name, 0)
-                for name in (*SUPPLIES, *RARE_SUPPLIES)}
+        owned = {}
+        for name in (*SUPPLIES, *RARE_SUPPLIES):
+            count = self.potions if name == "Potion" else self.supplies.get(name, 0)
+            if count:
+                owned[name] = count
+        return owned
+
+    def _key_inventory(self):
+        return {name: count for name, count in self.key_items.items() if count}
 
     def _loot_inventory(self):
         owned = {}
@@ -1733,6 +1755,7 @@ class CaldronaLite:
     def _open_astral(self, reveal=False, *, stone=BLUE_STONE):
         if not hasattr(self, "astral_scene"):
             self.astral_scene = AstralScene(self.canvas, self._font, ASSETS)
+            self.astral_scene.app = self
         if self.game_menu.active:
             self.game_menu.close()
         self.keys.clear()
@@ -1830,8 +1853,8 @@ class CaldronaLite:
         target = self._facing_tile()
         if target == DEN_DOOR and current in (DEN_ENTRY, DEN_APPROACH):
             if not self.cave_story["den_unsealed"]:
-                if self.supplies.get("Pitch Torch", 0) > 0:
-                    self.supplies["Pitch Torch"] -= 1
+                if self.key_items.get("Pitch Torch", 0) > 0:
+                    self.key_items["Pitch Torch"] -= 1
                     self.cave_story["den_unsealed"] = True
                     self._update_world(force=True)
                     self.dialogue.show([DialogueLine(
@@ -1931,6 +1954,21 @@ class CaldronaLite:
             direction = "down" if dy >= 0 else "up"
         self.canvas.itemconfigure(item, image=frames[direction])
 
+    def _interact_town_shop(self):
+        if not self.in_town or self.windehus.room is None:
+            return False
+        room = self.windehus.room.name
+        if room == "weapons":
+            self._open_merren_shop("weapons")
+            return True
+        if room == "goods":
+            self._open_merren_shop("goods")
+            return True
+        if room == "armour":
+            self._open_merren_shop("weapons")
+            return True
+        return False
+
     def _interact_merren(self):
         if not self.outdoors:
             return False
@@ -1958,8 +1996,9 @@ class CaldronaLite:
         self.cordon.talk()
         return True
 
-    def _open_merren_shop(self):
+    def _open_merren_shop(self, kind="merren"):
         self.screen = "shop"
+        self.shop_kind = kind
         self.shop_tab = 0
         self.shop_selection = 0
         self.shop_feedback = ""
@@ -1967,19 +2006,53 @@ class CaldronaLite:
         self.shop_repeat_at = 0.0
         self._draw_merren_shop()
 
+    def _shop_tabs(self):
+        if getattr(self, "shop_kind", "merren") == "weapons":
+            return ("WEAPONS",)
+        if getattr(self, "shop_kind", "merren") == "goods":
+            return ("SUPPLIES",)
+        return ("SUPPLIES", "SELL LOOT", "BAZAAR", "WEAPONS")
+
+    def _sell_stock(self):
+        stock = dict(BAZAAR_MATERIALS)
+        from equipment import available_count
+        for item_id, count in self.gear_inventory.items():
+            item = item_for(item_id)
+            if item is None:
+                continue
+            free = available_count(self.gear_inventory, self.party, item_id)
+            if free:
+                stock[item_id] = gear_sell_price(item)
+        return stock
+
+    def _weapon_stock(self):
+        jobs = []
+        for person in self.party:
+            job = person.get("job")
+            if job and job not in jobs:
+                jobs.append(job)
+        prices = weapon_shop_prices()
+        return {item_id: prices[item_id] for item_id in weapon_shop_ids(jobs) if item_id in prices}
+
     def _shop_stock(self):
-        if self.shop_tab == 1:
-            return BAZAAR_MATERIALS
-        if self.shop_tab == 2:
+        tabs = self._shop_tabs()
+        tab = tabs[self.shop_tab] if self.shop_tab < len(tabs) else tabs[0]
+        if tab == "SELL LOOT":
+            return self._sell_stock()
+        if tab == "BAZAAR":
             return BAZAAR
-        return SUPPLIES
+        if tab == "WEAPONS":
+            return self._weapon_stock()
+        stock = dict(SUPPLIES)
+        stock.update(KEY_ITEMS)
+        return stock
 
     @staticmethod
     def _shop_row_spacing(stock):
         return 32 if len(stock) > 4 else 39
 
     def _change_shop_tab(self, step):
-        self.shop_tab = (self.shop_tab + step) % 3
+        self.shop_tab = (self.shop_tab + step) % len(self._shop_tabs())
         self.shop_selection = 0
         self.shop_feedback = ""
         self._draw_merren_shop()
@@ -1999,6 +2072,8 @@ class CaldronaLite:
             inventory = self.analects
         elif key in BAZAAR_MATERIALS:
             inventory = self.materials
+        elif key in KEY_ITEMS:
+            inventory = self.key_items
         elif key in SUPPLIES or key in RARE_SUPPLIES:
             inventory = self.supplies
         elif item_for(key) is not None:
@@ -2011,20 +2086,26 @@ class CaldronaLite:
         c, tag = self.canvas, "merren_shop"
         c.delete(tag)
         c.create_rectangle(132, 90, 828, 467, fill="#101625", outline=GOLD, width=3, tags=tag)
-        c.create_text(159, 117, text="MERREN'S WARES", anchor="w", fill=GOLD,
+        title = {"weapons": "WINDEHUS ARMS", "goods": "WINDEHUS GOODS"}.get(
+            getattr(self, "shop_kind", "merren"), "MERREN'S WARES")
+        c.create_text(159, 117, text=title, anchor="w", fill=GOLD,
                       font=self._font(25, True), tags=tag)
         c.create_text(801, 117, text=f"{self.gold} GOLD", anchor="e", fill=GOLD,
                       font=self._font(22), tags=tag)
-        for i, label in enumerate(("SUPPLIES", "SELL LOOT", "BAZAAR")):
-            x = 155 + 217*i
+        tabs = self._shop_tabs()
+        width = 650 // max(1, len(tabs))
+        for i, label in enumerate(tabs):
+            x = 155 + width * i
             active = i == self.shop_tab
-            c.create_rectangle(x, 149, x+214, 176, fill="#242181" if active else "#192137",
+            c.create_rectangle(x, 149, x + width - 4, 176, fill="#242181" if active else "#192137",
                                outline="#63829a", tags=tag)
-            c.create_text(x+107, 162, text=label, fill=GOLD if active else CREAM,
+            c.create_text(x + (width - 4) // 2, 162, text=label, fill=GOLD if active else CREAM,
                           font=self._font(16), tags=tag)
         for x, title in ((689, "PRICE"), (796, "OWNED")):
             c.create_text(x, 187, text=title, anchor="e", fill=MUTED, font=self._font(14), tags=tag)
         stock = self._shop_stock()
+        if stock:
+            self.shop_selection = min(self.shop_selection, len(stock) - 1)
         spacing = self._shop_row_spacing(stock)
         for i, (key, offer) in enumerate(stock.items()):
             y = 214 + i * spacing
@@ -2035,29 +2116,46 @@ class CaldronaLite:
                 c.create_text(175, y, text="▶", fill=CREAM, font=self._font(18), tags=tag)
             c.create_text(198, y, text=loot_name(key), anchor="w", fill=GOLD if selected else CREAM,
                           font=self._font(22), tags=tag)
-            if self.shop_tab == 1:
-                price, owned = str(offer), self.materials.get(key, 0)
-            elif self.shop_tab == 2:
+            tab = self._shop_tabs()[self.shop_tab]
+            if tab == "SELL LOOT":
+                price = str(offer)
+                owned = (self.materials.get(key, 0) if key in BAZAAR_MATERIALS
+                         else self.gear_inventory.get(key, 0))
+            elif tab == "BAZAAR":
                 price = "SOLD" if key in self.bazaar_bought else str(offer[0]) if self._bazaar_unlocked(key) else "LOCKED"
                 owned = self.gear_inventory.get(key, 0)
+            elif tab == "WEAPONS":
+                price, owned = str(offer), self.gear_inventory.get(key, 0)
             else:
-                price, owned = str(offer[0]), self._supply_inventory()[key]
+                owned_map = self._key_inventory() if key in KEY_ITEMS else self._supply_inventory()
+                price, owned = str(offer[0]), owned_map.get(key, 0)
             c.create_text(689, y, text=price, anchor="e", fill=CREAM,
                           font=self._font(20), tags=tag)
             c.create_text(796, y, text=str(owned), anchor="e", fill=CREAM,
                           font=self._font(20), tags=tag)
+        if not stock:
+            c.create_text(159, 367, text="Nothing in stock.", anchor="w", fill=CREAM,
+                          font=self._font(17), tags=tag)
+            return
         key = tuple(stock)[self.shop_selection]
-        if self.shop_tab == 1:
-            detail = f"Sold to Merren: {self.materials_sold.get(key, 0)}. Material sales unlock Bazaar gear."
-        elif self.shop_tab == 2 and not self._bazaar_unlocked(key):
+        tab = self._shop_tabs()[self.shop_tab]
+        if tab == "SELL LOOT":
+            if key in BAZAAR_MATERIALS:
+                detail = f"Sold to Merren: {self.materials_sold.get(key, 0)}. Material sales unlock Bazaar gear."
+            else:
+                detail = f"Sell spare {loot_name(key)} for {stock[key]} gold. Equipped copies stay."
+        elif tab == "BAZAAR" and not self._bazaar_unlocked(key):
             required = BAZAAR[key][1]
             progress = ", ".join(f"{self.materials_sold.get(name, 0)}/{count} {name}"
                                  for name, count in required.items())
             detail = f"Sell to Merren: {progress}."
-        elif self.shop_tab == 2:
+        elif tab == "BAZAAR":
             detail = item_for(key).description
+        elif tab == "WEAPONS":
+            item = item_for(key)
+            detail = item.description if item else key
         else:
-            detail = SUPPLIES[key][1]
+            detail = (KEY_ITEMS[key][1] if key in KEY_ITEMS else SUPPLIES[key][1])
         c.create_text(159, 367, text=detail, anchor="w", width=625, fill=CREAM,
                       font=self._font(17), tags=tag)
         c.create_text(159, 398, text=self.shop_feedback, anchor="w", fill=GOLD,
@@ -2067,28 +2165,42 @@ class CaldronaLite:
 
     def _buy_supply(self):
         stock = self._shop_stock()
-        key = tuple(stock)[self.shop_selection]
-        if self.shop_tab == 1:
-            if self.materials.get(key, 0):
-                self.materials[key] -= 1
-                self.materials_sold[key] = self.materials_sold.get(key, 0) + 1
-                self.gold += stock[key]
-                self.shop_feedback = f"Sold {key}. +{stock[key]} Gold"
-            else:
-                self.shop_feedback = f"No {key} to sell."
+        if not stock:
+            self.shop_feedback = "Nothing in stock."
             self._draw_merren_shop()
             return
-        if self.shop_tab == 2 and (key in self.bazaar_bought or not self._bazaar_unlocked(key)):
+        key = tuple(stock)[self.shop_selection]
+        tab = self._shop_tabs()[self.shop_tab]
+        if tab == "SELL LOOT":
+            if key in BAZAAR_MATERIALS:
+                if self.materials.get(key, 0):
+                    self.materials[key] -= 1
+                    self.materials_sold[key] = self.materials_sold.get(key, 0) + 1
+                    self.gold += stock[key]
+                    self.shop_feedback = f"Sold {key}. +{stock[key]} Gold"
+                else:
+                    self.shop_feedback = f"No {key} to sell."
+            else:
+                from equipment import available_count
+                if available_count(self.gear_inventory, self.party, key):
+                    self.gear_inventory[key] -= 1
+                    self.gold += stock[key]
+                    self.shop_feedback = f"Sold {loot_name(key)}. +{stock[key]} Gold"
+                else:
+                    self.shop_feedback = "No spare copy to sell."
+            self._draw_merren_shop()
+            return
+        if tab == "BAZAAR" and (key in self.bazaar_bought or not self._bazaar_unlocked(key)):
             self.shop_feedback = "Already purchased." if key in self.bazaar_bought else "Sell the listed materials first."
             self._draw_merren_shop()
             return
-        price = stock[key][0]
+        price = stock[key][0] if tab == "BAZAAR" or tab == "SUPPLIES" else stock[key]
         if self.gold < price:
             self.shop_feedback = "You don't have enough gold."
         else:
             self.gold -= price
             self._receive_loot(key, 1)
-            if self.shop_tab == 2:
+            if tab == "BAZAAR":
                 self.bazaar_bought.add(key)
             self.shop_feedback = item_gain_text(loot_name(key))
         self._draw_merren_shop()
@@ -2287,6 +2399,7 @@ class CaldronaLite:
             else:
                 model = BattleModel(cave_encounter(self.encounters.rng), **battle_args)
             self.den_boss_pending = False
+            model.owned_analects = dict(self.analects)
             self.battle.start(model, now, outdoors=self.outdoors, in_depths=in_depths)
             self.screen = "battle"
             if isinstance(model, EmberWyvernBattle) and WYVERN_MUSIC.exists():

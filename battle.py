@@ -9,7 +9,8 @@ import random
 import tkinter as tk
 from stats import RETRI, RETRI_HP_PER_LEVEL, grow
 from classes import OUTFIT_JOBS, current_job
-from equipment import equipment_crit_bonus, item_for, resist_fire, stat_bonus, stat_value, worn_id
+from equipment import (ability_bonus_percent, equipment_crit_bonus, item_for, resist_fire,
+                       stat_bonus, stat_value, status_hook_chances, worn_id)
 from combat_math import critical_chance, critical_damage, physical_damage
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
 from shalehorn_fx import ShalehornEffects
@@ -27,7 +28,7 @@ from enemy_motion import BROOD_SHADE_STEPS, enemy_pose_frame, idle_offset, load_
 from research import ATTACK_MULTIPLIERS, LESSONS
 from abilities import RESEARCH_FX, frame_index, learned_abilities, lesson_variant, strike_variant
 from arrow_fx import FLIGHT_MS, TAG as BOW_SHOT_TAG, draw_shot
-from loot import PROFILES, loot_name, roll_kill, roll_steal
+from loot import PROFILES, guarantee_analects, loot_name, roll_kill, roll_steal
 from research import Lesson, record_observation
 from item_slots import draw_item_slot
 from items import supply_icon
@@ -248,6 +249,26 @@ EMBER_WYVERN = Enemy("Ember Wyvern", "ember-wyvern.png", 120, (14, 18), 3, 28, "
 
 ENEMY_ROSTER = (*ENEMIES, *GRASSLAND_ENEMIES, *DEPTHS_ENEMIES, SPIDERLING, DEN_MOTHER, SHALEHORN, EMBER_WYVERN)
 
+# Extra affinities beyond each foe's fire_damage_percent. 100 is neutral.
+ELEMENT_AFFINITY = {
+    "Ivory Spider": {"fire": 150, "ice": 125, "holy": 110},
+    "Echo Bat": {"holy": 125, "dark": 75, "starlight": 110},
+    "Rock Crawler": {"water": 125, "earth": 75},
+    "Cinder Hornet": {"fire": 50, "water": 150, "ice": 125},
+    "Ashmane Wolf": {"fire": 125, "ice": 110},
+    "Torshield Ram": {"water": 110, "earth": 80},
+    "Hollow Weaver": {"fire": 150, "ice": 125},
+    "Emberwraith": {"fire": 50, "water": 150, "ice": 125, "holy": 125},
+    "Silk Sarcophagus": {"fire": 125, "holy": 110},
+    "Brood Stalker": {"fire": 150, "ice": 125},
+    "Spiderling": {"fire": 200, "ice": 125},
+    "Den Mother": {"fire": 150, "ice": 125, "holy": 110},
+    "Shalehorn": {"water": 125, "earth": 80, "holy": 110},
+    "Ember Wyvern": {"fire": 50},
+}
+FORETELL_ELEMENTS = ("fire", "water", "ice", "holy", "dark", "poison", "starlight",
+                     "onyx", "nox", "earth", "topaz")
+
 
 class BattleModel(KitMixin):
     """Combat effects, with a CTB queue activated by the battle scene."""
@@ -276,6 +297,7 @@ class BattleModel(KitMixin):
         self.stolen = Counter()
         self.rolled_kills = set()
         self.steal_attempts = set()
+        self.owned_analects = {}
         self.wards = {}
         self.marks = {}
         self.black_thread = None
@@ -476,10 +498,14 @@ class BattleModel(KitMixin):
         return sum(foe.loot.rp for foe in self.enemies if foe.loot is not None)
 
     def collect_kill_drops(self):
+        killed = []
         for index, (foe, hp) in enumerate(zip(self.enemies, self.health)):
             if hp == 0 and index not in self.rolled_kills and foe.loot is not None:
                 self.rolled_kills.add(index)
                 self.drops.update(roll_kill(foe.loot, self.loot_rng))
+                killed.append(foe.name)
+        if killed:
+            guarantee_analects(self.drops, killed, getattr(self, "owned_analects", {}))
 
     def _hit_target(self, damage, physical=False, element=None, *, include_mark=True, can_crit=False):
         if include_mark:damage = self.kit_outgoing(damage, physical)
@@ -497,6 +523,8 @@ class BattleModel(KitMixin):
             self.outcome = "victory"
         self.collect_kill_drops()
         if self.enemy_hp == 0:self.statuses.clear_ko(("enemy",self.target))
+        if physical and self.damage > 0 and self.enemy_hp > 0:
+            self._apply_weapon_status_hooks()
 
     def _take_party_damage(self, index, damage, *, clip=False, incoming=True, fire_damage=0, single_target=True):
         original = index
@@ -601,7 +629,21 @@ class BattleModel(KitMixin):
         return weapon.element if weapon is not None else None
 
     def enemy_element_percent(self, element):
+        if not element:
+            return 100
+        table = ELEMENT_AFFINITY.get(self.enemy.name, {})
+        if element in table:
+            return table[element]
         return self.enemy.fire_damage_percent if element == "fire" else 100
+
+    def _apply_weapon_status_hooks(self):
+        member = self.party[self.actor]
+        for status, chance in status_hook_chances(member).items():
+            self.apply_status(("enemy", self.target), status, chance / 100)
+
+    def _boost_ability(self, amount, ability):
+        bonus = ability_bonus_percent(self.party[self.actor], getattr(ability, "name", ""))
+        return math.ceil(amount * (100 + bonus) / 100) if bonus else amount
 
     def _show_element_affinity(self, element):
         percent = self.enemy_element_percent(element)
@@ -620,8 +662,12 @@ class BattleModel(KitMixin):
         return self.potions if name == "Potion" else self.supplies.get(name, 0)
 
     def item_names(self):
-        """Keep the supply rows stable as the party gains or spends items."""
-        return (*SUPPLIES, *RARE_SUPPLIES)
+        """Owned battle supplies only. Key items stay off this list."""
+        names = []
+        for name in (*SUPPLIES, *RARE_SUPPLIES):
+            if self.supply_count(name):
+                names.append(name)
+        return tuple(names)
 
     def command(self, action, target=None, ability_id=None):
         if self.outcome or self.pending_reply:
@@ -688,6 +734,7 @@ class BattleModel(KitMixin):
                 self.potions -= 1
             else:
                 self.supplies[action] -= 1
+            add_charge(self.party[self.actor], SUPPORT_CHARGE)
         elif action == "Flee":
             chance = self.escape_chance()
             if not chance:
@@ -864,13 +911,14 @@ class BattleModel(KitMixin):
                 hit = max(1, math.ceil(ATTACK_MULTIPLIERS[ability.id] * self._player_physical_damage(0)))
             else:
                 hit = self._player_physical_damage(power)
+            hit = self._boost_ability(hit, ability)
             self._hit_target(hit, physical=True, element=element, can_crit=True)
             self.message = f"{ability.name} hits for {self.damage}!"
             self._show_element_affinity(element)
         elif effect == "arcane":
             element = {"unbound_ember_arc": "fire", "tidecaller_tide_dart": "water", "seer_mist_ray": "ice",
                        "weaver_silkbolt": "onyx", "corsair_salt_spark": "water"}.get(ability.id)
-            self._hit_target(stat_value(member, "magic") * 2 + power, element=element)
+            self._hit_target(self._boost_ability(stat_value(member, "magic") * 2 + power, ability), element=element)
             self.message = f"{ability.name} hits for {self.damage}!"
             self._show_element_affinity(element)
             self._echo_spell()
@@ -883,7 +931,7 @@ class BattleModel(KitMixin):
             self.message = "The reliquary opens and begins to catch wounds."
         elif effect in ("heal", "restore"):
             key = "hp" if effect == "heal" else "mp"
-            amount = power + (stat_value(member, "magic") if key == "hp" else 0)
+            amount = self._boost_ability(power + (stat_value(member, "magic") if key == "hp" else 0), ability)
             previous = ally.get(key, 0)
             ally[key] = min(stat_value(ally, f"max_{key}"), previous + amount)
             self.hp = self.party[0]["hp"]

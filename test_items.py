@@ -115,13 +115,15 @@ class SlotFrameTests(unittest.TestCase):
         app._activate()
         wells = [item for item in app.canvas.find_withtag(SLOT_TAG)
                  if app.canvas.type(item) == "rectangle" and app.canvas.itemcget(item, "fill") == BLACK]
-        self.assertEqual(len(wells), len(SUPPLIES)+len(RARE_SUPPLIES))
-        self.assertEqual(len(menu._slot_boxes), len(SUPPLIES)+len(RARE_SUPPLIES))
+        owned = [name for name, count in app._supply_inventory().items() if count]
+        self.assertEqual(len(wells), len(owned))
+        self.assertEqual(len(menu._slot_boxes), len(owned))
         slots = app.canvas.find_withtag(SLOT_TAG)
-        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), len(SUPPLIES)+len(RARE_SUPPLIES))
+        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), len(owned))
         labels = [app.canvas.itemcget(item, "text") for item in app.canvas.find_withtag(menu.TAG)
                   if app.canvas.type(item) == "text"]
-        self.assertTrue(any("Ember Talisman  x0" in label for label in labels))
+        self.assertFalse(any("Ember Talisman" in label for label in labels))
+        self.assertFalse(any("Pitch Torch" in label for label in labels))
         selected = menu.glint.after_id
         self.assertTrue(_after_alive(app.canvas, selected))
         menu.navigate("down", 1)
@@ -148,11 +150,10 @@ class SlotFrameTests(unittest.TestCase):
         app.battle.navigate("down", 0)
         app._activate()  # Items in the first battle.
         slots = app.canvas.find_withtag(SLOT_TAG)
-        self.assertEqual(sum(app.canvas.type(item) == "image" for item in slots), 4)
-        app.battle.selection = app.battle.model.item_names().index("Ember Talisman")
-        app._activate()
-        self.assertEqual(app.battle.phase, "command")
-        self.assertIn("No Ember Talisman", app.battle.model.message)
+        self.assertGreaterEqual(sum(app.canvas.type(item) == "image" for item in slots), 1)
+        self.assertNotIn("Ember Talisman", app.battle.model.item_names())
+        self.assertNotIn("Pitch Torch", app.battle.model.item_names())
+        self.assertIn("Potion", app.battle.model.item_names())
 
 if __name__ == "__main__":
     unittest.main()
