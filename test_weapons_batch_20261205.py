@@ -120,17 +120,15 @@ class WeaponsBatch20261205Tests(unittest.TestCase):
             self.assertEqual((item.slot, item.weapon_type, item.basic_attack_fx),
                              ("weapon", "greatsword", "sword_strike"))
 
-    def test_no_live_stats(self):
+    def test_live_stats(self):
         for job, weapon, shield in (("Tidecaller", "deepwood_wand", "pearlcrest_orb"),
                                     ("Weaver", "nightwood_distaff", "nightloom_hand_frame"),
                                     ("Saint", "bastion_warmace", "dawnward_codex")):
             member = {"name": "Tester", "job": job, "hp": 10, "magic": 9, "defense": 4, "strength": 5}
-            stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility")
-            before = {s: stat_value(member, s, 0) for s in stats}
             member["equipment"] = {"weapon": weapon, "shield": shield}
-            self.assertEqual(before, {s: stat_value(member, s, 0) for s in stats})
+            self.assertGreater(stat_value(member, "magic"), 9)
         for item in WEAPONS_BATCH_20261205.values():
-            self.assertEqual(item.bonuses, {}, item.id)
+            self.assertTrue(item.bonuses, item.id)
             self.assertEqual(item.crit_bonus, 0, item.id)
 
     def test_existing_lineup_and_class_kits_are_untouched(self):

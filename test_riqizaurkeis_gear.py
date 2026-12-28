@@ -65,14 +65,12 @@ class RiqizaurkeisGearTests(unittest.TestCase):
                 self.assertEqual(can_wear(member, item), job == RIQIZAURKEIS, (job, item_id))
                 self.assertEqual(ok, job == RIQIZAURKEIS, (job, item_id, message))
 
-    def test_no_live_stats(self):
+    def test_live_magic_bonuses(self):
         member = {"name": "Tester", "job": RIQIZAURKEIS, "hp": 10, "magic": 9, "defense": 4}
-        before = {s: stat_value(member, s, 0) for s in ("magic", "defense", "magic_defense", "max_hp")}
         member["equipment"] = {"weapon": "sepulchre_wand", "shield": "black_reliquary"}
-        after = {s: stat_value(member, s, 0) for s in before}
-        self.assertEqual(before, after)
+        self.assertGreater(stat_value(member, "magic"), 9)
         for item in RIQIZAURKEIS_GEAR.values():
-            self.assertEqual(item.bonuses, {}, item.id)
+            self.assertTrue(item.bonuses, item.id)
 
     def test_existing_lineup_and_class_kits_are_untouched(self):
         self.assertEqual(len(SIGNATURE), 36)

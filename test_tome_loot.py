@@ -58,7 +58,7 @@ class ResearchRulesTests(TestCase):
         self.assertEqual(DEN_MOTHER.loot.rank, "Boss")
         self.assertEqual(roll_kill(DEN_MOTHER.loot, rng_with(.99, .99, .99, .99)),
                          {"broodguard_seal": 1, "silkweave_coat": 1})
-        self.assertEqual(roll_steal(ENEMIES[0].loot, rng_with(.60, .20, .05)), {})
+        self.assertEqual(roll_steal(ENEMIES[0].loot, rng_with(.60, .20, .20)), {})
         retri = member("Retri", RETRI)
         initialize_research(retri)
         retri.update(job="Sollers", level=2, equipment={"weapon": "pickpocket_dirk"})

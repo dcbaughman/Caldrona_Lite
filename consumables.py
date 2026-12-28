@@ -7,6 +7,10 @@ SUPPLIES = {
     "Ether": (18, "Restores up to 8 MP."),
     "Ember Feather": (30, "Revives a fainted ally at 25% HP."),
     "Remedy": (12, "Cures Poison, Frozen, Darkness, Silence, and Webbed."),
+}
+
+# Key items are bought or found, never used from the battle or field supply lists.
+KEY_ITEMS = {
     "Pitch Torch": (8, "A pitch-soaked torch. Fire loosens the silk on the den gate."),
 }
 
@@ -39,8 +43,8 @@ def apply_supply(name, member, ailments=None):
             return False, f"{target} has no ailments to cure."
         ailments.clear()
         return True, f"{target}'s ailments are cleansed."
-    if name == "Pitch Torch":
-        return False, "The torch is for the silk on the den gate."
+    if name in KEY_ITEMS:
+        return False, "Key items are not used from the supply list."
     if name not in ("Potion", "Ether"):
         return False, "That supply cannot be used."
     key, amount = ("mp", 8) if name == "Ether" else ("hp", POTION_HEAL)

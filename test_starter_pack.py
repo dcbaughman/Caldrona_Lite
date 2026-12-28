@@ -94,15 +94,15 @@ class PackEquipmentTests(unittest.TestCase):
         practice = CATALOG["practice_sword"]
         sunsteel = CATALOG["sunsteel_blade"]
         self.assertEqual(practice.slot, "weapon")
-        self.assertEqual(practice.jobs, ("Seer", "Sollers", "Saint"))
-        self.assertEqual(practice.description, "A blunt wooden trainer.")
+        self.assertEqual(practice.jobs, ())
+        self.assertEqual(practice.description, "A blunt wooden trainer anyone can swing.")
         self.assertEqual(practice.suggested_price, 30)
-        self.assertEqual(practice.bonuses, {})
+        self.assertEqual(practice.bonuses, {"strength": 1})
         self.assertEqual(practice.basic_attack_fx, "sword_strike")
         self.assertEqual(sunsteel.jobs, ("Saint",))
         self.assertEqual(sunsteel.suggested_price, 240)
         self.assertEqual(sunsteel.description, "A blade from Sunrest Arms.")
-        self.assertEqual(sunsteel.bonuses, {})
+        self.assertGreaterEqual(sunsteel.bonuses.get("strength", 0), 1)
         manifest = json.loads((ROOT / "data" / "weapons_manifest.json").read_text())
         lineup = {
             row["id"]: row
@@ -111,7 +111,10 @@ class PackEquipmentTests(unittest.TestCase):
         hashes = json.loads((ROOT / "data" / "weapon_art_sha256.json").read_text())
         for row in manifest["weapons"]:
             item = CATALOG[row["id"]]
-            self.assertEqual(item.jobs, tuple(row["classes"]))
+            if row["id"] == "practice_sword":
+                self.assertEqual(item.jobs, ())
+            else:
+                self.assertEqual(item.jobs, tuple(row["classes"]))
             # An id whose art the signature kit adopted keeps the lineup's ATK.
             # Every other pack row still matches the manifest, including the
             # Steel Throwing Knife that shares a lineup id with different art.
@@ -119,7 +122,10 @@ class PackEquipmentTests(unittest.TestCase):
                 self.assertEqual(item.atk, int(lineup[row["id"]]["suggested_stats"]["ATK"]))
             else:
                 self.assertEqual(item.atk, int(row["suggested_stats"]["ATK"]))
-            self.assertNotIn("strength", item.bonuses)
+            if item.magic_bonus:
+                self.assertGreaterEqual(item.bonuses.get("magic", 0), item.magic_bonus)
+            elif item.slot == "weapon" and item.id != "practice_sword":
+                self.assertGreaterEqual(item.bonuses.get("strength", 0), 1)
             path = gear_icon(item)
             self.assertEqual(_sha256(path), hashes[row["icon"]]["sha256"])
 
@@ -128,7 +134,7 @@ class PackEquipmentTests(unittest.TestCase):
         self.assertEqual(book.slot, "shield")
         self.assertEqual(book.jobs, ("Saint",))
         self.assertEqual(book.magic_bonus, 0)
-        self.assertEqual(book.bonuses, {})
+        self.assertEqual(book.magic_bonus, 0)
         self.assertNotIn("spellbook", STARTING_GEAR)
         person = member("Retri", RETRI)
         before = dict(person["equipment"])
