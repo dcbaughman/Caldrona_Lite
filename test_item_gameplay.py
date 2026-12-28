@@ -9,10 +9,10 @@ from classes import bind_job
 from consumables import KEY_ITEMS, SUPPLIES
 from display_settings import DisplayConfig
 from equipment import (CATALOG, CLASS_KITS, ability_bonus_percent, can_wear,
-                       gear_traits, grant_class_kit, stat_value)
+                       gear_traits, stat_value)
 from loot import BAZAAR, BAZAAR_MATERIALS, PROFILES, STEAL_ODDS, guarantee_analects
 from research import ECHO_ANALECT, QUARRY_ANALECT, initialize_research
-from shops import weapon_shop_ids
+from shops import cave_exit_ids, weapon_shop_ids
 from stats import RETRI, member
 
 
@@ -30,16 +30,24 @@ class ItemGameplayTests(unittest.TestCase):
         self.assertEqual(CATALOG["prayer_book"].bonuses["magic"], 2)
         self.assertGreaterEqual(CATALOG["pilgrims_mace"].bonuses.get("magic", 0), 1)
 
-    def test_bind_grant_equips_class_wand_and_raises_magic(self):
+    def test_binding_does_not_grant_or_equip_the_rung_one_kit(self):
         person = member("Retri", RETRI)
-        owned = {}
+        person["equipment"] = {"weapon": "training_sword"}
+        owned = {"training_sword": 1}
+        before = dict(person["equipment"])
         self.assertTrue(bind_job(person, "Seer"))
-        granted = grant_class_kit(person, owned, [person])
-        self.assertEqual(granted, CLASS_KITS["Seer"])
-        self.assertEqual(person["equipment"]["weapon"], "yew_seer_wand")
-        self.assertEqual(person["equipment"]["shield"], "slate_rune_focus")
-        self.assertEqual(stat_value(person, "magic"), RETRI["magic"] + 4)
-        self.assertEqual(grant_class_kit(person, owned, [person]), ())
+        self.assertEqual(person["equipment"], before)
+        self.assertEqual(owned, {"training_sword": 1})
+        self.assertNotIn("class_kit_granted", person)
+        self.assertEqual(stat_value(person, "magic"), RETRI["magic"])
+        stall = cave_exit_ids()
+        for job, kit in CLASS_KITS.items():
+            shop = weapon_shop_ids((job,))
+            for item_id in kit:
+                self.assertIn(item_id, shop, item_id)
+                self.assertEqual(CATALOG[item_id].rung, 1, item_id)
+        self.assertIn("yew_seer_wand", stall)
+        self.assertIn("slate_rune_focus", stall)
 
     def test_saint_mace_boosts_mend_and_magic(self):
         saint = member("Retri", RETRI)
@@ -111,6 +119,26 @@ class ItemGameplayMenuTests(unittest.TestCase):
         labels = [self.app.canvas.itemcget(item, "text") for item in self.app.canvas.find_withtag(menu.TAG)
                   if self.app.canvas.type(item) == "text"]
         self.assertTrue(any("Pitch Torch" in text for text in labels))
+
+    def test_astral_bind_leaves_inventory_and_equipment_unchanged(self):
+        app = self.app
+        person = app.party[0]
+        before_gear = dict(person.get("equipment", {}))
+        before_owned = dict(app.gear_inventory)
+        app._open_astral(reveal=False)
+        scene = app.astral_scene
+        scene.selection = scene.paths.index("Seer")
+        scene.confirm()
+        scene.confirm_bind = True
+        scene.confirm()
+        self.assertEqual(person.get("job"), "Seer")
+        self.assertEqual(person.get("equipment", {}), before_gear)
+        self.assertEqual(dict(app.gear_inventory), before_owned)
+        self.assertNotIn("yew_seer_wand", app.gear_inventory)
+        self.assertNotIn("slate_rune_focus", app.gear_inventory)
+        weapons = weapon_shop_ids(("Seer",))
+        self.assertIn("yew_seer_wand", weapons)
+        self.assertIn("slate_rune_focus", weapons)
 
     def test_merren_sells_spare_gear_and_weapons(self):
         app = self.app

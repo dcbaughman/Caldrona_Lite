@@ -44,7 +44,7 @@ from party_walk import DIRECTIONS, PartyTrail, facing, field_order
 from opening_trail import OpeningTrail
 from stats import RETRI, member, grow, restore_party
 from consumables import KEY_ITEMS, RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text
-from equipment import STARTING_GEAR, gear_sell_price, grant_class_kit, item_for, stat_value
+from equipment import STARTING_GEAR, gear_sell_price, item_for, stat_value
 from shops import weapon_shop_ids, weapon_shop_prices
 from battle import (BattleModel, BattleScene, BattleTransition, EncounterMeter,
                     DenMotherBattle, EmberWyvernBattle, MAX_HP, MAX_POTIONS, gain_xp, SHALEHORN, ShalehornBattle,

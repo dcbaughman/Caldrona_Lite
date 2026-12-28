@@ -277,8 +277,6 @@ def _parse_hook(hook: str) -> tuple:
 # Status hooks that combat can actually apply. Delay and Sleep stay stored only.
 LIVE_STATUS_HOOKS = {"slow": "slow", "poison": "poison", "frozen": "frozen",
                      "darkness": "darkness", "silence": "silence", "webbed": "webbed"}
-STARTER_WEAPONS = frozenset({"training_sword", "miner_blade", "practice_sword"})
-STARTER_SHIELDS = frozenset({"wood_shield"})
 CLASS_KITS = {
     "Seer": ("yew_seer_wand", "slate_rune_focus"),
     "Saint": ("pilgrims_mace", "prayer_book"),
@@ -369,28 +367,6 @@ def gear_sell_price(item):
         return max(4, item.suggested_price // 2)
     live = sum(abs(value) for value in item.bonuses.values())
     return max(4, 6 + live * 3)
-
-
-def grant_class_kit(member, owned, roster=None):
-    """Give a bound member their rung-1 class weapon and off-hand once."""
-    job = current_job(member)
-    kit = CLASS_KITS.get(job)
-    if not kit or member.get("class_kit_granted"):
-        return ()
-    granted = []
-    roster = roster or [member]
-    for item_id in kit:
-        item = item_for(item_id)
-        if item is None:
-            continue
-        owned[item_id] = owned.get(item_id, 0) + 1
-        granted.append(item_id)
-        worn = worn_id(member, item.slot)
-        starter = worn in (STARTER_WEAPONS if item.slot == "weapon" else STARTER_SHIELDS)
-        if (worn is None or starter) and can_wear(member, item):
-            equip(member, item.slot, item_id, owned, roster)
-    member["class_kit_granted"] = True
-    return tuple(granted)
 
 
 def _live_bonuses(item):
