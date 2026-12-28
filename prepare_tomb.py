@@ -20,6 +20,7 @@ import sys
 import pygame
 
 import prepare_lower_workings as PLW
+import prepare_round as PR
 from prepare_town_tiles import INK, mix, noise, put, ramp, soft_outline, surface
 import tomb_map as M
 
@@ -740,22 +741,29 @@ def teaching_stone(word, rubbed):
     return s
 
 
-def pillar():
-    w, h = 20, 50
-    s = surface(w, h)
-    for y in range(h):
-        for x in range(w):
-            if y < 6:                                           # capital
-                if 0 <= x < w and not (y < 2 and (x < 1 or x > w - 2)):
-                    tone = 10.0 - y * .7 - x / w * 2.4 - (y == 5) * 2.6
-                    s.set_at((x, y), ramp(LIME, tone))
-            elif y > h - 6:                                     # base
-                tone = 8.4 - (y - (h - 6)) * .6 - x / w * 2.4
-                s.set_at((x, y), ramp(LIME, tone))
-            elif 3 <= x < w - 3:
-                u = (x - 3) / (w - 6)
-                tone = 9.6 - abs(u - .32) * 7 + ((x - 3) % 4 == 3) * -1.0 + (noise(x, y, 131) - .5) * .5
-                s.set_at((x, y), ramp(LIME, tone))
+def pillar(h=50):
+    """A column, round from its foot to its top: a stepped base, a fluted shaft that draws in as it goes up, and a capital that
+    opens out again under the slab it carries."""
+    w = 20
+    s, cx = surface(w, h), w / 2
+    tone = lambda base, much: lambda a, v, light, x, y: ramp(LIME, base + light * much + (noise(x, y, 131) - .5) * .4)
+    PR.drum(s, cx, h - 7, h - 4, 9.4, tone(4.2, 4.8))                         # the base, in two rings
+    PR.disc(s, cx, h - 7, 9.4, tone(6.4, 3.4))
+    PR.drum(s, cx, h - 10, h - 8, 7.9, tone(5.0, 5.0))
+    PR.disc(s, cx, h - 10, 7.9, tone(5.6, 3.0))
+    shaft = lambda y: 5.5 + (y - 7) / (h - 17) * 1.4
+
+    def fluted(a, v, light, x, y):
+        turn = a / shaft(v)                                                   # the flutes are closer together toward the edges
+        cut = min(abs(turn - way) for way in (-.98, -.5, 0, .5, .98))
+        return ramp(LIME, 3.9 + light * 6.0 - (cut < .1) * 1.6 + (noise(x, y, 131) - .5) * .4)
+
+    PR.drum(s, cx, 6, h - 10, shaft, fluted)
+    PR.shade_under(s, cx, 10, 5.5, INK, ((0, .42), (1, .26), (2, .12)))
+    PR.drum(s, cx, 9, 9.6, 6.4, tone(4.6, 5.4))                               # a ring round its neck,
+    PR.drum(s, cx, 6, 8.6, lambda y: 8.4 - (y - 6) * 1.0, tone(3.6, 4.6))     # the capital, opening out,
+    PR.drum(s, cx, 2.5, 5, 9.5, tone(4.8, 5.4))                               # and the slab it carries
+    PR.disc(s, cx, 2.5, 9.5, tone(7.0, 2.6))
     soft_outline(s)
     return s
 

@@ -34,6 +34,7 @@ import city_map as M
 import prepare_city_rooms
 import tomb_map as M_TOMB
 import prepare_lower_workings as PLW
+import prepare_round as PR
 import prepare_tomb as T
 from prepare_towpath import LIFE, RIPPLES
 from prepare_town_tiles import mix, noise, ramp, soft_outline, surface
@@ -595,15 +596,12 @@ def statue():
 
 def pillar():
     """The tomb's column, in the city's bluer light, and as tall as the wall it holds up."""
-    tall = T.pillar()
-    s = surface(tall.get_width(), 46)
-    s.blit(tall, (0, 0), (0, 0, tall.get_width(), 20))
-    s.blit(tall, (0, 20), (0, tall.get_height() - 26, tall.get_width(), 26))
+    s = T.pillar(46)
     for y in range(s.get_height()):
         for x in range(s.get_width()):
             r, g, b, a = s.get_at((x, y))
             if a:
-                s.set_at((x, y), (*(EDGE if r + g + b < 60 else mix((r, g, b), GLOW[min(7, (r + g + b) // 90)], .16)), a))
+                s.set_at((x, y), (*(EDGE if r + g + b < 90 else mix((r, g, b), GLOW[min(7, (r + g + b) // 90)], .16)), a))
     return s
 
 
@@ -641,50 +639,64 @@ def river_slab(s, key):
             s.set_at((x, y), color)
 
 
+def smoothed(base, much, seed=181):
+    """Dressed limestone on something round: how light it is, and how much of that is the light."""
+    return lambda a, v, light, x, y: stone(base + light * much + (noise(x, y, seed) - .5) * .4, x, y)
+
+
 def beacon(sockets):
-    """A keepers' great lamp, unlit: a carved foot with sockets in it, a column, and a brass cage round its glass."""
-    w, h = 36, 62
+    """A keepers' great lamp, unlit: a round foot with sockets in it, a column drawn in to its waist, and a glass in a brass
+    cage under a cone of brass."""
+    w, h = 36, 68
     s = surface(w, h)
     cx = w / 2
-    for y in range(44, h - 1):                                            # the foot
-        half = 15.5 if y > 57 or y < 47 else 14
-        for x in range(w):
-            u = x + .5 - cx
-            if abs(u) < half:
-                tone = 9.8 if y == 44 else 8.0 - (u + half) / (2 * half) * 1.8 - (y in (47, 58)) * 2.6 + (noise(x, y, 181) - .5) * .4
-                s.set_at((x, y), stone(tone, x, y))
+    PR.drum(s, cx, h - 7, h - 5, 17, smoothed(3.6, 5.2))                      # the foot: a step, and a drum on it
+    PR.disc(s, cx, h - 7, 17, lambda a, d, light, x, y: stone(3.4 + PR.light(a / 17) * 5.2, x, y))
+    PR.drum(s, cx, h - 18, h - 8, 15, smoothed(3.4, 5.6))
+    PR.shade_under(s, cx, h - 17, 15, EDGE, ((0, .4),))
+    PR.disc(s, cx, h - 18, 15, lambda a, d, light, x, y: stone(5.8 + light * 3.2 - max(0, .72 - d) * 9 + (d > .9) * .8, x, y))
     for n in range(sockets):                                              # what it has to be told, a glyph a socket
-        left = round(cx - sockets * 3.5 + n * 7) + 1
-        for y in range(49, 56):
-            for x in range(left, left + 5):
-                s.set_at((x, y), LIME[2] if y < 55 else LIME[8])
-        s.set_at((left + 2, 52), GLOW[2])
+        left = int(cx - sockets * 3.5 + n * 7 + .5) + 1
+        for x in range(left, left + 5):
+            down = round(PR.dip(x + .5 - cx, 15)) - 4
+            for y in range(h - 12 + down, h - 5 + down):
+                s.set_at((x, y), LIME[2] if y < h - 6 + down else LIME[8])
+            if x == left + 2:
+                s.set_at((x, h - 9 + down), GLOW[2])
     if not sockets:                                                       # and the last wants a song: a row of notes
-        for n, y in enumerate((53, 51, 52, 50, 54)):
+        for n, y in enumerate((h - 9, h - 11, h - 10, h - 12, h - 8)):
             for x in range(int(cx) - 10 + n * 4, int(cx) - 8 + n * 4):
-                s.set_at((x, y), LIME[2])
-                s.set_at((x, y + 1), LIME[9])
-    for y in range(28, 44):                                               # the column
-        for x in range(w):
-            u = x + .5 - cx
-            half = 4.6 + (y > 40) * 1.6 + (y < 30) * 1.6
-            if abs(u) < half:
-                s.set_at((x, y), stone(9.2 - (u + half) / (2 * half) * 4 - (x % 3 == 0) * .9, x, y))
-    for y in range(4, 29):                                                # the glass, in its cage
-        half = 9.2 * (1 - ((y - 17) / 14.5) ** 2) ** .5 if abs(y - 17) < 14.5 else 0
-        for x in range(w):
-            u = x + .5 - cx
-            if abs(u) >= half:
-                continue
-            edge = half - abs(u) < 1.4
-            rib = abs(abs(u) - half * .42) < .6
-            if edge or rib or y in (26, 27, 28) or y in (16, 17):
-                s.set_at((x, y), BRASS[max(1, min(4, 3 - int(u / 5) - (y in (17, 28))))])
-            else:
-                s.set_at((x, y), mix(GLOW[1], GLOW[3], max(0, .7 - hypot(u + 3, y - 11) / 9)))
-    for y in range(1, 5):
-        for x in range(int(cx) - 2, int(cx) + 2):
-            s.set_at((x, y), BRASS[4 if x < cx - 1 else 2])
+                down = round(PR.dip(x + .5 - cx, 15)) - 4
+                s.set_at((x, y + down), LIME[2])
+                s.set_at((x, y + 1 + down), LIME[9])
+    waist = lambda y: 4.2 + ((y - 38) / 12) ** 2 * 3.4 if y > 38 else 4.2 + (38 - y) * .5
+
+    def fluted(a, v, light, x, y):
+        cut = min(abs(a / waist(v) - way) for way in (-.9, -.3, .3, .9))
+        return stone(3.6 + light * 6.0 - (cut < .13) * 1.4, x, y)
+
+    PR.drum(s, cx, 33, h - 18, waist, fluted)                             # the column
+
+    ramped = lambda base, much: lambda a, v, light, x, y: ramp(BRASS, base + light * much)
+    PR.drum(s, cx, 29, 34, lambda y: 9.0 - (y - 29) * .7, ramped(.8, 3.2))      # the dish it stands in, round and shallow
+    PR.drum(s, cx, 28, 29, 9.4, ramped(1.2, 3.4))
+    PR.disc(s, cx, 28, 9.4, ramped(.6, 1.6))
+    belly = lambda y: 6.9 + 1.8 * sin(max(0, min(1, (y - 10) / 18)) * pi)
+
+    def glass(a, v, light, x, y):
+        turn = a / belly(v)
+        if min(abs(turn - r) for r in (-1.32, -.44, .44, 1.32)) < .085 or abs(v - 19) < .8:
+            return ramp(BRASS, .8 + light * 3.4)
+        shine = max(0, 1 - hypot((turn + .5) * 2.2, (v - 15) / 5))
+        return mix(GLOW[0], GLOW[2 if light > .7 else 1], .35 + light * .5) if shine < .35 else mix(GLOW[2], GLOW[5], shine)
+
+    PR.drum(s, cx, 10, 28, belly, glass)                                  # the glass, in its cage
+    PR.shade_under(s, cx, 11, 8, EDGE, ((0, .5), (1, .3)))
+    PR.cone(s, cx, 2, 9, 10.4, lambda a, t, light, x, y: ramp(BRASS, .9 + light * 3.3 - (t * 4 % 1 > .74) * .9), bell=1.2)      # and its cap
+    for x in range(int(cx) - 10, int(cx) + 10):
+        s.set_at((x, int(9 + PR.dip(x + .5 - cx, 10.4)) + 1), BRASS[0])
+    for x, y, tone in ((17, 0, 4), (18, 0, 3), (16, 1, 4), (17, 1, 4), (18, 1, 3), (19, 1, 2), (17, 2, 3), (18, 2, 2)):
+        s.set_at((x, y), BRASS[tone])
     soft_outline(s, EDGE)
     return s
 
@@ -729,39 +741,54 @@ def pool():
 
 
 def bell(word, lit):
-    """A bronze bell hung in a stone frame, with its glyph cut on the foot. Low enough to see somebody over."""
-    w, h = 28, 30
+    """A bronze bell in a round house of its own: a drum with its glyph cut in it, four columns, and a cone of stone over
+    them. Low enough to see somebody over."""
+    w, h = 28, 32
     s = surface(w, h)
-    for y in range(3, 20):                                               # the two uprights
-        for left in (2, 23):
-            for x in range(left, left + 3):
-                s.set_at((x, y), stone(9.0 - (x - left) * 1.6 - (left > 9) * .8 + (noise(x, y, 191) - .5) * .4, x, y))
-    for y in range(1, 4):                                                # the beam
-        for x in range(1, w - 1):
-            s.set_at((x, y), stone(10.0 if y == 1 else 8.2 - (y == 3) * 3 - x * .04, x, y))
-    for y in range(5, 17):                                               # the bell
-        k = (y - 5) / 11
-        half = 2.2 + 3.4 * k ** 1.6 + (y > 14) * .9
-        for x in range(w):
-            u = x + .5 - 14
-            if abs(u) < half:
-                v = 3.9 - (u + half) / (2 * half) * 3.2 + (y in (12, 13)) * .7
-                color = ramp(BRASS, v)
-                s.set_at((x, y), mix(color, GLOW[6], .5 - k * .2) if lit else mix(color, (40, 92, 96), .22))
-    s.set_at((13, 4), BRASS[1])
-    s.set_at((14, 4), BRASS[1])
-    s.set_at((13, 17), BRASS[2])
-    s.set_at((14, 17), BRASS[1])
-    for y in range(19, h - 1):                                           # the foot, and what is cut on it
-        for x in range(1, w - 1):
-            s.set_at((x, y), stone(9.6 if y == 19 else 7.8 - x * .05 - (y == h - 2) * 2, x, y))
+    cx = w / 2
+    floor, eaves = h - 10, 10
+    PR.drum(s, cx, floor, h - 5, 11.4, smoothed(4.2, 4.8, 191))             # the drum, and its floor
+    PR.disc(s, cx, floor, 11.4, smoothed(5.6, 3.2, 191))
+    PR.shade_under(s, cx, floor + 1, 11.4, EDGE, ((0, .35),))
+
+    def column(turn, dark):
+        x, y = cx + 9.2 * sin(turn * pi / 180), PR.K * 9.2 * cos(turn * pi / 180)
+        PR.drum(s, x, eaves + y, floor + y, 1.4, smoothed(3.4 - dark, 5.8, 192))
+        PR.drum(s, x, floor + y - 1, floor + y, 1.9, smoothed(4.4 - dark, 5, 192))
+
+    for turn in (-128, 128):                                              # the two at the back
+        column(turn, .8)
+    side = lambda y: 1.6 + 2.7 * (max(0, y - 11) / 9) ** 1.5 + (y > 19) * .7
+
+    def bronze(a, v, light, x, y):
+        colour = ramp(BRASS, .4 + light * 3.8 + (int(v) in (16, 17)) * .6 - (int(v) == 18) * .8)
+        return mix(colour, GLOW[6], .5 - (v - 11) / 10 * .2) if lit else mix(colour, (40, 92, 96), .22)
+
+    for y in range(20, 24):                                               # its clapper, and the dark in its mouth
+        for x in (13, 14):
+            s.set_at((x, y), BRASS[3 if x == 13 else 1])
+    PR.drum(s, cx, 11, 20, side, bronze)
+    for x in (13, 14):
+        for y in (22, 23):
+            s.set_at((x, y), BRASS[2 if x == 13 else 1])
+    for turn in (-52, 52):                                                # and the two at the front
+        column(turn, 0)
+    PR.shade_under(s, cx, eaves - 1, 9.4, EDGE, ((0, .5), (1, .45), (2, .35), (3, .2)))
+    PR.drum(s, cx, eaves - 1, eaves, 11.4, smoothed(3.8, 5.0, 193))       # the ring they carry, and the cone on it
+    PR.cone(s, cx, 1, eaves - 1, 11.8, lambda a, t, light, x, y: stone(3.8 + light * 5.8 - (t * 5 % 1 > .7) * 1.4, x, y), bell=1.9)
+    s.set_at((13, 0), BRASS[4])
+    s.set_at((14, 0), BRASS[2])
+    s.set_at((13, 1), BRASS[3])
+    s.set_at((14, 1), BRASS[1])
     _, units = PLW.word_strokes(word)
     carved = PLW.carve_mask(word, .105, (14 - 30 * .105, 8 + (21 - units * .105) / 2), (w, h + 20))
-    # A glyph is tall and the foot is wide, so it lies on its side, as it would on a lintel.
+    # A glyph is tall and the drum is wide, so it lies on its side, as it would on a lintel, and bends round with it.
     for x, y in carved:
-        px, py = 14 + (y - 18), 24 - (x - 14)
-        if 2 <= px < w - 2 and 20 <= py < h - 2:
-            s.set_at((px, py), GLOW[6] if lit else LIME[3])
+        px, py = 14 + (y - 18), h - 6 - (x - 14)
+        if 4 <= px < w - 4:
+            py += round(PR.dip(px + .5 - cx, 11.4)) - 3
+            if s.get_at((px, py))[3]:
+                s.set_at((px, py), GLOW[6] if lit else LIME[3])
     soft_outline(s, EDGE)
     return s
 
@@ -923,12 +950,37 @@ def key_icon():
     return s
 
 
+def rubbed_bell():
+    """What a rubbing of the big one shows: the bell, close to, and the stone it is over."""
+    w, h = 28, 30
+    s = surface(w, h)
+    for y in range(5, 17):
+        k = (y - 5) / 11
+        half = 2.2 + 3.4 * k ** 1.6 + (y > 14) * .9
+        for x in range(w):
+            u = x + .5 - 14
+            if abs(u) < half:
+                s.set_at((x, y), mix(ramp(BRASS, 3.9 - (u + half) / (2 * half) * 3.2 + (y in (12, 13)) * .7), GLOW[6], .5 - k * .2))
+    for x, tone in ((13, 2), (14, 1)):
+        s.set_at((x, 17), BRASS[tone])
+    for y in range(19, h - 1):
+        for x in range(1, w - 1):
+            s.set_at((x, y), stone(9.6 if y == 19 else 7.8 - x * .05 - (y == h - 2) * 2, x, y))
+    _, units = PLW.word_strokes("kanta")
+    for x, y in PLW.carve_mask("kanta", .105, (14 - 30 * .105, 8 + (21 - units * .105) / 2), (w, h + 20)):
+        px, py = 14 + (y - 18), 24 - (x - 14)
+        if 2 <= px < w - 2 and 20 <= py < h - 2:
+            s.set_at((px, py), GLOW[6])
+    soft_outline(s, EDGE)
+    return s
+
+
 def verse_icon():
     """The first verse, for the Story page: a rubbing of a bell, with the song's glyph beside it."""
     s = pygame.image.load(str(ASSETS / "items" / "story" / "rubbing.png")).convert_alpha() if pygame.display.get_surface() else \
         pygame.image.load(str(ASSETS / "items" / "story" / "rubbing.png"))
     s = s.copy()
-    small = bell("kanta", True)
+    small = rubbed_bell()
     for y in range(7, 24):
         for x in range(6, 22):
             r, g, b, a = small.get_at((x, y))

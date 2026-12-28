@@ -341,7 +341,7 @@ def street_art():
 # Tk is slow to draw a picture that can be seen through, and the bigger it is the slower; over a country that is painted
 # afresh every frame, it has all of them to draw every time. So the light on the Drovers' Road is painted on the country
 # itself wherever there is only country behind it, and what is solid is drawn without it.
-LAMP_ON_TOWER = 8, 6                                    # how far into a lantern's picture its tower's begins
+LAMP_ON_TOWER = 0, 0                                    # how far into a lantern's picture its tower's begins
 CELL = 8
 
 

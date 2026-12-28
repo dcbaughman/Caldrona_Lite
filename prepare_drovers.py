@@ -17,7 +17,7 @@ tile the party can walk.
 """
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
-from math import cos, hypot, pi, sin
+from math import atan2, cos, hypot, pi, sin
 from pathlib import Path
 from types import SimpleNamespace
 import sys
@@ -28,6 +28,7 @@ import drovers_map as M
 from prepare_dregs import DRAGGED
 from prepare_drovers_gate import BRIGHT, LICHEN, OAK, RUST, STONE, scratched_horn
 import prepare_mountain as PM
+import prepare_round as PR
 import prepare_town_tiles as T
 import prepare_towpath as P
 import prepare_woods as PW
@@ -425,8 +426,41 @@ def stair(x, y):
 
 
 # --- all of it ------------------------------------------------------------------------------------------------------------------------------
+# The rock stands back round each of the towers, in a hollow as deep as this in the middle, for it to have some ground of its own.
+HOLLOW, DEEP = 60, 15
+
+
+def hollow(x, y):
+    """How much further back the rock is here, and how far this is from the middle of the hollow, -1 to 1."""
+    for tx, ty in M.DOOR.values():
+        up = ty * TILE - y                                                 # how far above the foot of the rock
+        n = (x + .5 - tx * TILE - 8 + (smooth(7, y, 9, 512) - .5) * 9) / HOLLOW          # its sides aren't straight
+        if abs(n) < 1 and 0 < up < 6 * TILE:
+            deep = DEEP * (1 - n ** 4) ** .5 + (smooth(x, 5, 6, 511) - .5) * 4 * (1 - n * n)
+            return max(0, round(deep * min(1, (6 * TILE - up) / (2 * TILE)))), n
+    return 0, 0
+
+
+def in_the_hollow(x, y, deep, n):
+    if mark(x, y + deep) not in "bB":                                      # the ground, in the shade of what stands round it
+        back = 0
+        while back < 14 and mark(x, y - back + hollow(x, y - back)[0]) not in "bB":
+            back += 1
+        side = max(0, abs(n) - .78) * 1.6 * (1.3 if n < 0 else .6)
+        return mix(moor(x, y), SHADE, min(.62, .5 * (1 - back / 14) + side + .1))
+    colour = under_the_cloud(x, y + deep)
+    lean = n ** 3                                                          # its left side is turned from the light, and its right side to it
+    tx, ty = x // TILE, (y + deep) // TILE
+    if at(tx, ty) == "b":                                                  # (the top of the rock is in the same light as ever)
+        down = y + deep - PM.lip(x, run(tx, ty)[0] * TILE)
+        edge = min(1, (1 - abs(n)) / .12) * max(0, min(1, down / 6))
+        colour = mix(colour, SHADE, max(0, .18 - lean * .34) * edge) if lean < .5 else mix(colour, PM.ROCK[6], (lean - .5) * .4 * edge)
+    return colour
+
+
 def ground_pixel(x, y):
-    colour = under_the_cloud(x, y)
+    deep, n = hollow(x, y)
+    colour = in_the_hollow(x, y, deep, n) if deep else under_the_cloud(x, y)
     return under_cloud(colour, x, y, BANK) if mark(x, y) in "BbTG" else colour
 
 
@@ -678,8 +712,8 @@ GLASS = ((70, 92, 110), (112, 144, 160), (166, 196, 204), (222, 238, 238))
 FIRE = ((190, 84, 30), (238, 146, 48), (255, 204, 102), (255, 240, 190))
 ROPE = ((92, 74, 48), (138, 114, 74), (180, 154, 104))
 put, surface, soft_outline = T.put, T.surface, T.soft_outline
-TOWER = 72, 114                                       # a tower's picture. Its feet are at the bottom, and it is 4 tiles wide
-LANTERN = 36, 22                                      # the middle of the lantern room in it
+TOWER = 88, 114                                       # a tower's picture. Its feet are at the bottom, and it is 5 tiles wide
+LANTERN = 88, 58                                      # a lamp's, which is laid over the top of it
 
 
 def masonry(s, x0, y0, x1, y1, seed, tone=3.6, round_=0.0):
@@ -707,91 +741,144 @@ def plank(s, x0, y0, x1, y1, tone=2.8, seed=600):
             put(s, x, y, (*ramp(TIMBER, tone - across * .5 + (noise(along // 4, across, seed) - .5) * .9), 255))
 
 
+ROOM, PARAPET = (21, 39), 34                          # the lantern room, by the ends of its rings, and where its low wall begins
+POSTS = (-58, -18, 18, 58)                             # and which way round each of its posts stands, in degrees
+
+
+def courses(a, v, light, seed, tone, x, y):
+    """Slate, laid round and round."""
+    row = int(v // 5)
+    along = a + noise(row, 0, seed) * 9
+    block, u, down = int(along // 8), along % 8, int(v % 5)
+    shade = tone - 2.3 + light * 3.1 + (noise(block, row, seed + 1) - .5) * 1.2
+    shade += (down == 0) * .45 - (down == 4) * 1.0 - (u >= 7) * .9 + (noise(x, y, seed + 2) - .5) * .4
+    colour = ramp(STONE, shade)
+    return mix(colour, ramp(LICHEN, noise(x, y, seed + 4) * 2.4), .45) if noise(x // 2, y // 2, seed + 3) > .86 else colour
+
+
+def slates(a, t, light, x, y, rows, seed):
+    """A cone of them. t: how far down it."""
+    row, part = divmod(t * rows, 1)
+    along = a + (row % 2) * 2
+    return ramp(SLATES, .5 + light * 3.4 - (part > .7) * 1.0 + (part < .3) * .35 - (along % 4 < 1) * .5
+                + (noise(int(along // 4), int(row), seed) - .5) * .9)
+
+
+SLATES = ((38, 36, 48), (54, 50, 64), (74, 68, 82), (98, 90, 102), (128, 118, 126), (150, 142, 148))
+
+
+def see_through(x, y):
+    """Whether this pixel of a tower's picture is one of the openings of its lantern room."""
+    cx = TOWER[0] / 2
+    dx = x + .5 - cx
+    if abs(dx) >= 16 or not ROOM[0] <= y - PR.dip(dx, 17) < PARAPET:
+        return False
+    return all(abs(dx - 17 * sin(turn * pi / 180)) > (1.6 if abs(turn) < 40 else 1.3) for turn in POSTS)
+
+
 def tower(kind):
-    """One of the couriers' roost-towers: a door, a stair inside, perches for the birds, and a lantern room under a slate cap."""
+    """One of the couriers' roost-towers, as round as the mill: a door set back in the thickness of it, perches for the birds, a
+    gallery, and a lantern room under a cone of slates."""
     w, h = TOWER
-    s = surface(w, h)
-    foot, cx = h - 1, w / 2
+    s, cx = surface(w, h), w / 2
     seed = 610 + len(kind) * 10
-    for y in range(h - 6, h):                                              # its shade on the ground, to the right
+    foot = h - 9                                                           # the ends of its lowest ring: the front of that is at the bottom
+    stone = lambda tone, more: lambda a, v, light, x, y: courses(a, v, light, seed + more, tone, x, y)
+    for y in range(h - 12, h):                                             # its shade on the ground, to the right
         for x in range(8, w):
-            if hypot((x - 42) / 30, (y - h + 3) / 3) <= 1:
+            if hypot((x - cx - 7) / 33, (y - h + 6) / 6) <= 1:
                 put(s, x, y, (*SHADE, 110))
-    masonry(s, 6, h - 12, 66, foot, seed, 3.3, 1)                          # the plinth
-    for x in range(5, 67):
-        put(s, x, h - 13, (*ramp(STONE, 5.2 - x * .045), 255))
-    for y in range(44, h - 13):                                            # the shaft, drawn in a little as it goes up
-        half = 23 + (y - 44) / (h - 57) * 5
-        masonry(s, cx - half, y, cx + half, y + 1, seed + 5, 3.7, 1)
-    for y in (40, 41, 42, 43):                                             # the gallery's floor
-        half = 28 - (y == 43) * 3
-        for x in range(round(cx - half), round(cx + half)):
-            put(s, x, y, (*ramp(TIMBER, 4.2 - (y - 40) * .9 + (noise(x // 5, 0, seed) - .5) - (x > 48) * .7), 255))
-    for x in (12, 24, 47, 59):                                             # and the brackets under it
-        for k in range(5):
-            put(s, x + (k if x > cx else -k) // 2 * -1, 44 + k, (*TIMBER[1], 255))
-    masonry(s, 18, 30, 54, 40, seed + 9, 3.9, 1)                           # the lantern room: a low wall, posts, dark between
-    for y in range(14, 30):
-        for x in range(18, 54):
-            post = x < 21 or x > 50 or 29 <= x <= 31 or 41 <= x <= 43
-            put(s, x, y, (*(ramp(STONE, 4.4 - (x - 18) * .055 + (noise(x, y // 4, seed + 11) - .5)) if post else (22, 22, 34) if y > 16 else (14, 14, 24)), 255))
-    for x in range(8, 64):                                                 # the gallery's rail
-        if x % 7 == 1:
-            for y in range(33, 40):
-                put(s, x, y, (*TIMBER[2 if x < 44 else 1], 255))
-        put(s, x, 32, (*ramp(TIMBER, 4 - (x > 44) - (kind == "bridge" and 50 < x < 58) * 9), 255))
-    for y in range(0, 15):                                                 # its cap: slates, in rows
-        half = 2 + y * 1.55
-        for x in range(round(cx - half), round(cx + half)):
-            t = (x - cx) / half
-            row = y // 3
-            hole = kind == "bridge" and x > 44 and y > 6 and noise(x // 3, row, seed + 13) > .55
-            if not hole:
-                put(s, x, y, (*ramp(((38, 36, 48), (54, 50, 64), (74, 68, 82), (98, 90, 102), (128, 118, 126)),
-                                    3.2 - t * 1.6 - (y % 3 == 2) * 1.1 + (noise((x + row * 3) // 4, row, seed + 14) - .5) * .9), 255))
-            elif noise(x // 3, y, seed + 15) > .5:
-                put(s, x, y, (*TIMBER[1], 255))
+    shaft = lambda y: 22.5 + (y - 48) / (foot - 60) * 5
+    PR.drum(s, cx, foot - 9, foot, 31, stone(3.7, 0))                      # the plinth, and the ledge round the top of it
+    PR.drum(s, cx, foot - 12, foot - 10, 31, lambda a, v, light, x, y: ramp(STONE, 2.6 + light * 3.4 - (a % 11 < 1) * 1.2))
+    PR.disc(s, cx, foot - 12, 31, lambda a, d, light, x, y: ramp(STONE, 2.4 + light * 1.8 + (d > .93) * .8))
+    PR.drum(s, cx, 40, foot - 12, shaft, stone(3.9, 5))                    # the shaft, drawn in as it goes up
+    PR.shade_under(s, cx, foot - 11, 28, SHADE, ((0, .34), (1, .16)))
+    # The gallery goes right round. The back of it first, and then the lantern room, and the front of it over that.
+    deck, wide = 45, 29.5
+    PR.disc(s, cx, deck, wide, lambda a, d, light, x, y: ramp(TIMBER, 1.5 + light * 2.2 - (x % 4 == 3) * .8))
+    rail = lambda turn: (cx + (wide - .5) * sin(turn * pi / 180), deck + PR.K * wide * cos(turn * pi / 180))
+    for x in range(int(cx - wide), int(cx + wide) + 1):
+        put(s, x, int(deck - PR.dip(x + .5 - cx, wide)) - 9, (*TIMBER[2], 255))
+    for turn in (-140, -115, 115, 140):
+        x, y = rail(turn)
+        for k in range(9):
+            put(s, int(x), int(y) - k, (*TIMBER[1], 255))
+    PR.drum(s, cx, ROOM[0] - 5, ROOM[1] + 6, 17, stone(4.2, 9))            # the lantern room: posts, and the dark between them
+    for y in range(h):
+        for x in range(w):
+            if see_through(x, y):
+                high = y - PR.dip(x + .5 - cx, 17) - ROOM[0]
+                put(s, x, y, (*((14, 14, 24) if high < 3 else (24, 24, 36)), 255))
+    for x in range(int(cx) - 16, int(cx) + 16):                            # and a sill to lean on
+        y = int(PARAPET + PR.dip(x + .5 - cx, 17))
+        put(s, x, y, (*ramp(STONE, 2.8 + PR.light((x + .5 - cx) / 17) * 3), 255))
+    PR.shade_under(s, cx, deck + 3, 24, SHADE, ((0, .55), (1, .5), (2, .4), (3, .26), (4, .14)))
+    for turn in (-62, -36, -12, 12, 36, 62):                               # the struts under it
+        x, y = rail(turn)
+        for k in range(7):
+            put(s, round(x - (x - cx) * .035 * k), int(y) + 2 + k, (*TIMBER[2 if turn < 0 else 1], 255))
+    PR.drum(s, cx, deck, deck + 2, wide, lambda a, v, light, x, y: ramp(TIMBER, 1.4 + light * 3.2 - (v > deck + 1.5) * 1.3 - (int(a) % 9 == 0) * .8))
+    gone = lambda x: kind == "bridge" and 58 < x < 66
+    for turn in (-80, -58, -36, -13, 13, 36, 58, 80):
+        x, y = rail(turn)
+        for k in range(10):
+            if not gone(x):
+                put(s, int(x), int(y) - k, (*TIMBER[3 if turn < 0 else 2], 255))
+    for x in range(int(cx - wide), int(cx + wide) + 1):
+        for up, tone in ((9, 1.8), (4, .9)):
+            if not gone(x):
+                put(s, x, int(deck + PR.dip(x + .5 - cx, wide)) - up, (*ramp(TIMBER, tone + PR.light((x + .5 - cx) / wide) * 2.4), 255))
+    # Its cap, and what the cap throws on the room.
+    PR.shade_under(s, cx, 21, 17, SHADE, ((0, .5), (1, .4), (2, .25)))
+    PR.cone(s, cx, 3, 19, 25.5, lambda a, t, light, x, y: slates(a, t, light, x, y, 7, seed + 14), bell=1.12)
+    for x in range(int(cx) - 25, int(cx) + 25):                            # the edge of it, from underneath
+        put(s, x, int(19 + PR.dip(x + .5 - cx, 25.5)) + 1, (*SLATES[0], 255))
+    if kind == "bridge":                                                   # a hole in this one, down to the battens
+        for y in range(8, 25):
+            for x in range(50, 64):
+                if hypot((x - 56) / 6, (y - 17) / 4) + (noise(x // 2, y // 2, seed + 13) - .5) * .7 < 1 and s.get_at((x, y))[3] == 255:
+                    put(s, x, y, (*(TIMBER[2] if (y + x // 4) % 4 == 0 else (22, 20, 30)), 255))
+    for y in range(0, 6):                                                  # and a brass ball on a spike
+        put(s, int(cx) - 1, y, (*BRASS[3], 255))
+        put(s, int(cx), y, (*BRASS[1], 255))
+    for x, y, tone in ((-2, 3, 3), (-2, 4, 2), (1, 3, 2), (1, 4, 1), (-1, 3, 4), (0, 3, 2)):
+        put(s, int(cx) + x, y, (*BRASS[tone], 255))
     for side in (-1, 1):                                                   # two perches a side, for whoever has just come in
-        for y in (56, 72):
-            x0 = round(cx + side * 24)
+        for y in (61, 75):
+            x0 = round(cx + side * (shaft(y) - 1))
             for k in range(8):
-                x = x0 + side * k
-                put(s, x, y, (*TIMBER[3 if side < 0 else 2], 255))
-                put(s, x, y + 1, (*TIMBER[1], 255))
+                put(s, x0 + side * k, y, (*TIMBER[3 if side < 0 else 2], 255))
+                put(s, x0 + side * k, y + 1, (*TIMBER[1], 255))
             put(s, x0 + side * 7, y - 1, (*TIMBER[3], 255))
-    for y, x in ((54, 35), (68, 28), (68, 43)):                            # slits
+    for turn, y in ((0, 58), (-24, 67), (24, 67)) if kind != "last" else ((-30, 60), (30, 60)):      # slits
+        half = shaft(y)
+        dx = half * sin(turn * pi / 180)
         for k in range(6):
-            put(s, x, y + k, (18, 18, 28, 255))
-            put(s, x + 1, y + k, (*STONE[1], 255))
-            put(s, x - 1, y + k, (*STONE[5], 255))
-    scratched_horn(s, 32, 77)                                              # the Order's horn, over the door
-    for y in range(90, foot):                                              # the door
-        for x in range(28, 44):
-            d = hypot(x + .5 - 36, min(0, y + .5 - 98))
-            if d < 6.6:
-                put(s, x, y, (*ramp(TIMBER, 2.4 - ((x - 29) % 4 == 3) * 1.2 - (x - 29) * .06 + (noise(x, y // 5, seed + 18) - .5) * .8), 255))
-            elif d < 8.4:
-                put(s, x, y, (*ramp(STONE, 5.2 - (x > 36) * .9 - ((y + x) % 5 == 0) * .9), 255))
-    for x in range(30, 42):
-        for y in (100, 107):
-            put(s, x, y, (*RUST[1 + (x % 3 == 0)], 255))
+            x, down = int(cx + dx), int(y + PR.dip(dx, half)) + k
+            put(s, x, down, (18, 18, 28, 255))
+            put(s, x + 1, down, (*STONE[1], 255))
+            put(s, x - 1, down, (*STONE[5], 255))
+    scratched_horn(s, 40, 77)                                              # the Order's horn, over the door
+    doorway(s, cx, h, seed)
     if kind == "first":                                                    # a beam and a pulley, and the chain to the winch
-        plank(s, 0, 27, 20, 30, 3.4, seed + 19)
+        plank(s, 0, 27, 28, 30, 3.4, seed + 19)
         for x in range(2, 6):
             for y in range(30, 34):
                 if hypot(x - 3.5, y - 31.5) < 2.2:
                     put(s, x, y, (*RUST[2 if x < 4 else 1], 255))
     if kind == "last":                                                     # a burning-glass let into the wall, looking down
-        for y in range(56, 70):
-            for x in range(29, 43):
-                d = hypot(x + .5 - 36, y + .5 - 63)
-                if d < 6.6:
-                    put(s, x, y, (*(ramp(BRASS, 4.2 - (x - 30 + y - 57) * .16) if d > 4.6 else ramp(GLASS, 2.8 - (x - 32 + y - 59) * .24)), 255))
+        for y in range(55, 71):
+            for x in range(36, 52):
+                d = hypot(x + .5 - cx, y + .5 - 63)
+                if d < 7.4:
+                    put(s, x, y, (*(ramp(BRASS, 4.2 - (x - 38 + y - 57) * .16) if d > 4.8 else ramp(GLASS, 2.8 - (x - 40 + y - 59) * .24)), 255))
     if kind != "first":                                                    # ivy, on the side the weather doesn't come from
         for n in range(90):
-            a = noise(n, 1, seed + 20)
-            y = foot - int(a * a * 62)
-            x = round((8 if kind == "last" else 58) + (noise(n, 2, seed + 20) - .5) * 14 * (1.1 - a * .6))
+            grown = noise(n, 1, seed + 20)
+            side = -1 if kind == "last" else 1
+            y = h - 6 - int(grown * grown * 62)
+            x = round(cx + side * 23 + (noise(n, 2, seed + 20) - .5) * 14 * (1.1 - grown * .6))
             for dx, dy, tone in ((0, 0, 3), (1, 0, 2), (0, 1, 1), (-1, 0, 2)):
                 if s.get_at((max(0, min(w - 1, x + dx)), min(h - 1, y + dy)))[3] == 255:
                     put(s, x + dx, y + dy, (*ramp(GORSE, tone * .9 + noise(x, y, n) - .3), 255))
@@ -799,24 +886,48 @@ def tower(kind):
     return s
 
 
+def doorway(s, cx, foot, seed, dark=False):
+    """A door as wide as a tile, set back under an arch of its own in the thickness of the wall, with a step before it. foot:
+    where the step ends. dark: there's no door in it any more."""
+    spring = foot - 16                                                     # where the arch begins
+    for y in range(spring - 12, foot):
+        for x in range(int(cx) - 12, int(cx) + 12):
+            dx, up = x + .5 - cx, y + .5 - spring
+            d = hypot(dx, min(0, up))
+            if y >= foot - 2:                                              # the step, worn in the middle
+                if abs(dx) < 9:
+                    put(s, x, y, (*ramp(STONE, 5.6 - (y == foot - 1) * 1.7 - (abs(dx) < 3) * .4 - (dx > 0) * .5), 255))
+            elif d < 6.6:
+                if dark:
+                    put(s, x, y, (*mix((16, 16, 26), (36, 34, 44), max(0, up) / 20), 255))
+                else:
+                    tone = 2.6 - ((x - int(cx) + 7) % 4 == 3) * 1.2 - dx * .05 + (noise(x, y // 5, seed + 18) - .5) * .8
+                    tone -= max(0, 1.6 - (6.6 - d) * .5) if up < 0 else (dx < -4) * .9       # the shade of the arch, on the door
+                    put(s, x, y, (*ramp(TIMBER, tone), 255))
+            elif d < 8.6:                                                  # how thick the wall is: dark on the left, and catching the light on the right
+                put(s, x, y, (*ramp(STONE, 1.0 if dx < 0 or up < -4 else 3.4), 255))
+            elif d < 10.8:                                                 # and the arch round it
+                part = int((atan2(min(0, up), dx) + pi) * 11 / pi) if up < 0 else y // 4
+                put(s, x, y, (*ramp(STONE, 5.4 - (dx > 0) * 1.0 - (part % 2) * .7 - (d > 10) * .9), 255))
+    for x in range(int(cx) - 6, int(cx) + 6) if not dark else ():
+        for y in (spring + 2, spring + 9):
+            put(s, x, y, (*RUST[1 + (x % 3 == 0)], 255))
+
+
 def lantern(frame):
     """The lamp burning in a lantern room: laid over the tower, with its light coming out between the posts."""
-    w, h = 88, 52
+    w, h = LANTERN
     s = surface(w, h)
-    cx, cy = w / 2, 26
+    cx, cy = w / 2, 28
     size = (21, 23, 20, 22)[frame]
     for y in range(h):
         for x in range(w):
             d = hypot((x + .5 - cx) / 1.6, y + .5 - cy)
             if d < size + 3:
                 put(s, x, y, (255, 206, 116, round(120 * max(0, 1 - d / (size + 3)) ** 1.3)))
-    for y in range(18, 34):
-        for x in range(round(cx) - 15, round(cx) + 15):
-            gx = x - round(cx) + 36
-            if 29 <= gx <= 31 or 41 <= gx <= 43:
-                continue
-            d = hypot((x + .5 - cx) * .8, (y + .5 - 28) * .9) + (noise(x, y, 640 + frame) - .5) * 1.4
-            put(s, x, y, (*(FIRE[3] if d < 3.4 else FIRE[2] if d < 6 else mix(FIRE[1], (120, 66, 40), max(0, min(1, (d - 6) / 7)))), 255))
+            if see_through(x, y):
+                d = hypot((x + .5 - cx) * .8, (y + .5 - 32) * .9) + (noise(x, y, 640 + frame) - .5) * 1.4
+                put(s, x, y, (*(FIRE[3] if d < 3.4 else FIRE[2] if d < 6 else mix(FIRE[1], (120, 66, 40), max(0, min(1, (d - 6) / 7)))), 255))
     return s
 
 
@@ -1170,10 +1281,10 @@ def door_open():
     s = surface(16, 24)
     for y in range(24):
         for x in range(16):
-            d = hypot(x + .5 - 8, min(0, y + .5 - 8))
+            d = hypot(x + .5 - 8, min(0, y + .5 - 10))
             if d < 6.6:
-                put(s, x, y, (*mix((255, 214, 132), (86, 50, 36), min(1, d / 7 + max(0, 8 - y) * .05)), 255))
-    for y in range(3, 23):
+                put(s, x, y, (*mix((255, 214, 132), (86, 50, 36), min(1, d / 7 + max(0, 10 - y) * .05)), 255))
+    for y in range(6, 24):
         put(s, 1, y, (*TIMBER[3], 255))
         put(s, 2, y, (*TIMBER[1], 255))
     return s

@@ -14,8 +14,9 @@ in stand one by one at the edge of their wood, with the ridge going on behind th
   the wind moves them (`living_trees.py`, `MOOR_PINE`): not the fields' green ones but the moor's own, grey-green, slate and
   bleached, on silver trunks, thin, and grown away from the wind. Its grass and heather run in under the first of them.
   `ground.png` still has them painted, for a computer that can't draw them living. All come out of the painter together.
-- `tower-first|bridge|last.png`, 72 x 114: the three roost-towers, their feet at the bottom. `lantern-<n>.png` is the
-  lamp in the top of one, in four flames. `cage.png` is First Roost's, at the bottom of its chain.
+- `tower-first|bridge|last.png`, 88 x 114: the three roost-towers, their feet at the bottom. They are five tiles wide so that the door is
+  over the middle one, and round the way Windehus's mill is (`prepare_round.py`: rows, floors and eaves that bow toward whoever looks).
+  The rock behind each stands back in a hollow (`hollow` in the painter). `lantern-<n>.png` goes over the top of one: its lamp, in four flames. `cage.png` is First Roost's, at the bottom of its chain.
 - `winch*.png`, `leaf-<0..4>.png`: the winch, and the drawbridge from standing up to lying down.
 - `waystone-<1..3>.png`, `bell-<small|middle|great>*.png`: the couriers' stones, each with the bell it is about under a horn somebody took a chisel to
   (`prepare_drovers_gate.scratched_horn`, which is on the gate and the towers too), and the bells.

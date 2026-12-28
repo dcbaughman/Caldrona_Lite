@@ -17,7 +17,7 @@ prepare_woods.py, prepare_river.py, and prepare_drovers.py for the walls and the
 with other coats on, and are standing in for whatever is drawn for this country later.
 """
 from concurrent.futures import ProcessPoolExecutor
-from math import hypot, sin
+from math import asin, cos, hypot, pi, sin
 from pathlib import Path
 from types import SimpleNamespace
 import json
@@ -29,6 +29,7 @@ import mill_road_map as M
 import prepare_drovers as PD
 import prepare_meadow as ME
 import prepare_mountain as PM
+import prepare_round as PR
 import prepare_town_tiles as T
 import prepare_woods as PW
 
@@ -118,7 +119,7 @@ def paint_ground():
     ME.pave(g, ME.along(M.TURNS), (0, 0, 62 * TILE, H))
     for points, box, wide in ((((-1, 31), (14, 31)), (0, 29, 15, 34), 9),                    # the west road, and three paths
                               (((31.5, 29.5), (31.5, 34)), (30, 30, 34, 34), 8), (((31.5, 19), (31.5, 24)), (30, 19, 34, 24), 8),
-                              (((56, 44), (63, 44), (63, 37)), (55, 36, 66, 47), 6)):
+                              (((56, 44), (62, 44), (62, 37)), (55, 36, 66, 47), 6)):
         ME.pave(g, ME.along(points), tuple(n * TILE for n in box), wide)
     # Where it lies in the hollow: trodden bare, with the grass pushed up round it.
     ME.pave(g, lambda x, y: hypot((x - 9 * TILE) / 3.0, (y - 10.6 * TILE) / 2.0), (5 * TILE, 7 * TILE, 13 * TILE, 15 * TILE), 12)
@@ -198,7 +199,28 @@ def paint_mountain():
     PM.sorted = lambda rock: sorted(tile for tile in rock if tile[0] < EAST + 1 or not any(level(tile[0], tile[1] - n) for n in range(5)))
     c = PM.draw()
     ledges(c)
+    stand_back(c)
     return c
+
+
+# The rock stands back from the old watchtower, to the north of it and to the east: this far, out of this middle, in px.
+AWAY, BY_THE_WATCH = 11, (63 * TILE, 36 * TILE)
+
+
+def stand_back(c):
+    """Push the mountain away from the tower, most where it is nearest, so that there's a hollow in it."""
+    was, (cx, cy) = c.copy(), BY_THE_WATCH
+    for y in range(cy - 9 * TILE, cy + 7 * TILE):
+        for x in range(60 * TILE, cx + 9 * TILE):
+            east = max(0, 1 - ((y - cy) / (5.4 * TILE)) ** 4) * max(0, min(1, (cx + 9 * TILE - x) / (4 * TILE))) * (x > cx)
+            north = max(0, 1 - ((x - cx - 4) / (3.6 * TILE)) ** 4) ** .5 * max(0, min(1, (y - cy + 9 * TILE) / (4 * TILE))) * (y < cy + 8)
+            dx, dy = round(east * AWAY + (PW.smooth(3, y, 7, 951) - .5) * 5 * east), round(north * AWAY + (PW.smooth(x, 3, 7, 952) - .5) * 4 * north)
+            if not dx and not dy:
+                continue
+            colour = was.get_at((x - dx, min(H - 1, y + dy)))
+            if colour[3] == 255 and north and x < cx and dy:
+                colour = (*mix(colour[:3], SHADE, .22 * north), 255)
+            c.set_at((x, y), colour)
 
 
 def borrow_the_woods():
@@ -274,42 +296,50 @@ def paint():
 
 # --- what stands on it --------------------------------------------------------------------------------------------------------
 def beacon(lit):
+    """The beacon halfway along the road, round like the mill it was put up for: two steps, a shaft that draws in as it goes
+    up, a glass in a brass cage, and a cone of slates on that."""
     w, h = 44, 78
     s, cx = surface(w, h), w / 2
-    for y in range(h - 7, h):
+    stone = lambda tone, seed: lambda a, v, light, x, y: PD.courses(a, v, light, seed, tone, x, y)
+    pale = lambda a, d, light, x, y: ramp(PD.STONE, 3.2 + light * 2.2 + (d > .9) * .7 + (noise(x // 3, y, 802) - .5) * .5)
+    for y in range(h - 10, h):
         for x in range(w):
-            if hypot((x - 26) / 18, (y - h + 3.5) / 3.2) <= 1:
+            if hypot((x - 26) / 18, (y - h + 5) / 5) <= 1:
                 put(s, x, y, (*SHADE, 100))
-    for inset, foot, seed in ((4, h - 2, 801), (8, h - 9, 803)):              # two steps round it
-        PD.masonry(s, inset, foot - 7, w - inset, foot, seed, 3.4, .6)
-        for x in range(inset, w - inset):
-            put(s, x, foot - 8, (*ramp(PD.STONE, 5.3 - x * .05), 255))
-    for y in range(38, h - 17):                                               # the shaft
-        half = 9 + (y - 38) / (h - 55) * 2.4
-        PD.masonry(s, cx - half, y, cx + half, y + 1, 805, 3.8, 1)
-    for y, half, tone in ((34, 13, 5.0), (35, 13, 4.0), (36, 12, 2.8), (37, 10, 1.8)):      # the slab the lamp stands on
-        for x in range(round(cx - half), round(cx + half)):
-            put(s, x, y, (*ramp(PD.STONE, tone - (x - cx) * .05 + (noise(x // 4, y, 806) - .5) * .7), 255))
-    for y in range(17, 34):                                                   # the lamp: glass, in a brass cage
-        for x in range(13, 31):
-            if x in (13, 14, 29, 30) or x == 21 or x == 22 and y < 20 or y in (17, 33):
-                c = ramp(PD.BRASS, 3.4 - (x - 13) * .13)
-            elif lit:
-                c = ramp(STONE_LIGHT, 4.6 - hypot((x + .5 - cx) * 1.15, (y + .5 - 26) * .8) * .42)
-            else:
-                c = (20, 22, 32) if noise(x // 3, y // 4, 808) > .4 else ramp(PD.GLASS, 1.2 - (x - 14) * .05)
-            put(s, x, y, (*c, 255))
-    for y in range(20, 33) if lit else ():                                    # and the stone, back where it goes
-        half = min(y - 19, (33 - y) * .8, 4)
+    for half, foot, seed in ((19, h - 6, 801), (14.5, h - 12, 803)):          # two steps round it
+        PR.drum(s, cx, foot - 6, foot, half, stone(3.8, seed))
+        PR.disc(s, cx, foot - 6, half, pale)
+    PR.shade_under(s, cx, h - 18, 11.5, SHADE, ((0, .4), (1, .3), (2, .15)))
+    PR.drum(s, cx, 36, h - 19, lambda y: 7.4 + (y - 36) / 23 * 3.6, stone(4.0, 805))      # the shaft
+    PR.drum(s, cx, 33, 35, 12.5, lambda a, v, light, x, y: ramp(PD.STONE, 1.6 + light * 3.2 - (v > 34.5) * 1.2 - (int(a) % 8 == 0) * .7))
+    PR.disc(s, cx, 33, 12.5, pale)                                            # the slab the lamp stands on, and its shade
+    PR.shade_under(s, cx, 36, 8, SHADE, ((0, .45), (1, .25)))
+
+    def glass(a, v, light, x, y):
+        turn = a / 9
+        rib = min(abs(turn - r) for r in (-.5, .5)) < .1 or abs(turn) > 1.12
+        if rib or v < 18 or v > 31.4:
+            return ramp(PD.BRASS, .9 + light * 3.2 - (v > 32) * .8)
+        if lit:
+            return ramp(STONE_LIGHT, 4.7 - hypot((x + .5 - cx) * 1.1, (y + .5 - 27) * .8) * .42)
+        if -.42 < turn < -.1 and v < 25 - turn * 8:                           # the sky in it
+            return ramp(PD.GLASS, 1.6 - (v - 18) * .12)
+        return mix((20, 24, 36), PD.GLASS[0], light * .62)
+
+    PR.drum(s, cx, 16, 32, 9, glass)                                          # the lamp
+    for y in range(21, 35) if lit else ():                                    # and the stone, back where it goes
+        half = min(y - 20, (35 - y) * .8, 4)
         for x in range(round(cx - half), round(cx + half)):
             put(s, x, y, (*ramp(STONE_LIGHT, 4.4 - (x - cx + 3) * .3), 255))
-    for y in range(5, 18):                                                    # its slate cap, and a finial
-        half = 1.5 + (y - 5) * 1.05
-        for x in range(round(cx - half), round(cx + half)):
-            put(s, x, y, (*ramp(SLATE, 3.4 - (x - cx) / max(1, half) * 1.5 - (y % 3 == 2) + (noise((x + y // 3 * 3) // 4, y // 3, 809) - .5) * .8), 255))
-    for y in range(1, 5):
-        put(s, 21, y, (*PD.BRASS[3], 255))
+    PR.shade_under(s, cx, 17, 9, SHADE, ((0, .4), (1, .2)))
+    PR.cone(s, cx, 4, 15, 14, lambda a, t, light, x, y: PD.slates(a, t, light, x, y, 5, 809), bell=1.15)      # its cap
+    for x in range(int(cx) - 13, int(cx) + 13):
+        put(s, x, int(15 + PR.dip(x + .5 - cx, 14)) + 1, (*PD.SLATES[0], 255))
+    for y in range(1, 6):                                                     # and a finial
+        put(s, 21, y, (*PD.BRASS[4 if y == 3 else 3], 255))
         put(s, 22, y, (*PD.BRASS[1], 255))
+    put(s, 20, 3, (*PD.BRASS[3], 255))
+    put(s, 23, 3, (*PD.BRASS[1], 255))
     T.soft_outline(s, (44, 40, 48))
     return s
 
@@ -357,31 +387,40 @@ def lamp(frame=None):
 
 
 def watchtower():
-    """What is left of it: the bottom of a round tower, open at the top, and the rest lying where it fell."""
-    w, h = 84, 66
-    s, cx = surface(w, h), 26
-    for y in range(h - 8, h):
+    """What is left of it: the bottom of a round tower, open at the top so that the far side of it shows inside, and the rest
+    lying where it fell."""
+    w, h = 84, 70
+    s, cx = surface(w, h), 26                                                 # (its door is over the middle of a tile)
+    for y in range(h - 13, h):
         for x in range(w):
-            if hypot((x - 34) / 28, (y - h + 4) / 4) <= 1:
+            if hypot((x - 35) / 31, (y - h + 7) / 7) <= 1:
                 put(s, x, y, (*SHADE, 110))
-    for x in range(4, 48):
-        jag = 22 + abs(x - 20) * .32 + (noise(x // 4, 1, 821) - .5) * 11 + (x > 34) * 10
-        for y in range(round(jag), h - 3):
-            if y < h - 9 and not 6 <= x < 46:
-                continue
-            PD.masonry(s, x, y, x + 1, y + 1, 822, 3.7 - ((x - 4) / 44 - .3) ** 2 * 5.2 - (y >= h - 9) * .3, 0)
-        for k in range(2):
-            put(s, x, round(jag) + k, (*ramp(PD.STONE, 5.4 - k - (x > 34)), 255))
-    for y in range(h - 22, h - 3):                                            # its doorway, and the dark
-        for x in range(18, 32):
-            d = hypot(x + .5 - 25, min(0, y + .5 - (h - 15)))
-            if d < 5.4:
-                put(s, x, y, (18, 18, 28, 255))
-            elif d < 7:
-                put(s, x, y, (*ramp(PD.STONE, 5.0 - (x > 25) - ((y + x) % 5 == 0) * .9), 255))
+    foot, half = h - 7, lambda y: 19.6 + (y - 20) / 43 * 2.6
+
+    def top(turn):
+        """Where the wall ends, this far round it: highest at the back, and broken down on the right."""
+        return 25 + (noise(int(turn * 5 + 40), 1, 821) - .5) * 9 + max(0, sin(turn)) ** 2 * 15 - (cos(turn) < 0) * 4
+
+    for x in range(w):
+        dx = x + .5 - cx
+        if abs(dx) > 21:
+            continue
+        side = asin(dx / 21)
+        back, front = top(pi - side), top(side)
+        for y in range(h):                                                    # the far side, from within, and what it's like in there
+            deep = y - back + PR.dip(dx, 21)
+            if 0 <= deep and y < front + PR.dip(dx, 21) + 2:
+                colour = PD.courses(-dx, y + 3, .35 + (dx > 0) * .3, 824, 3.0, x, y)
+                put(s, x, y, (*(ramp(PD.STONE, 5.0) if deep < 1.5 else mix(colour, SHADE, min(.75, .25 + deep * .035))), 255))
+        for y in range(h):                                                    # and this side, from without
+            v = y - PR.dip(dx, half(y))
+            if front <= v <= foot:
+                put(s, x, y, (*(ramp(PD.STONE, 5.6 - (dx > 8)) if v < front + 2 else PD.courses(PR.around(dx, half(v)), v, PR.light(dx / half(v)), 822, 4.0, x, y)), 255))
+    PR.drum(s, cx, foot - 6, foot, 23, lambda a, v, light, x, y: PD.courses(a, v, light, 827, 3.9, x, y) if v > foot - 5 else ramp(PD.STONE, 3.0 + light * 3))
+    PD.doorway(s, cx, h, 830, dark=True)
     for n in range(17):                                                       # the top of it, in the grass
-        r = 2.4 + noise(n, 1, 823) * 4.2
-        px, py = 50 + noise(n, 2, 823) * 29, h - 6 - noise(n, 3, 823) * 24 * (1 - (n % 3) * .2)
+        r = 2.2 + noise(n, 1, 823) * 3.6
+        px, py = 53 + noise(n, 2, 823) * 18, h - 7 - noise(n, 3, 823) * 17 * (1 - (n % 3) * .2)
         for y in range(int(py - r), int(py + r) + 3):
             for x in range(int(px - r), int(px + r) + 3):
                 if hypot((x + .5 - px) / r, (y + .5 - py) / (r * .8)) + (noise(x // 2, y // 2, 824 + n) - .5) * .2 <= 1:
@@ -390,7 +429,7 @@ def watchtower():
                     put(s, x, y, (*SHADE, 100))
     for n in range(70):                                                       # ivy
         a = noise(n, 1, 826)
-        x, y = round(10 + (noise(n, 2, 826) - .5) * 12), h - 4 - int(a * a * 32)
+        x, y = round(9 + (noise(n, 2, 826) - .5) * 11), h - 7 - int(a * a * 32)
         for dx, dy, tone in ((0, 0, 3), (1, 0, 2), (0, 1, 1)):
             if s.get_at((max(0, min(w - 1, x + dx)), min(h - 1, y + dy)))[3] == 255:
                 put(s, x + dx, y + dy, (*ramp(PD.GORSE, tone * .9), 255))

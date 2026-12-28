@@ -14,7 +14,9 @@ to the other. The mountain is on the right hand the whole way: Retri's home is t
 - `lamp.png`, `lamp-<0..5>.png`: a road lamp, dark, and in six flames. `lamp-light.png` is the light it throws on the ground.
 - `beacon.png`, `beacon-lit.png`, `beacon-light.png`: the beacon without its stone, with it, and the light of that.
 - `stair-gate-<0..3>.png`: the gate at the foot of the old stair, from shut to open.
-- `watchtower.png`, `wagon.png`, `cart.png`, `west-gate.png`, `signpost.png`, `haystack.png`, `crate*.png` and the rest: what stands about.
+- `watchtower.png`: its door is 26 px from the left, over the middle of the tile the path comes to. It and the beacon are round the way
+  Windehus's mill is (`prepare_round.py`), and the mountain stands back from it (`stand_back` in the painter).
+- `wagon.png`, `cart.png`, `west-gate.png`, `signpost.png`, `haystack.png`, `crate*.png` and the rest: what stands about.
 - `harrow-asleep-<0, 1>.png`: Harrow round the stone, breathing. `harrow-warm-<0, 1>.png`: Harrow by the lit beacon.
 - `beast-<animal>.png`: an animal waiting on the road: four beats of it facing right, and the same facing left.
 

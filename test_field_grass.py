@@ -9,7 +9,7 @@ import pygame
 
 import field_grass
 import drovers_map
-from field_grass import Breeze, FieldGrass, fields, lee, moor, moor_art, road, street_art, town
+from field_grass import LAMP_ON_TOWER, Breeze, FieldGrass, fields, lee, moor, moor_art, road, street_art, town
 from grassland import ROAD, TOWN_ROAD
 import mill_road_map as mill
 import river
@@ -455,13 +455,13 @@ class MoorTests(unittest.TestCase):
         """What can be seen through and what can't, on the canvas and on the country, look as the one picture did."""
         for key in drovers_map.ORDER:
             for frame in (0, 3):
-                was, now = (pygame.Surface((88, 120), 0, 32) for _ in range(2))
+                was, now = (pygame.Surface((88, 114), 0, 32) for _ in range(2))
                 for picture in (was, now):
                     picture.fill((90, 110, 60))
-                was.blit(moor_art(f"tower-{key}"), (8, 6))
+                was.blit(moor_art(f"tower-{key}"), LAMP_ON_TOWER)
                 was.blit(moor_art(f"lantern-{frame}"), (0, 0))
-                for name, at in ((f"tower-{key} soft", (8, 6)), (f"lantern-{frame} {key} soft", (0, 0)),
-                                 (f"tower-{key} solid", (8, 6)), (f"lantern-{frame} {key} solid", (0, 0))):
+                for name, at in ((f"tower-{key} soft", LAMP_ON_TOWER), (f"lantern-{frame} {key} soft", (0, 0)),
+                                 (f"tower-{key} solid", LAMP_ON_TOWER), (f"lantern-{frame} {key} solid", (0, 0))):
                     now.blit(moor_art(name), at)
                 off = max(abs(p - q) for p, q in zip(pygame.image.tobytes(was, "RGB"), pygame.image.tobytes(now, "RGB")))
                 self.assertLessEqual(off, 3, (key, frame))

@@ -77,6 +77,19 @@ class DroversMapTests(unittest.TestCase):
         met = sorted(M.WAYSTONES, key=lambda tile: -tile[0])                  # as you meet them, coming from Sunrest
         self.assertEqual(tuple(M.WAYSTONES[tile][1] for tile in met), M.CALL)
 
+    def test_every_tower_has_its_door_over_the_middle_of_a_tile_and_the_rock_stands_back_from_it(self):
+        ground = pygame.image.load(str(ART / "ground.png"))
+        for key, (x, y) in M.DOOR.items():
+            self.assertIn((x, y), M.DOORS[key])
+            self.assertIn((x, y + 1), M.floor(True))                      # so whoever walks up to it is in front of it
+            tower = pygame.image.load(str(ART / f"tower-{key}.png"))
+            self.assertEqual(tower.get_width(), 88)
+            hinge = [u for u in range(28, 60) if (c := tower.get_at((u, 100)))[0] > c[2] * 2]
+            self.assertEqual((min(hinge) + max(hinge)) / 2, 43.5, key)
+            for side in (-38, 38):                                    # the moor, and not the foot of a cliff
+                r, g, b, _ = ground.get_at((x * 16 + 8 + side, y * 16 - 5))
+                self.assertGreater(max(r, g) - b * .8, 5, (key, side))
+
     def test_nothing_waits_by_the_towers_or_the_camp(self):
         for x, y in (M.ARRIVAL, (M.WINCH[0], M.WINCH[1] + 1), M.RESUME, *M.GATE_OF_FOLD, (54, 22), (60, 25), (10, 13)):
             self.assertEqual(M.odds((x, y)), 0, (x, y))

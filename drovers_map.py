@@ -30,7 +30,7 @@ MAP = (
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
-    "XXXX.o..3333.....oo..g...xccccccccccx.....WWo..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "XXXX.o..33333....oo..g...xccccccccccx.....WWo..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
     "XXXX.....................xccccccccccx.........CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
     "XXXX...........M......M..xccccccccccx...F......BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
     "XXXX.....................xxxxxxxxxxxx..........BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
@@ -45,7 +45,7 @@ MAP = (
     "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBBbb^^^bbbbbbbbbbbbbbGGGGGGbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbTTTTTTTTTT",
     "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBBbb^^^bbbbbbbbbbbbbbGGGGGGbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbTTTTTTTTTT",
     "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBBbb^^^bbbbbbbbbbbbbbGGGGGGbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbTTTTTTTTTT",
-    "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBB..===....2222.u.u.uGGGGGG.....o........k.1111............TTTTTTTTT",
+    "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBB..===...22222.u.u.uGGGGGG.....o........k.11111...........TTTTTTTTT",
     "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBB..===..............GGGGGG..o........gg.....................TTTTTTT",
     "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBB..===..............GGGGGG.......g...................o....g.TTTTTTT",
     "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVBB..===............S.pppppp..S...........................S...TTTTTTT",
@@ -84,11 +84,12 @@ RESUME = (SHRINE[0] - 1, SHRINE[1])                           # a save that no l
 STAIR = marks("^")
 
 # --- the towers ----------------------------------------------------------------------------------------------------
-TOWER_AT = {"first": 79, "bridge": 47, "last": 8}             # each is four tiles wide, from here
+TOWER_AT = {"first": 79, "bridge": 46, "last": 8}             # each is five tiles wide, from here, with its door in the middle one
 TOWER_ROW = {"first": 21, "bridge": 21, "last": 6}
 POSTS = {"first": ("First Roost", (84, 21)), "bridge": ("Bridge Roost", (44, 21)), "last": ("Last Roost", (13, 6))}
 ORDER = ("first", "bridge", "last")
-DOORS = {key: frozenset((x + i, TOWER_ROW[key]) for i in range(4)) for key, x in TOWER_AT.items()}
+DOORS = {key: frozenset((x + i, TOWER_ROW[key]) for i in range(5)) for key, x in TOWER_AT.items()}
+DOOR = {key: (x + 2, TOWER_ROW[key]) for key, x in TOWER_AT.items()}
 
 # First Roost: a winch, a handle, and a bridge on the other end of the chain.
 WINCH = next(iter(marks("k")))
@@ -140,7 +141,7 @@ def odds(tile):
     x, y = tile
     if tile in STAIR or 57 <= x <= 62 and y > TOPS or x > 97 or y < TOPS and x <= 24:       # nor among the mirrors: they are thinking
         return 0
-    near = [(TOWER_AT[key] + 1.5, TOWER_ROW[key]) for key in ORDER] + [SHRINE, (71, 29), (40, 7), (54, 21)]
+    near = [DOOR[key] for key in ORDER] + [SHRINE, (71, 29), (40, 7), (54, 21)]
     if any(abs(x - nx) <= QUIET and abs(y - ny) <= QUIET - 1 for nx, ny in near):
         return 0
     return .07

@@ -45,7 +45,6 @@ BUTTON_WAITS = (6, 8)
 FIRE_SECONDS, LAMP_SECONDS, ZED_SECONDS = .12, .16, .5
 SLEEPING = (*(sheet for sheet, *_ in M.SLEEPERS), "drover")
 CORRAL_BIRDS = ((27, 7.0, "right"), (30, 6.7, "down"), (33.2, 7.1, "left"), (28.6, 8.0, "right"), (34.4, 8.1, "left"), (31.4, 7.9, "down"))
-SHIFT = {"last": 8}                                            # this tower stands half a tile over, for its glass to face the mirror
 
 COMING_IN = (
     ("", "Out of the pines the road goes on, paved, and a hundred years empty. The grass has been at it. So have the sheep."),
@@ -338,7 +337,7 @@ class DroversRoad(Underground):
         """Where the view centres for a party at (x, y): up, near the foot of a tower, till all of it shows; and out, along
         the edge of the tops, so that they can see what they are standing over."""
         ty = y / TILE
-        beside = lambda key: max(0.0, min(1.0, 1.6 - abs(x / TILE - M.TOWER_AT[key] - 2) / 6))
+        beside = lambda key: max(0.0, min(1.0, 1.6 - abs(x / TILE - M.DOOR[key][0] - .5) / 6))
         if ty < M.TOPS + 1:
             return x, y + 26 * max(0.0, min(1.0, (ty - 9.5) / 4)) - 46 * beside("last") * max(0.0, min(1.0, (13 - ty) / 3))
         near = max(beside("first"), beside("bridge"))
@@ -374,12 +373,11 @@ class DroversRoad(Underground):
         # Flat, or as good as, and under everybody: the part of the bridge that lifts.
         a.canvas.tag_lower(self._put("leaf", None, 58 * TILE - 4, 25 * TILE - 68, "nw"), a.player_item)
         yield from a.roost.stand_in(self, "drovers")
-        for key, left in M.TOWER_AT.items():
-            foot = (M.TOWER_ROW[key] + 1) * TILE
-            x = (left + 2) * TILE + SHIFT.get(key, 0)
+        for key, (x, y) in M.DOOR.items():
+            x, foot = middle(x), (y + 1) * TILE
             yield foot, self._put(("tower", key), f"tower-{key}" + " solid" * a.meadow_wind.living, x, foot)
-            yield foot + .1, self._put(("lantern", key), None, x, foot - 114 + 20, "center")
-        yield 7 * TILE + .2, self._put("door", None, 10 * TILE + 8, 7 * TILE - 1)
+            yield foot + .1, self._put(("lantern", key), None, x, foot - 114 + 29, "center")
+        yield 7 * TILE + .2, self._put("door", None, middle(M.DOOR["last"][0]), 7 * TILE - 2)
         x, y = M.WINCH
         yield (y + 1) * TILE, self._put("winch", None, middle(x), (y + 1) * TILE)
         yield (y + 1) * TILE + .3, self._put("cage", None, *self._cage_at(0))
@@ -582,12 +580,12 @@ class DroversRoad(Underground):
         name, left and top of each piece. The rest, and only the rest, are left to the canvas."""
         c, left, top = self.app.canvas, *camera
         near = lambda x, y, wide, high: x < left + 322 and x + wide > left - 2 and y < top + 182 and y + high > top - 2
-        for key, at in M.TOWER_AT.items():
-            x, foot = (at + 2) * TILE + SHIFT.get(key, 0), (M.TOWER_ROW[key] + 1) * TILE
-            if near(x - 44, foot - 120, 88, 122):
-                yield f"tower-{key} soft", x - 36, foot - 114
+        for key, (x, y) in M.DOOR.items():
+            x, foot = x * TILE + 8, (y + 1) * TILE
+            if near(x - 44, foot - 114, 88, 116):
+                yield f"tower-{key} soft", x - 44, foot - 114
                 if key in self.lanterns_lit:
-                    yield f"lantern-{max(0, self.beat[1])} {key} soft", x - 44, foot - 120
+                    yield f"lantern-{max(0, self.beat[1])} {key} soft", x - 44, foot - 114
         if not self.rays:
             return
         if self.behind is None and self.drawn is not None:

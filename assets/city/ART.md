@@ -28,7 +28,9 @@ black.** An edge is a darker shade of the stone it belongs to, and a test keeps 
 - `bell-<word>.png` and `-lit`: the five bells, and each once it has sounded.
 - `rail-<i>.png`, `statue`, `pillar`, `post`, `stall`, `jars`, `bollard`: what stands on the streets,
   drawn against a person 15 px tall. Nothing hides somebody standing behind it (a test says so), which
-  is why the columns and statues stand against the walls and the bells hang low.
+  is why the columns and statues stand against the walls and the bells hang low. The lamps, the bells' houses
+  and the columns are round the way Windehus's mill is (`prepare_round.py`). After changing any of them, repaint
+  the river too (`prepare_city.py ground pieces water`): it stands round their feet.
 - `stone-<word>` and `glyph-<word>`: the two teaching stones here, river and lamp, as in the tomb.
 - `day.png`: daylight down the long stair, once it is open.
 

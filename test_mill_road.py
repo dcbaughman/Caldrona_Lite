@@ -118,6 +118,19 @@ class MillMapTests(unittest.TestCase):
             self.assertEqual(pygame.image.load(str(ART / f"{name}.png")).get_size(), (M.WIDTH * 16, M.HEIGHT * 16), name)
 
 
+class MillArtTests(unittest.TestCase):
+    def test_the_path_to_the_watchtower_comes_to_the_middle_of_its_door(self):
+        art = Path(mill_road.__file__).with_name("assets") / "mill-road"
+        tower = pygame.image.load(str(art / "watchtower.png"))
+        dark = [x for x in range(15, 38) if sum(tower.get_at((x, 60))[:3]) < 130]
+        door = (min(dark) + max(dark) + 1) / 2
+        self.assertAlmostEqual(974 + door, 62 * 16 + 8, delta=1)
+        ground = pygame.image.load(str(art / "ground.png"))
+        for y in range(38, 44):
+            r, g, _, _ = ground.get_at((62 * 16 + 8, y * 16 + 8))
+            self.assertGreater(r, g, y)
+
+
 class MillVisitTests(unittest.TestCase):
     def setUp(self):
         self.case = test_battle_ui.BattleIntegrationTests()
