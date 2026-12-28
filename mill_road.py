@@ -13,7 +13,7 @@ road goes by all of it.
     the west road      Retri's way home: four days, round the end of the ridge. The end of the cave he came in by is the end
                        that fell in; this one, the Sunrest end, is open
 
-Cobb and Harrow are standing in for the pictures that are to be made of them. A scene is a Reel, and whoever moves in one a
+A scene is a Reel, and whoever moves in one a
 Mover, as on the Drovers' Road (drovers_road.py). Progress is app.cave_story["mill_road"] (mill_road_map.fresh_progress).
 """
 import time

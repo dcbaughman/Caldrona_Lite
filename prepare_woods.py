@@ -528,16 +528,21 @@ def floor(cover, bare, placed):
             there = cover.get_at((x, y))
             if bare.get_at((x, y))[3] < 255 and there[3] < 255:
                 bare.set_at((x, y), there)
-    foot_shade = set()
+    shade_the_feet(bare, placed)
+    return bare
+
+
+def shade_the_feet(bare, placed):
+    """The dark on the ground round the foot of each pine, to the lower right."""
+    (wide, high), foot_shade = bare.get_size(), set()
     for foot, left, _ in placed:
         for y in range(foot - 5, foot + 1):
             for x in range(left + 9, left + 32):
-                if ((x + .5 - left - 20) / 11) ** 2 + ((y + .5 - foot + 2.4) / 2.4) ** 2 < 1 and 0 <= x < W and 0 <= y < H:
+                if ((x + .5 - left - 20) / 11) ** 2 + ((y + .5 - foot + 2.4) / 2.4) ** 2 < 1 and 0 <= x < wide and 0 <= y < high:
                     foot_shade.add((x, y))
     for x, y in foot_shade:
         *colour, thick = bare.get_at((x, y))
         bare.set_at((x, y), T.mix(colour, SHADE, .5) + (255,) if thick == 255 else (*SHADE, max(118, thick)))
-    return bare
 
 
 def write_down(placed, path):

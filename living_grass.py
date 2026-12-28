@@ -4,7 +4,7 @@ Nothing here is drawn by hand and no frame is stored on disk. A tuft is three or
 the wind is one field of gusts that rolls over the whole country, so neighbours bend one after another and the pale side of
 the blades shows as a wave going by. Every tuft is a spring: it lags behind the gust, swings back past upright, settles.
 
-    Wind      the gusts, and how hard they blow
+    Wind      the gusts, how hard they blow, and how much of that gets in behind things
     Clouds    their shadows
     Meadow    where the grass grows, how each tuft stands now, and a painter for one small patch of it at a time
     Layer     those patches on the game's canvas, with the grass in front of people's legs over them
@@ -21,6 +21,7 @@ import tkinter as tk
 import pygame
 
 from sheet_image import Sheet
+from wind_clock import wind_time
 
 TILE = 16
 PATCH = 64, 48                          # dots: four tiles by three
@@ -52,7 +53,12 @@ FLOWERS = {
     "daisy": ((236, 230, 208), (222, 170, 62)),
     "bell": ((108, 98, 158), (152, 140, 196)),
     "cotton": ((206, 208, 200), (240, 240, 232)),
+    # The ones Windehus has in its beds, as they were painted there (prepare_town_tiles.BLOOMS).
+    "poppy": ((196, 66, 62), (214, 123, 120)),
+    "cowslip": ((226, 190, 82), (235, 210, 134)),
+    "violet": ((154, 104, 186), (184, 149, 207)),
 }
+BEDDED = "poppy", "cowslip", "violet"
 
 
 def _mix(a, b, t):
@@ -93,6 +99,7 @@ class Wind:
     SPRING, DRAG = 62.0, 5.4                            # it swings back past upright once or twice, and is still
     LEVELS, LEAST, MOST = 96, -.45, 1.35                # how far over grass goes, for its height, in this many steps
     GIVES = .84, 1.0, 1.16                              # some is stiffer than the rest
+    LEES = 1.0, .6, .3                                  # and this much of the wind gets to it: in the open, behind something, close up to it
 
     def __init__(self, seed=7):
         broad, streak = Noise(26, 3, seed), Noise(64, 11, seed + 1)
@@ -109,7 +116,11 @@ class Wind:
                 push.append(.78 * g + (flutter(x * 80 / self.WIDE, y) - .5) * (.12 + .5 * g))
         self.push = push
         self.bend = [self.level(lean) for lean in self.answer(self.SPRING, self.DRAG)]      # the level each cell has grass at
-        self.poses = {(size, give): [0] * self.LEVELS for size in SIZES for give in range(len(self.GIVES))}
+        # How a tuft gives is a number: which of the LEES it stands in, times three, and which of the GIVES it has.
+        self.gives = [give * lee for lee in self.LEES for give in self.GIVES]
+        self.poses = {(size, give): [0] * self.LEVELS for size in SIZES for give in range(len(self.gives))}
+        self.known = {}                                 # strength: all of those, for as often as it comes back to it
+        self.pace = 1.0                                 # how fast a gust goes by. What air there is among houses is in no hurry
         self._strength = None
         self.strength = 1.0
 
@@ -140,16 +151,21 @@ class Wind:
             return
         self._strength = strength
         self.leans = [.10 + strength * (self.LEAST + (self.MOST - self.LEAST) * (k + .5) / self.LEVELS) for k in range(self.LEVELS)]
-        self.lights = [3 if lean > .72 else 2 if lean > .42 else 1 for lean in self.leans]
-        for (size, give), poses in self.poses.items():
-            poses[:] = [pose(lean * self.GIVES[give] * size, 0, light) for lean, light in zip(self.leans, self.lights)]
+        self.lights = [[3 if lean * lee > .72 else 2 if lean * lee > .42 else 1 for lean in self.leans] for lee in self.LEES]
+        if strength not in self.known:
+            if len(self.known) > 99:
+                self.known.clear()
+            self.known[strength] = {(size, give): [pose(lean * self.gives[give] * size, 0, light) for lean, light
+                                                   in zip(self.leans, self.lights[give // len(self.GIVES)])] for size, give in self.poses}
+        for key, poses in self.known[strength].items():
+            self.poses[key][:] = poses
 
     def index(self, x, y):
         return (int(x) // self.CELL + int(y) // self.CELL * self.WIDE) & self.MASK
 
     def shift(self, now):
         """How far along the list to read at this moment."""
-        return -int(now * self.SPEED) & self.MASK
+        return -int(wind_time(now) * self.SPEED * self.pace) & self.MASK
 
 
 def pose(tip, press, light):
@@ -260,6 +276,9 @@ class Shape(dict):
             for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                 pic.set_at((x + dx, y - 1 + dy), dark)
             pic.set_at((x, y - 1), pale)
+        elif self.flower in BEDDED:
+            pic.set_at((x, y - 1), dark)
+            pic.set_at((x + 1, y - 1), pale)
         elif self.flower == "bell":
             pic.set_at((x, y), dark)
             pic.set_at((x, y - 1), pale)
@@ -329,6 +348,7 @@ class Meadow:
         self.waves, self.wave_seconds = tuple(water) or (ground,), wave_seconds
         self.tall_from = tall_from
         self.tufts = tufts or Tufts()
+        self.lee = lambda x, y: 0                       # which of the wind's LEES somewhere is in
         self.lie, self.tint, self.bloom = Noise(97, 89, seed), Noise(61, 67, seed + 1), Noise(53, 59, seed + 2)
         self.x, self.y, self.size, self.at, self.give, self.mend = [], [], [], [], [], []
         self.banks, self.shown = [], []
@@ -443,7 +463,8 @@ class Meadow:
         patch.own.append(len(self.x))
         self.x.append(x); self.y.append(y); self.size.append(size)
         self.at.append(self.wind.index(x + rng.randint(-4, 4) + 4096, y + rng.randint(-3, 3)))
-        self.give.append(rng.randrange(len(Wind.GIVES)) if give is None else give); self.mend.append(rng.uniform(.28, .62))
+        self.give.append((rng.randrange(len(Wind.GIVES)) if give is None else give) + len(Wind.GIVES) * self.lee(x, y))
+        self.mend.append(rng.uniform(.28, .62))
         self.shown.append(None)
 
     def _lay_out(self, patch):
@@ -539,7 +560,7 @@ class Meadow:
                 if -13 < dx < 13 and -13 < dy < 13 and (far := hypot(dx, dy)) < 13:
                     near = 1 - far / 13
                     push += (1 if dx > 0 else -1 if dx < 0 else (i % 2) * 2 - 1) * near * 2.1 + vx * near * .008
-                    if far < 7 * wind.GIVES[self.give[i]]:
+                    if far < 7 * wind.GIVES[self.give[i] % len(wind.GIVES)]:
                         tread = max(tread, 1.0 if far < 4.6 else .6)
             if push or tread:
                 pushed[i] = push, tread
@@ -560,8 +581,8 @@ class Meadow:
             state[:] = over, speed, flat
             level = wind.bend[(self.at[i] + shift) & wind.MASK]
             press = 2 if flat > .62 else 1 if flat > .25 else 0
-            light = min(wind.lights[level], 1) if press else wind.lights[level]    # lying flat, it has no pale side to show
-            key = pose((wind.leans[level] * wind.GIVES[self.give[i]] + over) * self.size[i], press, light)
+            light = 1 if press else wind.lights[self.give[i] // len(wind.GIVES)][level]     # lying flat, it has no pale side to show
+            key = pose((wind.leans[level] * wind.gives[self.give[i]] + over) * self.size[i], press, light)
             self.shown[i] = self.banks[i][key] or self.banks[i].grow(key)
 
     # --- painting ---------------------------------------------------------------------------------------------------------
@@ -631,6 +652,30 @@ class Moor(Meadow):
             return super()._tuft(patch, x, y, stand, rng)
         # Each cushion was painted lit on its upper left, and keeps that.
         self._root(patch, x, y, rng.choice((3, 3, 4)), "heather" if sum(self._colour(x, y)) > 224 else "ling", None, rng, 0)
+
+
+class Lawn(Meadow):
+    """A town's grass, that people walk on and see to: there are daisies in it, and beds of flowers."""
+
+    def __init__(self, *args, beds=(), **how):
+        super().__init__(*args, **how)
+        self.beds = dict(beds)                          # tile: which of the BEDDED flowers it's full of
+
+    def _flower(self, x, y, tall, rng):
+        if tall:
+            return super()._flower(x, y, tall, rng)
+        return ("daisy", 3) if self.bloom(x / 24, y / 20) > .68 and rng.random() < .17 else (None, 0)
+
+    def _bare(self, x, y):
+        return (x // TILE, y // TILE) not in self.beds and super()._bare(x, y)
+
+    def _tuft(self, patch, x, y, stand, rng):
+        bed = self.beds.get((x // TILE, y // TILE))
+        if not bed:
+            return super()._tuft(patch, x, y, stand, rng)
+        for side in (0, 2 if x % TILE < TILE - 2 else -2):                      # planted close
+            flower = bed if rng.random() < .7 else None
+            self._root(patch, x + side, y, rng.choice((3, 4, 4)), "green", flower, rng)
 
 
 class Layer:
@@ -833,7 +878,7 @@ class Adrift:
                 continue
             if f[7]:                                    # it goes with the gust it is in, a seed up and down, a needle always down
                 g = wind.gusts[(wind.index(f[0] + 4096, f[1]) + shift) & wind.MASK] * wind.strength
-                f[3] += (14 + 66 * g - f[3]) * min(1, since * 3)
+                f[3] += (14 * min(1, wind.strength * 1.6) + 66 * g - f[3]) * min(1, since * 3)
                 rise = 5 * sin(f[5] * 3.1 + n) + 5 * g - 1.5 if f[7] == "seed" else 5 * sin(f[5] * 5 + n) - 13
                 f[4] += (rise - f[4]) * min(1, since * 4)
             else:

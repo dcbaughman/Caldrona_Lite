@@ -537,16 +537,6 @@ def in_the_field(name, tail, animals):
     return s
 
 
-# The trader by the beacon is waiting for a picture of their own. Till then: Merren's hat and coat, in other colours.
-COBB = dict(zip("491729 8b201c c33719 f96d21 dc7a21 ffc760 4d1e26 88341b bc5923 f5983b".split(),
-                "10262e 1a474e 2a6f72 55a59a a88238 e6cb84 2a1a1c 4c3128 78503a a87c56".split()))
-
-
-def cobb():
-    sheet = pygame.image.load(str(ASSETS / "field-cast" / "merren.png")).convert_alpha()
-    return dyed(sheet, lambda r, g, b: tuple(bytes.fromhex(ink)) if (ink := COBB.get(f"{r:02x}{g:02x}{b:02x}")) else None)
-
-
 HEADS = {"harrow": (37, 16), "wolf": (22, 6), "howler": (22, 6), "ram": (18, 1), "hornet": (8, 1)}      # where one is in its picture
 
 
@@ -580,7 +570,6 @@ def main(what=""):
         for name, picture in animals.items():
             if name.split("-")[-1] in HEADS:
                 pygame.image.save(face(name, picture), str(ASSETS / "portraits" / "cast" / f"{name.replace('-', ' ')}-22.png"))
-        pygame.image.save(cobb(), str(ASSETS / "field-cast" / "cobb.png"))
 
 
 if __name__ == "__main__":

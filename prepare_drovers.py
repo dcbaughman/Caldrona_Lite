@@ -5,6 +5,8 @@
 
     ground.png          the country at native size (104 x 36 tiles): the moor and its heather, the old paved road, the
                         ridge, the gorge, the stair, the tops, and the valley a long way under the edge of them
+    floor.png           the same without its pines, and pines.txt, where each of them stands: they are drawn living
+                        (living_trees.py, MOOR_PINE). ground.png is for a computer that can't draw them
     water-<f>.png       six frames of the stream in the gorge: down the ridge, under the bridge and off the end of the world
     (what stands on it is listed at pieces())
 
@@ -24,7 +26,6 @@ import pygame
 
 import drovers_map as M
 from prepare_dregs import DRAGGED
-from prepare_drovers_faces import BLOND, BLUE
 from prepare_drovers_gate import BRIGHT, LICHEN, OAK, RUST, STONE, scratched_horn
 import prepare_mountain as PM
 import prepare_town_tiles as T
@@ -52,7 +53,7 @@ CLOUD = ((132, 150, 168), (144, 161, 177), (157, 173, 187), (171, 186, 198), (18
 WIDE = 1.9                                              # a puff is this much wider than it is tall
 
 
-BEHIND = 21                                             # the pines by the way in stand in front of the ridge down to this row
+BEHIND = M.RIDGE + 1                                    # the pines by the way in stand in front of the ridge down to this row
 
 
 def at(tx, ty):
@@ -445,6 +446,15 @@ def under_the_cloud(x, y):
                 return ground_here(x, y)
             if u < ragged + 2:
                 return ramp(PM.ROCK, 6.2 - (u - ragged) * .6)
+    if m == "T" and at(tx - 1, ty) == "V":                                # the wood stands on the edge of something as well
+        ragged = max(0, 4.5 + (smooth(3, y, 9, 503) - .5) * 11 + noise(y // 2, tx, 497) * 1.6)
+        rock = 3 + smooth(9, y, 6, 505) * 5
+        if at(tx - 1, ty - 1) == "w" and u < 12 + smooth(9, y, 4, 509) * 4:                 # the face under the wall runs on to it
+            return PM.face_colour(x, y, ty * TILE - 6, (ty + 1) * TILE + 4) if y % TILE < 14 else air(x, y)
+        if u < ragged:
+            return air(x, y)
+        if u < ragged + rock:
+            return ramp(PM.ROCK, 6.4 - (u - ragged) * .7 + (noise(x // 2, y // 2, 506) - .5) * 1.6)
     if m == "V":
         if at(tx, ty - 1) == "w" and y % TILE < 14:                       # the wall stands on the edge of something
             return under_cloud(PM.face_colour(x, y, ty * TILE - 6, (ty + 1) * TILE + 4), x, y, BANK)
@@ -508,7 +518,8 @@ def our_trees():
 
 
 def trees(g):
-    """The wood they come out of: dark further in, and the first of it standing about on the moor by itself."""
+    """The wood they come out of: dark further in, and the first of it standing about on the moor by itself. Returns the same
+    ground without them, but in their shade, and where they are."""
     bare = g.copy()
     with our_trees():
         far = P.woods_depth()
@@ -518,14 +529,40 @@ def trees(g):
             P.roof(g, P.woods_depth(), set())
         finally:
             P.M.at, P.at = M.at, whole
-        pool = PW.pine_pool()
+        floor, pool = g.copy(), PW.pine_pool()
         young = [pool[3, name, n][0] for name in ("fir", "moss") for n in range(2)]
-        P.draw_trees(g, far, [tree for tree in P.place_trees(pool, young, P.tree_ground()) if tree[0] > BEHIND * TILE + 6], set())
+        placed = [tree for tree in P.place_trees(pool, young, P.tree_ground()) if tree[0] > BEHIND * TILE + 6]
+        P.draw_trees(g, far, placed, set())
+        under_them(floor, bare)
     grown = lambda x, y: 0 <= x < W and 0 <= y < H and g.get_at((x, y)) != bare.get_at((x, y))
     under = [(x, y) for y in range(17 * TILE, H) for x in range(92 * TILE, W)
              if not grown(x, y) and (grown(x - 3, y - 2) or grown(x - 6, y - 4))]
     for x, y in under:                                                        # their shade, to the lower right
-        g.set_at((x, y), mix(g.get_at((x, y))[:3], SHADE, .3))
+        for ground in (g, floor):
+            ground.set_at((x, y), mix(ground.get_at((x, y))[:3], SHADE, .3))
+    keys = {id(tree): key for key, (tree, _) in pool.items()}
+    placed = [(foot, left, keys[id(tree)]) for foot, left, tree in placed]
+    PW.shade_the_feet(floor, placed)
+    return floor, placed
+
+
+LITTER = ((46, 40, 42), (62, 52, 50), (80, 68, 60), (100, 86, 72))
+
+
+def under_them(floor, bare):
+    """The living pines are greyer than the painted ones and let more light through: so the roof of needles is grey as well,
+    and there are dead ones to be seen on the ground."""
+    for y in range(BEHIND * TILE, H):
+        for x in range(92 * TILE, W):
+            if M.at(x // TILE, y // TILE) != "T":
+                continue
+            colour = floor.get_at((x, y))[:3]
+            grey = sum(colour) / 3
+            if colour != bare.get_at((x, y))[:3]:
+                floor.set_at((x, y), mix(colour, (grey * .92, grey * .98, grey * 1.04), .6))
+            elif grey < 64:
+                fallen = ramp(LITTER, smooth(x, y, 7, 507) * 2.4 + noise(x // 2, y, 508) * 1.6)
+                floor.set_at((x, y), mix(colour, fallen, min(1, (64 - grey) / 24) * .75))
 
 
 def boulder(g, tx, ty):
@@ -589,13 +626,14 @@ def paint_ground():
     with ProcessPoolExecutor(8) as others:
         for (x0, x1), pixels in zip(bands, others.map(_band, *zip(*bands))):
             g.blit(pygame.image.frombuffer(pixels, (x1 - x0, H), "RGB"), (x0, 0))
-    trees(g)
-    for tx, ty in sorted(M.marks("o")):
-        boulder(g, tx, ty)
-    for tx, ty in sorted(M.marks("g")):
-        gorse(g, tx, ty)
-    slide(g)
-    return g
+    floor, placed = trees(g)
+    for ground in (g, floor):
+        for tx, ty in sorted(M.marks("o")):
+            boulder(ground, tx, ty)
+        for tx, ty in sorted(M.marks("g")):
+            gorse(ground, tx, ty)
+        slide(ground)
+    return g, floor, placed
 
 
 # --- the stream ----------------------------------------------------------------------------------------------------------------------------
@@ -1054,10 +1092,10 @@ def cart(broken=False):
     return s
 
 
-def lain(who, dyes=None, wool=None, shadow=False, **how):
-    """One of the Dregs lying down, as prepare_dregs.py draws him. dyes: what to make of his colors. wool: a blanket's own."""
+def lain(who, wool=None, shadow=False, **how):
+    """A Dreg in profile, with his own blanket colors if asleep."""
     import prepare_dregs as D
-    inks = {ink: (dyes or {}).get(color, color) for ink, color in D.inks(who).items()}
+    inks = D.inks(who)
     inks.update(zip("CcVQU", (wool or "").split()))
     dots = D.lying(who, **how)
     wide, tall = (max(d[n] for d in dots) + 1 for n in (0, 1))
@@ -1069,9 +1107,9 @@ def lain(who, dyes=None, wool=None, shadow=False, **how):
     return s
 
 
-def sleeper(who, dyes, wool):
+def sleeper(who, wool):
     import prepare_dregs as D
-    return lain(who, dyes, wool, shadow=True, body=D.BLANKET, at=(11, 4))
+    return lain(who, wool, shadow=True, body=D.BLANKET, at=(11, 4))
 
 
 def chain(long):
@@ -1156,8 +1194,8 @@ def pieces():
     art["mirror-first"], art["mirror-first-lit"] = mirror("/", big=True), mirror("/", True, True)
     art["fence"], art["fence-broken"], art["fence-side"] = fence(192), fence(192, True), fence_side(60)
     art.update({"cart": cart(), "cart-broken": cart(broken=True), "sleeper-drover": lain("drover"), "drover-dragged": lain("drover", body=DRAGGED, awake=True), "chain": chain(92)})
-    art.update({"sleeper-midge": sleeper("dreg0", BLOND, "a87850 7c5440 52362f d8a868 9c6c48"),
-                "sleeper-pim": sleeper("dreg1", BLUE, "7c9088 566c6a 36484c b8c4ac 74887c")})
+    art.update({"sleeper-midge": sleeper("midge", "a87850 7c5440 52362f d8a868 9c6c48"),
+                "sleeper-pim": sleeper("pim", "7c9088 566c6a 36484c b8c4ac 74887c")})
     art.update({f"zed-{n}": zed(n) for n in range(3)})
     art.update({f"fire-{n}": campfire(n) for n in range(4)})
     art["fire-out"] = campfire(None)
@@ -1249,7 +1287,10 @@ def main(what=""):
     pygame.display.set_mode((1, 1), pygame.HIDDEN)
     OUT.mkdir(parents=True, exist_ok=True)
     if what != "props":
-        pygame.image.save(paint_ground(), str(OUT / "ground.png"))
+        ground, floor, placed = paint_ground()
+        pygame.image.save(ground, str(OUT / "ground.png"))
+        pygame.image.save(floor, str(OUT / "floor.png"))
+        PW.write_down(placed, OUT / "pines.txt")
         with ProcessPoolExecutor(FRAMES) as others:
             for f, frame in enumerate(others.map(stream, range(FRAMES))):
                 pygame.image.save(pygame.image.frombytes(frame, (W, H), "RGBA"), str(OUT / f"water-{f}.png"))

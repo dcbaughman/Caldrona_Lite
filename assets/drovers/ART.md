@@ -10,6 +10,10 @@ the valley a long way down past the last wall, with cloud heaped against the foo
 in stand one by one at the edge of their wood, with the ridge going on behind them. Nothing is ringed in black.
 
 - `ground.png`, `water-<0..5>.png`: the whole road at native size, and the falls and the stream in the gorge over it.
+- `floor.png`, `pines.txt`: the same without its pines, and where each of them stands. The game grows them there by rule and
+  the wind moves them (`living_trees.py`, `MOOR_PINE`): not the fields' green ones but the moor's own, grey-green, slate and
+  bleached, on silver trunks, thin, and grown away from the wind. Its grass and heather run in under the first of them.
+  `ground.png` still has them painted, for a computer that can't draw them living. All come out of the painter together.
 - `tower-first|bridge|last.png`, 72 x 114: the three roost-towers, their feet at the bottom. `lantern-<n>.png` is the
   lamp in the top of one, in four flames. `cage.png` is First Roost's, at the bottom of its chain.
 - `winch*.png`, `leaf-<0..4>.png`: the winch, and the drawbridge from standing up to lying down.
@@ -25,9 +29,10 @@ in stand one by one at the edge of their wood, with the ridge going on behind th
 People here are 2 screen px a dot, as everywhere, and birds 3, as in the pen. A bird with somebody on her is put
 together at both (`riding.compose`).
 
-Their faces are `assets/portraits/cast/<burr, tick, pim, midge, ragwort>.png`, 128x128, made by `prepare_drovers_faces.py`
-out of the cast's own portraits. A painting of one of them goes in under the same name; the script says what else to do.
+`prepare_drovers_faces.py` exports the 128×128 dialogue faces from `assets/portraits/road-cast.png`.
+The top row holds Burr, Tick and Ragwort. The bottom row holds Pim, Midge and Cobb.
+The first three also have 22×22 battle icons.
 
-`prepare_dregs.py` draws Ragwort, Burr and Tick from the shared cast parts. `prepare_drovers_cast.py` draws the
+`prepare_dregs.py` supplies the heads for the five Dregs, including the sleepers. `prepare_drovers_cast.py` draws the
 Gorse Hornet, adds the ice mane and the ram's bell to the field creatures, and puts Ragwort on Admiral.
 The Ramoa still use the original mount art under `assets/mounts/sheep-bird/`.

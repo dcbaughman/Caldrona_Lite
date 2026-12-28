@@ -1,4 +1,6 @@
-"""Living trees, round the Sunrest fields and along the Mill Road: where they stand, and how they move."""
+"""Living trees, round the Sunrest fields and Windehus, along the Mill Road and at the gate of the Drovers' Road: where they stand, and
+how they move."""
+import json
 from pathlib import Path
 from random import Random
 import time
@@ -8,11 +10,14 @@ from unittest.mock import patch
 import pygame
 
 import field_grass
-from living_trees import GREENS, LEANS, LIGHTS, MIDDLE, WIDE
+import drovers_map as drovers
+from living_trees import GREENS, LEANS, LIGHTS, MIDDLE, MOOR_PINE, PINE, TOWN_PINE, WIDE, Pines
 import mill_road_map as mill
 import prepare_mill_road
+import prepare_town_tiles
 import prepare_woods
 from river import RIVER
+import windehus
 from woods import BLOCKED, WOODS
 
 ROOT = Path(__file__).resolve().parent
@@ -46,13 +51,55 @@ class LivingTreesTests(unittest.TestCase):
                     bare += 1
         self.assertGreater(bare, 15000)                         # there were pines there
 
-    def test_the_fields_and_the_mill_road_have_them_and_the_moor_does_not_yet(self):
+    def test_the_fields_and_both_roads_have_them(self):
         self.assertIs(field_grass.COUNTRIES["fields"]().grove, self.grove)
         self.assertIs(field_grass.COUNTRIES["road"]().grove, field_grass.road().grove)
         self.assertIs(field_grass.road().grove.pines, self.grove.pines)         # out of the same pictures
-        self.assertIsNone(field_grass.COUNTRIES["moor"]().grove)
-        self.assertIsNone(field_grass.fields(still=True).grove)
-        self.assertIsNone(field_grass.road(still=True).grove)
+        self.assertIs(self.grove.pines.kind, PINE)
+        self.assertIs(field_grass.COUNTRIES["moor"]().grove.pines.kind, MOOR_PINE)      # that one has its own
+        for country in (field_grass.fields, field_grass.road, field_grass.moor):
+            self.assertIsNone(country(still=True).grove)
+
+    def test_the_moor_has_grey_pines_of_its_own_that_lean_from_the_wind(self):
+        def middle(kind, tiers, seed):
+            """How far the boughs of one reach to the right of its trunk, less how far to the left, on a still day."""
+            pines, reach = Pines(kind), 0
+            for skirt, bank in pines.pine(tiers, "deep", seed):
+                box = pines.grow(skirt, bank, "deep", 0, 1).get_bounding_rect()
+                reach += box.right + box.left + 2 * skirt.left - 2 * MIDDLE
+            return reach / (tiers + 1)
+        for tiers in (3, 4, 5):
+            for seed in range(3):
+                self.assertGreater(middle(MOOR_PINE, tiers, seed), middle(PINE, tiers, seed) + 1.5, (tiers, seed))
+        vivid = lambda kind: sum(max(c) - min(c) for ramp in kind.greens.values() for c in ramp)
+        self.assertLess(vivid(MOOR_PINE), .75 * vivid(PINE))
+        self.assertEqual(set(MOOR_PINE.greens), set(GREENS))
+        self.assertGreater(MOOR_PINE.stoop, PINE.stoop)
+
+    def test_only_the_wood_is_different_on_the_moor_and_its_grass_runs_in_under_it(self):
+        was, now, bare = field_grass.moor(still=True).ground, field_grass.moor().ground, 0
+        for y in range(0, was.get_height(), 3):
+            for x in range(0, was.get_width(), 3):
+                if was.get_at((x, y)) != now.get_at((x, y)):
+                    self.assertEqual(drovers.at(x // TILE, y // TILE), "T", (x, y))
+                    bare += 1
+        self.assertGreater(bare, 2000)
+        meadow = field_grass.moor()
+        for patch in [(x, y) for x in range(22, 26) for y in range(6, 12)]:
+            meadow.patch(patch)
+        under = {(x // TILE, y // TILE) for x, y in zip(meadow.x, meadow.y)} & drovers.marks("T")
+        self.assertGreater(len(under), 12)
+        self.assertTrue(all(drovers.RIDGE < y <= drovers.EDGE for _, y in under))
+
+    def test_the_moors_pines_stand_in_its_wood(self):
+        """prepare_drovers.py writes down where it puts them, and none is in anybody's way."""
+        wood, trees = drovers.marks("T"), field_grass._trees(ROOT / "assets" / "drovers" / "pines.txt")
+        self.assertGreater(len(trees), 80)
+        for foot, left, tiers, *_ in trees:
+            x, y = int(left + MIDDLE) // TILE, (foot - 4) // TILE
+            if 0 <= x < drovers.WIDTH and y < drovers.HEIGHT:
+                self.assertIn((x, y), wood)
+                self.assertGreater(y, drovers.RIDGE)
 
     def test_the_mill_road_has_the_pines_that_were_painted_there(self):
         names = "M", "COLS", "ROWS", "W", "H", "CLIFF_ROWS", "RIVER"
@@ -84,6 +131,33 @@ class LivingTreesTests(unittest.TestCase):
                 if (x // TILE, y // TILE) not in WOODS | BLOCKED | RIVER and y >= 48:
                     self.assertEqual(was.ground.get_at((x, y)), now.ground.get_at((x, y)), (x, y))
 
+    def test_windehus_has_its_own_where_they_were_painted(self):
+        """prepare_town_tiles.py writes down where it puts them, and they stand in the wood round the town."""
+        atlas = pygame.image.load(str(ROOT / "assets" / "town" / "tileset.png"))
+        spots = json.loads((ROOT / "assets" / "town" / "tileset.json").read_text(encoding="utf-8"))
+        floor, shade, pines = prepare_town_tiles.living_ground(atlas, {name: tuple(spot) for name, spot in spots.items()})
+        kept = field_grass._trees(ROOT / "assets" / "town" / "pines.txt")
+        self.assertEqual(kept, [(foot, left, *key) for foot, left, key in pines])
+        for name, painted, form in (("floor", floor, "RGB"), ("shade", shade, "RGBA")):
+            self.assertEqual(pygame.image.tobytes(painted, form),
+                             pygame.image.tobytes(pygame.image.load(str(ROOT / "assets" / "town" / f"{name}.png")), form), name)
+        for foot, left, *_ in kept:
+            x, y = int(left + MIDDLE) // TILE, (foot - 4) // TILE
+            if 0 <= x < windehus.WIDTH and 0 <= y < windehus.HEIGHT:
+                self.assertIn((x, y), windehus.WOODS)
+        self.assertIs(field_grass.town().grove.pines.kind, TOWN_PINE)
+        self.assertEqual(set(TOWN_PINE.greens), set(GREENS))
+        self.assertNotIn(TOWN_PINE.greens, (PINE.greens, MOOR_PINE.greens))
+
+    def test_the_ground_of_windehus_is_what_it_was(self):
+        """The floor with the shade on it, out from under the trees: dot for dot the picture that was painted in one."""
+        was, now, shade = (pygame.image.load(str(ROOT / "assets" / "town" / f"{name}.png")) for name in ("windehus-ground", "floor", "shade"))
+        now.blit(shade, (0, 0))
+        for y in range(0, was.get_height(), 3):
+            for x in range(0, was.get_width(), 3):
+                if (x // TILE, y // TILE) not in windehus.WOODS:
+                    self.assertLessEqual(max(abs(p - q) for p, q in zip(was.get_at((x, y))[:3], now.get_at((x, y))[:3])), 3, (x, y))
+
     def test_none_of_them_stands_or_leans_far_out_over_open_ground(self):
         """People are drawn in front of the wood, so a bough may reach a little way over the grass, but not a tree."""
         grove, far = self.grove, 0
@@ -99,8 +173,10 @@ class LivingTreesTests(unittest.TestCase):
 
     def test_a_gust_goes_through_the_wood_in_time(self):
         grove, wind = self.grove, self.grove.wind
-        here, there = wind.index(5000, 480), wind.index(5000 + wind.SPEED * wind.CELL, 480)
+        here = wind.index(5000, 480)
         for now in (3.0, 7.5, 20.25):
+            distance = (wind.shift(now) - wind.shift(now + 1)) & wind.MASK
+            there = wind.index(5000 + distance * wind.CELL, 480)
             for reach in (grove.trunk, grove.boughs):
                 self.assertEqual(reach[(here + wind.shift(now)) & wind.MASK], reach[(there + wind.shift(now + 1)) & wind.MASK])
 

@@ -7,6 +7,7 @@ import tkinter as tk
 from grassland import ROAD, TOWN_ROAD
 import mill_road_map as mill
 from river import RIVER
+from wind_clock import wind_time
 
 
 TAG = "meadow_wind"
@@ -127,7 +128,7 @@ class MeadowWind:
         c.tag_raise(TAG, "world")
 
     def animate(self, now):
-        tick = int(now * 10) % 48
+        tick = int(wind_time(now) * 10) % 48
         if tick == self.tick or not self.area:
             return
         self.tick = tick

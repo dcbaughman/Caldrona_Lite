@@ -665,18 +665,18 @@ HEADS["crew2"] = """
 ...k..kkkk..k...
 """
 HEADS["shopkeeper_m"] = """
-.....kkkkkk.....
-...kkLLWWLLkk...
-..kLLWLLLLWLHk..
-..kLWLLLLHLHHk..
-.kLLLHLLHLLHHhk.
-..kLHfffffLHHk..
-..kHhfsfffshHk..
-..khskkffkkshk..
-..khfwuffuwfhk..
+....kkkkk.kk....
+..kkLLWWLkHLkk..
+.kLLWLLHLLWLHk..
+.kLWLLHHLHLHHhk.
+.kLLLhfsHHHHhk..
+..kLHfffffsHhk..
+..kHhffffffshk..
+..khsggffggshk..
+..kgywugguwygk..
 ..kksfuffufskk..
-..kkLHHttHHLkk..
-...kLLHHHLLHk...
+...ksHHhhHHsk...
+....kksttskk....
 """
 HEADS["shopkeeper_f"] = """
 .....kkkkkk.....
@@ -737,24 +737,24 @@ kBlBBBBBBBBBBbdk
 """
 # Add side (left) and back (up) views for the five new townsfolk.
 HEADS["shopkeeper_m"] += """=
-......kkkkk.....
-....kkLLWWLkk...
-...kLLWLLLWLLk..
-...kLWLLHLLHHk..
-...kLLLHLLHHHk..
-...kLHfLLHLHHk..
-....kwffsHHLHk..
-....kskksHhHHk..
-....kfuwsfhkhk..
+.....kkkkk..kk..
+...kkLLWWLkkLk..
+..kLLWLLLHLLLHk.
+..kLWLLHHHLHHHk.
+..kLLHHLHHLHHk..
+...kkfffsHHHhk..
+....kfffsHLHhk..
+....kggfsHhHHk..
+...kgfuwyygghk..
 ....kfufsfhkkk..
-...kLLHHssskk...
-....kkHLttk.....
+...kHHhffssk....
+....kkfttk......
 =
-.....kkkkkk.....
-...kkLLWWLLkk...
-..kLLWLLLLWLHk..
-..kLWLLLLHLHHk..
-.kLLLHLLHLLHHhk.
+....kkkkk.kk....
+..kkLLWWLkHLkk..
+.kLLWLLHLLWLHk..
+.kLWLLHHLHLHHhk.
+.kLLLHLHHLLHhk..
 ..kLHLLHLLHLHk..
 ..kHLLHLLHLHHk..
 ..kHLHHLHHLHhk..
@@ -885,7 +885,7 @@ HEADS["fenn"] = """
 ..kHskkffkkshk..
 ..kLfwuffuwfHk..
 ..kkffuffufskk..
-...ksfHttHfsk...
+...ksfHHHHfsk...
 ....kkHhhHkk....
 =
 ......kkkkkk....
@@ -914,16 +914,149 @@ HEADS["fenn"] = """
 ...kkhhHhHhkk...
 .....kkkkkk.....
 """
-# The square and the forge. Reuse the local cuts of hat, scarf and hair with
-# the inks below. Corin's hat uses straw colours on top of a green shirt.
-HEADS["smith"] = HEADS["miller"].replace("kyyk", "kHHk")
-HEADS["greengrocer"] = HEADS["merren"].translate(str.maketrans("dbBl", "AJDX"))
-# Only the top four rows carry the kerchief; keep the whites of the eyes.
-HEADS["cheesemonger"] = "\n=\n".join(
-    "\n".join(row.translate(str.maketrans("wC", "Bl")) if i < 4 else row
-              for i, row in enumerate(view.splitlines()))
-    for view in HEADS["innkeep"].strip().split("\n=\n")
-)
+# Harl's cropped hair, Corin's woven brim and Sela's braid and earrings.
+HEADS["smith"] = """
+....kk.k.kk.....
+..kkLLkLkLHkk...
+.kLHLLHHLHHHLkk.
+.kkHHLHLLHHHHhk.
+.kHHhHHHHhhHhk..
+..khhffhsffhhk..
+..khffffffffhk..
+..kHhkkffkkhHk..
+..kHfwuffuwfHk..
+..kHsfuffufsHk..
+.kHHLHHffHHHLHk.
+.kHLLHLHHLHLHHk.
+..kHLHLHHHLHHk..
+...kHLHLHHHhk...
+....kkhhhhkk....
+......kkkk......
+=
+......kk.k.kk...
+....kkHLkLkLHk..
+...kLLHLLHLHHkk.
+..kLHHHHLHHHHHhk
+...kHhhHhHHHHhk.
+....kffsHHHHhhk.
+....kffshHhHHk..
+....kkkHhhshhk..
+....kfuwfHfHhk..
+....kfuffHHhhk..
+...kHHLHHHLHhk..
+...kHLLHHLHHhk..
+...kHLHHHHHhk...
+....kHHHhhkk....
+.....khhkk......
+......kk........
+=
+....kk.k.kk.....
+..kkLLkLkLHkk...
+.kLHLLHHLHHHLkk.
+.kkHHLHLLHHHHhk.
+.kHHhHHHHLHHhhk.
+..kHHLHHHLHHhk..
+..kHHHHHHHHhhk..
+..khHhHHhhHhhk..
+...khhhhhhkhk...
+....kkkkkkkk....
+.....ksffsk.....
+"""
+HEADS["greengrocer"] = """
+.....kkkkkk.....
+...kkXXDXDXkk...
+..kXDXDXDDDDJk..
+..kDJDDDDJDJJk..
+.kkbBBBbbbdbbkk.
+kXDXDXDXDXDXDDJk
+kJJDJDJDJDJDJJAk
+.kkHHLLHHHHLHkk.
+.kLHhkkffkkhHLk.
+..kHfwuffuwfHk..
+.kLHffuffufshHk.
+..kkksffffskkk..
+.....kkttkk.....
+=
+......kkkkkk....
+....kkXXDXDXkk..
+...kXDXDXDDDDJk.
+...kDJDDDDJDJJk.
+..kkbBBBbbbdbbkk
+.kXDXDXDXDXDXDJk
+kJJDJDJDJDJDJJAk
+.kkkHHLLHHLHLkk.
+...khkkshHhHLHk.
+....kfuwsHHsHhk.
+....kfufsfHLHhk.
+....ksffsskkhk..
+.....kkttk..k...
+=
+.....kkkkkk.....
+...kkXXDXDXkk...
+..kXDXDXDDDDJk..
+..kDJDDDDJDJJk..
+.kkbBBBbbbdbbkk.
+kXDXDXDXDXDXDDJk
+kJJDJDJDJDJDJJAk
+.kkHHLLHHHHLHkk.
+.kHLHHLHHLHHHhk.
+..kHHLHHLLHHhk..
+.kLHHLHHLHHHhhk.
+..kkkhhhhhkkk...
+.....kkkkk......
+"""
+HEADS["cheesemonger"] = """
+......kkkkkk....
+....kklBBBBBkk..
+...klBBBBbbdbk..
+..klBBlBBBbbbdk.
+..kBBbbBlbbbdbk.
+.kBBbHHHhhhHbk..
+.kbhHfffffffHk..
+.kHhffffffffHk..
+.kHhskkffkkshk..
+.kHhfwuffuwfhk..
+.kgHsfuffufsYk..
+.kYHksffffskk...
+.kLHkkkttkk.....
+.kHLhk..........
+..kLHk..........
+..kHhk..........
+..kyyk..........
+...kk...........
+=
+.......kkkkkk...
+.....kklBBBBBkk.
+....klBBBBbbdbk.
+...klBBlBBBbbbdk
+...kBBbBBlBbdbbk
+...kbHHhhHHhbbdk
+...kHffHHHHLHbk.
+....kfffHHhHHLk.
+....khhshHLhHhk.
+....kfuwsHffHLk.
+....kfufsfYHHhk.
+....ksffskgkLHk.
+.....kstk..kHhk.
+...........kLHk.
+...........kyyk.
+............k...
+=
+......kkkkkk....
+....kklBBBBBkk..
+...klBBBBbbdbk..
+..klBBlBBBbbbdk.
+..kBBbbBlbbbdbk.
+.kBBbbbbbdbdbk..
+.klBbkkBBbkkbbk.
+.kbBbkblBBkbbdk.
+.kbbkHkbbkHkdk..
+..kLHHLkkHLHk...
+..kHHLHHHLHhk...
+...kHHhhHHhk....
+....kkhhkkk.....
+......kk........
+"""
 # Bett wears her hair loosely pinned, with a curl falling past each cheek.
 HEADS["neighbour"] = """
 ...kkk.kkkkk....
@@ -1025,8 +1158,179 @@ kJJJJJJAAJJJJAk.
 ..kkhhHhhhHhkk..
 ....kkkkkkkk....
 """
-HEADS["baker"] = HEADS["innkeep"]
-HEADS["child"] = HEADS["larvel"]
+HEADS["baker"] = """
+...kkk..kkkk....
+.kkwwwkkwwwwkk..
+kwwwCwwwwwCwwwk.
+kCwwwCwwwwwwCwCk
+.kCwwwwCwwwCwCk.
+..kCCCCCCCCCwk..
+.kWLLHLWWLHLWLk.
+.kLHLffffsfHLHk.
+.kLHshhffhhshLk.
+.kHhfwuffuwfhHk.
+.kLHffuffufsfLk.
+.kHLksffffskHLk.
+..kk.kkttkk.kk..
+=
+.....kkk.kkkk...
+...kkwwwkwwwwkk.
+..kwwCwwwwwCwwwk
+..kCwwwwCwwwwCwk
+...kwwwCwwwCwCk.
+...kCCCCCCCCCk..
+...kLHLLWWLHHk..
+...kHwffHHLHHLk.
+....khhsfHhHHLk.
+....kfuwsfkHLhk.
+....kfufsfHLHLk.
+....ksffsHHLHk..
+.....kkstk.kk...
+=
+...kkk..kkkk....
+.kkwwwkkwwwwkk..
+kwwwCwwwwwCwwwk.
+kCwwwCwwwwwwCwCk
+.kCwwwwCwwwCwCk.
+..kCCCCCCCCCwk..
+.kWLLHLWWLHLWLk.
+.kLHHHLWLLHHLHk.
+.kLHLHHLLHHLLHk.
+.kHHHLHHLHHLHHk.
+.kLHHLHHLHHHHLk.
+.kHLHhHHhhHhHLk.
+..kkkhhhhhkkk...
+"""
+HEADS["child"] = """
+....kk..kk......
+...kWLkkWLkk.k..
+.kkLWLHLLWLLkLk.
+kLHLHLLHHLHLHHk.
+.kLHLHHLLHLHHLk.
+.kLLHfHLHffHLHk.
+.kLhfffLffffhHk.
+..kHshhffhhshk..
+..khfwuffuwfhk..
+..kkffuffufskk..
+...ksffffffsk...
+....kksttskk....
+=
+......kk..kk....
+....kkLLkkLLkk..
+..kkLWLLLHLLWLk.
+.kLHLLLHLLLHHHkk
+..kHLHLHHHLHHHk.
+..kHLHfHHLHHLhk.
+...khffLLHhLHhk.
+....khhffHhHHHk.
+....kfuwsfkhHk..
+....kfufsfkhhk..
+....kffssskkk...
+.....kkstk......
+=
+....kk..kk......
+...kWLkkWLkk.k..
+.kkLWLHLLWLLkLk.
+kLHLHLLHHLHLHHk.
+.kLHLHHLLHLHHLk.
+.kLLHHLHLLHHLHk.
+.kLHLLHLHLLHHHk.
+..kHLHHLLHHHhk..
+..khHHHLLHHHhk..
+...khHHhhhHhk...
+....kkhhhhhkk...
+......kkkkk.....
+"""
+# Cobb's cap, brass pin and compact gold frames.
+HEADS["cobb"] = """
+.....kkkkkk.....
+...kkllBBBbkk...
+..klBlBBByGgbk..
+..kBBBbbbgYbbk..
+..kbbBBBBbbbdk..
+..kHkddddkkHhk..
+..kHhffffffhHk..
+..kHsggffggsHk..
+..kgywugguwygk..
+..kHsfuffufsHk..
+...ksffffffsk...
+....kksssskk....
+=
+......kkkkkk....
+....kklBlBBBk...
+...klBlBBkYgbk..
+...kBBbbbgYbbk..
+..kBBBBBBBBbdk..
+..kkddddHHHHhk..
+....kffsHLHHhk..
+....kggsHhhHhk..
+....kfuwygHHhk..
+....kfufsfHhhk..
+....kfffshhkk...
+.....kssskk.....
+=
+.....kkkkkk.....
+...kkllBBBbkk...
+..klBlBBBbbBbk..
+..kBlBBBbbbbbk..
+..kBbbbbbbbdbk..
+..kdddbbbdddhk..
+..kHHLHHLHLHhk..
+..kHLLHLHHHHhk..
+..khHHHhHLHHhk..
+...khHLHHHhhk...
+....kkhhhhkk....
+......kkkk......
+"""
+HEADS["emeric"] = """
+......kkkkk.....
+.....kllBBBkk...
+....klBBBBBBbk..
+....kBBBBBbbbk..
+...kbyyyGyGyyk..
+.kkllBBBBBBBbbkk
+kBBBBBbbbbbbbddk
+.kkHhhddddHHHkk.
+..kHHkkffkkhHk..
+..kHfwuffuwfHk..
+..kLffuffufsLhk.
+..kHhffffffhHk..
+..khHksffskHhhk.
+...khhkkkkkhkk..
+....kk.....k....
+=
+.......kkkkk....
+.....kklBBBBk...
+.....klBBBBbbk..
+....kBBBBBBbbk..
+....kGyyyyyyyk..
+..kkBBBlBBBbbbkk
+klBBBBBBBBbbbdkk
+.kkkkddhHHHHHhk.
+...khkkHhHHLHhk.
+...kfuwsHHLHhhk.
+...kfufsfhHLHhk.
+...kfffsHhhHhhk.
+....ksssHkHhhhk.
+.....kkk..khhk..
+...........kk...
+=
+......kkkkk.....
+.....kllBBBkk...
+....klBBBBBBbk..
+....kBBBBBbbbk..
+...kbyyyyyyyyk..
+.kkllBBBBBBBbbkk
+kBBBBBbbbbbbbddk
+.kkhddddddddhkk.
+..kLHHHLHHHHHk..
+..kHhLHHhHHLLk..
+..kLHHhHHHLHhk..
+..kHhHhHhhHhHk..
+..khHhHhhhHhhk..
+...khhkhhhkhk...
+....kk.kkk.k....
+"""
 
 # Windehus. Nessa's ponytail, Maud's pins, Birk's wheat and Jory's feather.
 HEADS["shepherd"] = """
@@ -1092,7 +1396,7 @@ HEADS["seamstress"] = """
 ..kHhkkffkkhLk..
 ..kHgwuggugwHk..
 ..kHgYYffYYgHk..
-...kssfttfssk...
+...kssffffssk...
 ....kksttskk....
 ......kkkk......
 =
@@ -1107,7 +1411,7 @@ HEADS["seamstress"] = """
 ...khkkshHHLHk..
 ..kgwugYYYHhhk..
 ...kYYsfskLHk...
-...ksftsfkkk....
+...ksffsfkkk....
 ....kkstkk......
 ......kk........
 =
@@ -1183,7 +1487,7 @@ kJJIkLHhfffHHLk.
 .kLHskkffkkshHk.
 ..khfwuffuwfHk..
 .kYHffuffufsYk..
-..kkksfwwfskkk..
+..kkksffffskkk..
 ....kkHhhHkk....
 ......kHhk......
 .......kk.......
@@ -1199,7 +1503,7 @@ kJJIkLHhfffHHLk.
 ...kskkshHLHhhk.
 ...kfuwsfskHHhk.
 ...kfufsfYkLHk..
-...kswwskGkhk...
+...ksffskGkhk...
 ....kHhhkkkk....
 ....khHk........
 .....kk.........
@@ -1221,6 +1525,7 @@ kJJIkLHhfffHHLk.
 """
 HEADS.update(dregs.HEADS)
 TOPS = dict(theo=0, elder=0, hesk=0, crew0=0, crew1=0, crew2=0, merren=0, quest_giver=0, neighbour=0,
+            greengrocer=0, cheesemonger=0, baker=0, emeric=0,
             shepherd=0, seamstress=0, millhand=0, fiddler=0, **dict.fromkeys(dregs.HEADS, 0))
 
 # Clothes stamped over the shared torso, arms and legs: (front, side, back), each from row 12.
@@ -1753,9 +2058,11 @@ BODY = dict(larvel="cloak", rando="cloak", hesk="scarf", branto="cloak", korward
             smith="apron", greengrocer="apron", cheesemonger="apron", neighbour="robe",
             elder="coat", baker="apron", child="coat",
             shepherd="scarf", seamstress="robe", millhand="apron", fiddler="scarf",
-            drover="coat", rustler0="cloak", rustler1="scarf")
+            drover="coat", rustler0="cloak", rustler1="scarf", pim="cloak", midge="scarf",
+            cobb="coat", emeric="cloak")
 OLIVE = "32232a 5a4323 898037 b8a34c c87b25 ffd268"
 HAIR = {
+    "cobb": "321c24 573027 88452f b46941", "emeric": "281929 47313a 847485 b6a5a3",
     "shepherd": "201724 352333 543747 88565a", "seamstress": "493543 83656a c09c90 f4d5b5",
     "millhand": "773427 ba631c eb9938 ffdb7a", "fiddler": "1e1723 33212a 553841 775252",
     "smith": "181422 2c2430 493847 675664", "greengrocer": "381c20 683320 a4532a cd783e",
@@ -1776,6 +2083,7 @@ HAIR = {
     "fenn": "5c3e28 96682f cc9a48 f0cc7c",
     **dregs.HAIR}
 WEAR_INK = {
+    "cobb": "10262e 1a474e 2a6f72 55a59a ce8e39 ffce60", "emeric": "351326 691c35 9c263b d24b4d d78e20 ffd06a",
     "shepherd": "14292c 1d4941 337458 65a26b cf3622 ff6336",
     "seamstress": "321832 612345 97375a d86c84 e07a65 ffc06e",
     "millhand": "463742 96705b e4b577 ffedc2 b96926 ffb448",
@@ -1820,6 +2128,8 @@ LEGS.update(smith="5c5558 39313a 302637", greengrocer=LEGS["larvel"],
             cheesemonger="6ca8dd 4576b8 1a3a6a", neighbour=LEGS["shopkeeper_f"],
             elder=LEGS["miller"], baker="c6613d 94452c 643227", child=LEGS["larvel"])
 LEGS.update(shepherd="77604a 554034 352731", seamstress="984057 76284b 4c2038",
+            pim="6e5a58 493b40 302430", midge="6c5864 4a384c 292032",
+            cobb="7a5038 51312a 301d26", emeric="493044 302033 211827",
             millhand="675a70 4b4053 2d2334", fiddler="604456 42243c 321d33",
             drover="5c6078 3e4258 262839", rustler0=LEGS["dreg1"], rustler1="75584a 503a34 30262a")
 PLAIN = {"W": "l", "y": "B"}
@@ -1906,6 +2216,7 @@ def pose(name, direction, phase):
 
 # Eye ink is independent of hair, clothing and the ivory whites.
 EYES = {
+    "cobb": "4c2825", "emeric": "55362b",
     "shepherd": "52231d", "seamstress": "45302a", "millhand": "284977", "fiddler": "291723",
     "smith": "4c2620", "greengrocer": "305536", "cheesemonger": "30191f",
     "neighbour": "4d4634", "elder": "384354", "baker": "57381d", "child": "275046",

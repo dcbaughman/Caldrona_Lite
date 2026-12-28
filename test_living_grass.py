@@ -5,7 +5,7 @@ import unittest
 import pygame
 
 import field_grass
-from living_grass import LEANS, PATCH, PRESSES, TILE, Meadow, Wind
+from living_grass import LEANS, PATCH, PRESSES, TILE, Lawn, Meadow, Wind
 import mill_road_map as mill
 
 ROOT = Path(__file__).resolve().parent
@@ -41,10 +41,51 @@ class LivingGrassTests(unittest.TestCase):
     def test_the_wind_goes_by_in_time(self):
         """What one place has now, the next one down the wind has a moment later."""
         wind = Wind()
-        here, there = wind.index(400, 700), wind.index(400 + 17 * Wind.CELL, 700)
-        for now in (3.0, 7.5):
+        here = wind.index(400, 700)
+        distances = [(wind.shift(t) - wind.shift(t + 1)) & wind.MASK for t in range(60)]
+        self.assertLess(min(distances), Wind.SPEED * .75)
+        self.assertGreater(max(distances), Wind.SPEED * 1.25)
+        for now, cells in enumerate(distances):
+            self.assertTrue(9 <= cells <= 25)
+            there = wind.index(400 + cells * Wind.CELL, 700)
             self.assertEqual(wind.bend[(here + wind.shift(now)) & wind.MASK], wind.bend[(there + wind.shift(now + 1)) & wind.MASK])
         self.assertGreater(max(wind.bend) - min(wind.bend), 40)
+
+    def test_less_of_it_gets_in_behind_something_and_in_a_calmer_country(self):
+        """Close up to a wood or a wall grass goes over less far than behind it, and there less far than out in the open."""
+        wind = Wind()
+
+        def goes_over(lee):
+            return sum(abs(lean * wind.gives[lee * len(Wind.GIVES) + 1]) for lean in wind.leans)
+
+        self.assertGreater(goes_over(0), 1.5 * goes_over(1))
+        self.assertGreater(goes_over(1), 1.8 * goes_over(2))
+        pictures = lambda lee: len({pic for (_, give), poses in wind.poses.items() if give // len(Wind.GIVES) == lee for pic in poses})
+        self.assertGreater(pictures(0), pictures(2))
+        brisk = pictures(0)
+        gust = [wind.shift(t) for t in range(30)]
+        wind.strength, wind.pace = .45, .5
+        self.assertLess(pictures(0), brisk)
+        gone = lambda shifts: sum((a - b) & wind.MASK for a, b in zip(shifts, shifts[1:]))
+        self.assertLess(gone([wind.shift(t) for t in range(30)]), .6 * gone(gust))
+
+    def test_a_strength_it_has_had_before_looks_the_same_again(self):
+        wind = Wind()
+        was = {key: list(poses) for key, poses in wind.poses.items()}
+        held = wind.poses[5, 1]
+        wind.strength = .3
+        self.assertNotEqual(was[5, 1], held)                                    # (whoever has hold of the list sees it change)
+        wind.strength = 1.0
+        self.assertEqual(was, wind.poses)
+
+    def test_a_flower_bed_is_full_of_its_own_flower(self):
+        lawn = Lawn(self.ground, lambda x, y: 3.0, beds={(10, 45): "poppy"})
+        lawn.patch((10 * TILE // PATCH[0], 45 * TILE // PATCH[1]))
+        there = lambda n: (lawn.x[n] // TILE, lawn.y[n] // TILE) == (10, 45)
+        kinds = [(there(n), bank.shape.flower) for n, bank in enumerate(lawn.banks)]
+        inside = [flower for here, flower in kinds if here]
+        self.assertGreaterEqual(inside.count("poppy"), 3)
+        self.assertNotIn("poppy", [flower for here, flower in kinds if not here])
 
     def test_people_tread_it_down_and_it_gets_up_again(self):
         x, y = 43.5 * TILE, 48 * TILE - 1

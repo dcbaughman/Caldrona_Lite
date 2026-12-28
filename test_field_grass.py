@@ -1,4 +1,5 @@
-"""The living grass where the game has it: the Sunrest fields, the Mill Road and the Drovers' Road."""
+"""The living grass where the game has it: the Sunrest fields, the Mill Road, Windehus and the Drovers' Road."""
+from io import BytesIO
 import time
 import tkinter as tk
 import unittest
@@ -8,7 +9,7 @@ import pygame
 
 import field_grass
 import drovers_map
-from field_grass import Breeze, FieldGrass, fields, moor, moor_art, road
+from field_grass import Breeze, FieldGrass, fields, lee, moor, moor_art, road, street_art, town
 from grassland import ROAD, TOWN_ROAD
 import mill_road_map as mill
 import river
@@ -17,6 +18,9 @@ from stats import TEMUR, member
 import test_battle_ui
 import test_drovers
 import test_mill_road
+import windehus
+import windehus_town
+from woods import WOODS
 
 TILE = 16
 
@@ -37,7 +41,31 @@ class CountryTests(unittest.TestCase):
         deep = {tile for tile in river.RIVER if river.water_mask(*tile) == 15}      # (the banks have grass on them)
         self.assertFalse({(x // TILE, y // TILE) for x, y in middle} & (ROAD | TOWN_ROAD | deep))
         self.assertEqual({mill.at(*tile) for tile in tiles(road())}, set('."'))
-        self.assertLessEqual({drovers_map.at(*tile) for tile in tiles(moor())}, set(".oSuMmCsk"))
+        self.assertLessEqual({drovers_map.at(*tile) for tile in tiles(moor())}, set(".oSuMmCskT"))
+        greens = [(x // TILE, y // TILE) for x, y in zip(town().x, town().y)] if tiles(town()) else []
+        paved = sum(windehus.GROUND[y][x] != "." for x, y in greens)
+        self.assertGreater(len(greens), 3000)
+        self.assertLess(paved, len(greens) * .08)                          # (a little comes up at the edges of the paving)
+        self.assertFalse(set(greens) & field_grass.town_houses())
+
+    def test_the_wind_is_kept_off_by_a_wood_and_a_wall(self):
+        calm = lee({(10, y) for y in range(5, 25)})
+        level = lambda x, y=15: sum(calm(x * TILE + d, y * TILE + e) for d in range(0, 16, 3) for e in range(0, 16, 3)) / 36
+        self.assertGreater(level(10), 1.8)
+        self.assertGreater(level(11), 1.5)
+        self.assertTrue(level(11) > level(13) > level(15) == 0)            # behind it, and less the further off
+        self.assertGreater(level(12), level(8))                             # it comes from the left
+        self.assertEqual(level(6), 0)
+        for country, wood in ((fields(), WOODS), (road(), mill.marks("T")), (town(), windehus.WOODS)):
+            for x, y in list(wood)[::9]:
+                self.assertEqual(country.lee(x * TILE + 8, y * TILE + 8), 2)
+
+    def test_it_blows_hardest_in_open_country_and_least_in_town(self):
+        strong, fast = ({area: weather[n] for area, weather in field_grass.WEATHER.items()} for n in (0, 1))
+        self.assertEqual(set(strong), set(field_grass.COUNTRIES))
+        for wind in (strong, fast):
+            self.assertTrue(wind["town"] < wind["road"] < wind["fields"] <= wind["moor"])
+        self.assertLessEqual(strong["town"], .5)
 
     def test_the_moor_has_heather_where_it_was_painted_and_nothing_grows_out_of_a_boulder(self):
         meadow = moor()
@@ -59,7 +87,7 @@ class CountryTests(unittest.TestCase):
         self.assertLess(len(called - long), len(called) * .04)
 
     def test_nothing_stands_as_high_as_a_person(self):
-        for meadow in (fields(), road(), moor()):
+        for meadow in (fields(), road(), moor(), town()):
             tiles(meadow)
             self.assertLessEqual(max(meadow.size), 8)
 
@@ -131,6 +159,9 @@ class FieldGrassTests(unittest.TestCase):
         self.assertEqual(self.state(river.TAG), {"hidden"})                 # the water is in it
         self.assertFalse(a.chunk_cache)
         a.windehus.enter()
+        self.assertEqual((self.state("living_grass"), self.grass.area), ({"normal"}, "town"))
+        self.assertFalse(a.chunk_items)
+        a.windehus.enter_room("inn", (5, 21))
         self.assertEqual(self.state("living_grass"), {"hidden"})
         self.assertTrue(a.chunk_items)
         a._change_area(False)
@@ -276,6 +307,93 @@ class RoadGrassTests(unittest.TestCase):
             self.visit.go(lamps=[0, 1])
             self.assertEqual(self.a.canvas.itemcget(self.road.items["light", 1], "state"), "normal")
             self.assertTrue(self.road.water)
+
+
+class TownTests(unittest.TestCase):
+    """Windehus. The shade of what stands on the street is on the ground, and a tree among the houses is alive."""
+
+    def setUp(self):
+        self.case = test_battle_ui.BattleIntegrationTests()
+        self.case.setUp()
+        self.addCleanup(self.case.tearDown)
+        a = self.a = self.case.app
+        a._play_music, a._play_sfx = Mock(), Mock()
+        a.encounters.step = Mock(return_value=False)
+        a._recruit(member("Temur", TEMUR))
+        a.temur_story = "joined"
+        self.grass, self.c = a.meadow_wind, a.canvas
+        a.windehus.enter()
+        a.dialogue.clear()
+
+    def stand(self, x, y, way="down"):
+        a = self.a
+        a.x, a.y, a.direction = (x + .5) * TILE, (y + 1) * TILE - 1, way
+        a._update_world(force=True)
+        self.grass.animate(time.monotonic())
+
+    def test_what_stands_on_the_street_and_its_shade_make_the_whole_of_it(self):
+        whole = pygame.image.load(str(field_grass.ASSETS / "town" / "tileset.png"))
+        solid, soft = street_art()
+        solid = pygame.image.load(BytesIO(solid), "solid.png")
+        was, now = (pygame.Surface(whole.get_size(), 0, 32) for _ in range(2))
+        for picture in (was, now):
+            picture.fill((90, 110, 60))
+        was.blit(whole, (0, 0))
+        now.blit(soft, (0, 0))
+        now.blit(solid, (0, 0))
+        self.assertEqual(pygame.image.tobytes(was, "RGB"), pygame.image.tobytes(now, "RGB"))
+        self.assertLessEqual(set(pygame.image.tobytes(solid, "RGBA")[3::4]), {0, 255})
+
+    def test_its_flower_beds_are_flowers(self):
+        beds = [(x, bottom, name) for name, x, bottom, *_ in windehus.OBJECTS if name.startswith("flowers-")]
+        houses = field_grass.town_houses()
+        beds = [bed for bed in beds if bed[:2] not in houses]              # (two are out of sight behind a house)
+        self.assertGreater(len(beds), 6)
+        meadow = town()
+        tiles(meadow)
+        for x, bottom, name in beds:
+            grown = [bank.shape.flower for n, bank in enumerate(meadow.banks) if (meadow.x[n] // TILE, meadow.y[n] // TILE) == (x, bottom)]
+            self.assertGreater(grown.count(field_grass.BEDDED[int(name[-1])]), 5, (x, bottom))
+            self.assertGreater(grown.count(field_grass.BEDDED[int(name[-1])]), len(grown) * .5, (x, bottom))
+
+    def test_a_tree_on_the_street_is_alive_and_the_party_goes_behind_it_and_in_front(self):
+        a, c, lone = self.a, self.c, self.grass.lone
+        self.assertEqual(len(lone), sum(name == "pine" for name, *_ in windehus.OBJECTS))
+        (_, left, top), tree = next(one for one in lone.items() if one[0][1:] == (22 * TILE, 7 * TILE))      # by the hay
+        item = next(i for i in c.find_all() if c.type(i) == "image" and c.itemcget(i, "image") == str(tree.picture))
+        self.stand(left // TILE, 8)
+        looks = set()
+        for n in range(40):
+            self.grass.animate(500 + n / 5)
+            looks.add(pygame.image.tobytes(tree.picture.mask, "RGB"))
+        self.assertGreater(len(looks), 3)
+        order = lambda: list(c.find_all())
+        self.assertLess(order().index(a.player_item), order().index(item))
+        self.stand(left // TILE, 12)
+        self.assertGreater(order().index(a.player_item), order().index(item))
+
+    def test_there_is_more_wind_up_by_the_mill_than_in_the_square_and_less_than_in_the_fields(self):
+        with patch("field_grass.sin", return_value=0):
+            self.stand(20, 22)
+            square = self.grass.layer.meadow.wind.strength
+            self.stand(26, 12)
+            ridge = self.grass.layer.meadow.wind.strength
+        self.assertTrue(square < ridge < 1)
+        self.assertEqual(self.grass.layer.meadow.wind.pace, field_grass.WEATHER["town"][1])
+
+    def test_the_fields_have_their_own_wind_back_when_the_party_leaves(self):
+        self.a.windehus.leave((32, 20))
+        self.assertEqual(self.grass.area, "fields")
+        self.assertEqual(self.grass.layer.meadow.wind.pace, 1)
+
+    def test_without_it_the_town_is_as_it_was(self):
+        a = self.a
+        with patch.object(a, "meadow_wind", Breeze(a, 3, (320, 180))):
+            a.windehus.enter()
+            self.assertTrue(a.chunk_items)
+            shown = {self.c.itemcget(i, "image") for i in self.c.find_withtag(windehus_town.TAG)}
+            for name in {name for name, *_ in windehus.OBJECTS if name.startswith("flowers-")} | {name for name, *_ in self.grass.lone}:
+                self.assertIn(str(a.windehus.sprite(name)), shown, name)
 
 
 class MoorTests(unittest.TestCase):

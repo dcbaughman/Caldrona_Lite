@@ -20,12 +20,16 @@ CLOTH = {
     "drover": "1b2036 343f64 5a6d98 98abca c42c26 f8683c",
     "rustler0": "1c2119 38482a 627a38 a0b04e c42c26 f8683c",
     "rustler1": "2a1a1e 623a2a a06a3c dca662 c42c26 f8683c",
+    "pim": "262336 494762 797896 b2adbe d28c28 ffd46c",
+    "midge": "301932 592340 913354 bf5961 b42428 f25838",
 }
 # What only one of them wears: a drover's felt hat, the glass in a pair of goggles, and the fold in a scarlet cloth.
 OWN = {
     "drover": dict(A="3c2224", D="683c2a", X="98623a", T="cc9656", O="86202a"),
     "rustler0": dict(O="86202a"),
     "rustler1": dict(O="86202a", N="5aa6dc"),
+    "pim": dict(O="982032", M="e1b08a"),
+    "midge": dict(I="464154", m="797386", M="b2aab1"),
 }
 DETAIL = dict(O="96371c", j="ff3435", J="ffaaa0", z="731932",
               I="383449", m="6d7891", M="c1ced5", p="ffdc73", P="bd7726")
@@ -34,8 +38,10 @@ HAIR = {"vetch": "211c29 423042 714753 b07758",
         "dreg1": "231824 453037 805044 c08156",
         "drover": "474357 7c788e b0acbe ebe6e4",
         "rustler0": "4a1c18 8e3618 d0602a fca048",
-        "rustler1": "1c1a28 38344c 5e5878 948eac"}
-EYES = {"vetch": "43263e", "dreg0": "61311e", "dreg1": "284035", "drover": "2c3a5c", "rustler0": "284035", "rustler1": "3c2a4c"}
+        "rustler1": "1c1a28 38344c 5e5878 948eac",
+        "pim": "261b29 55302e 8e5141 c78154", "midge": "5f3423 a25c20 e29738 ffd57a"}
+EYES = {"pim": "523126", "midge": "344055",
+        "vetch": "43263e", "dreg0": "61311e", "dreg1": "284035", "drover": "2c3a5c", "rustler0": "284035", "rustler1": "3c2a4c"}
 
 # Vetch's silk knot and forked beard, the Bruiser's riveted iron brow and
 # copper beard, and the Lookout's pointed hood and high orange face wrap.
@@ -196,11 +202,13 @@ kTXXXXXXXXXDDDAk
 .kLHskkffkkshHk.
 .kHhfwuffuwfhLk.
 .kLHffuffufsHhk.
-..kLWLLttLLHHk..
-..kHLWLLLWLHhk..
-...kHLLWLLHhk...
-....khHLHHhk....
-.....kkhhkk.....
+..kLWLLssLLWHk..
+..kHHkLHHLLHHk..
+...kkkLWLLhkk...
+.....kLWLLk.....
+.....kHLHhk.....
+......kLHk......
+.......kk.......
 =
 ......kkkkk.....
 .....kTXXXDkk...
@@ -213,11 +221,12 @@ kTXXXXXXXXDDDDAk
 ...kskksHLHLhk..
 ...kfuwsfHLHHhk.
 ...kfufsfkHLHhk.
-..kLWHLsLLHHhhk.
-..kWLLLHLLHhhk..
-...kLWLLHLHhk...
-....kHLLHhk.....
-.....kkhkk......
+..kLWLLsLLHHhhk.
+..kLHLHHkLHhhk..
+...kLWLLHkkk....
+...kLWLhk.......
+....kLHk........
+.....kk.........
 =
 ....kkk..kkk....
 ...kTXXkkTXDk...
@@ -235,98 +244,200 @@ kTXXXXXXXXXDDDAk
 ....kkkhhkkk....
 """,
     "rustler0": """
-......kkkkk.....
-....kkllBBbk....
-...klBBBBbbdk...
-..klBlBBbbbdkk..
-..kBlBBBbbbdkk..
-.kBlBkkkkbbbdk..
-.kBBkLHLHkkbdk..
-.kBkLHHfHLHkbk..
-.kbkHkksskkHdk..
-.kdkfwuffuwfkk..
-.kbksfuffufskk..
-..kGyyGyyyOkk...
-...kyyyyOOyk....
-....kOyyOOk.....
-.....kkkkk......
+.....kk..kkk....
+...kkLLkkWLHkk..
+..kWLHLLWLLHHHk.
+.kLHLWLHLLHhHk..
+..kLLHLHLHHHHLk.
+.kHLHhHHLHhHHhk.
+.kLHsffhHsffshk.
+.kHhfffffffffHk.
+..kHskkffkkshk..
+.kHLfwuffuwfHk..
+..khsfuffufshk..
+.kBksffffffskBk.
+.kBBkssffsskBbk.
+..kbbyGyyOybkk..
+...kkOOyyOkk....
 =
-........kkkkk...
-......kklBBbdk..
-....kklBBBbbdk..
-...klBlBBBBbdk..
-..klBBBbbbbbdk..
-..kBBbbbdbbbbk..
-.kBkkLHLkkbbbdk.
-..kLHHfHLHkbbdk.
-...kkksHHhkbbdk.
-...kfuwsfhkbdk..
-...kfufsskbddk..
-..kGyyyOOkbdk...
-...kyyOOykkk....
-....kyyOkk......
-.....kkk........
+.......kk..kk...
+.....kkLLkkLHk..
+...kkWLHHLLLHHk.
+..kLWLLLHLLHHhk.
+.kLHLHLLHHLHHHk.
+..kHLhLLHLLHHhk.
+..kHfshLHHLHhhk.
+...kfffhHHHHHk..
+...khkkfsLHhhk..
+...kfuwffhHHhk..
+...kfufsfHHHkk..
+...kffffHhhkBBk.
+....kssskBllBbk.
+....kGyyyObbbk..
+.....kOyOkkk....
 =
-......kkkkk.....
-....kkllBBbk....
-...klBBBBbbdk...
-..klBlBBbbbdkk..
-..kBlBBBbbbdkk..
-.kBlBbbbbbbbdk..
-.kBBbbbbdbbbdk..
-.kBBbbbbbddbdk..
-.kbBbbbbbbddkk..
-.kdbBbbbbbdkk...
-.kbbbbbddbdkk...
-..kkbdddddk.....
-....kkkkkk......
+.....kk..kkk....
+...kkLLkkWLHkk..
+..kWLHLLWLLHHHk.
+.kLHLWLHLLHhHk..
+..kLLHLHLHHHHLk.
+.kHLHhHHLHhHHhk.
+.kLHHLHHLLHHhhk.
+..kHhhHHHhhHhk..
+.kbbkkkkkkkkbbk.
+.klBlBBBBBBlBBk.
+.kBlbBBBBbBBbbk.
+..kBBbbbbbbbdk..
+...kBBbbdbbdk...
+....kbbddbdk....
+.....kkkkkk.....
 """,
     "rustler1": """
-......kkkkk.....
-....kkllBBbk....
-...klBBBBbbdk...
-..klBlBBbbbdkk..
-.kBpppPkpppPdk..
-.kPpMNPkpMNPPk..
-.kBkPPakkPPakk..
-.kBkLHhHHLhkbk..
-.kbkHkksskkhdk..
-.kdkfwuffuwfkk..
-.kbksfuffufskk..
-..kGyyGyyyOkk...
-...kyyyyOOyk....
+......kkkkkk....
+....kkllBBbbk...
+...klBBBBBbbdk..
+..kBkkkBBkkkbbk.
+.kbpppPkpppPbbk.
+.kPpMNPkpMNPPPk.
+.kbkPPakkPPabdk.
+.khHLHhHHLhHbPk.
+.kHhHkksskkhHbk.
+.kbhfwuffuwfhbk.
+.kPdsfuffufsbPk.
+.kbkGyyGyyOykbk.
+..kkyyyyOOyOkk..
 ....kOyyOOk.....
 .....kkkkk......
 =
-........kkkkk...
-......kklBBbdk..
-....kklBBBbbdk..
-...klBlBBBBbdk..
-..kpppPbbbbbdk..
-.kpMNpPPPPPPPPk.
-.kPNmPakaaaaaak.
-..kPPkHLHkkbbdk.
-...kkksHhhkbbdk.
-...kfuwsfhkbdk..
-...kfufsskbddk..
-..kGyyyOOkbdk...
-...kyyOOykkk....
+.......kkkkkk...
+.....kklBBBbbk..
+....klBBBBBbbdk.
+...kBBbBBBBbbdk.
+..kpppPbPPPPPPk.
+.kpMNpPPaabaaak.
+.kPNmPabbbbbbkk.
+..kPPkHLHPdbbhk.
+..khkkshHbbLHhk.
+...kfuwsHdbbHHk.
+...kfufshbPbHk..
+..kGyyyOkkbbkk..
+...kyyOOykkkk...
 ....kyyOkk......
 .....kkk........
 =
+......kkkkkk....
+....kkllBBbbk...
+...klBBBBBbbdk..
+..klBlBBBBbbbdk.
+..kbbbBBBBbbbdk.
+.kPPPpPPPPPPPPk.
+.kaaaaaakkaaaak.
+.kbbbbbdbbbbdkk.
+.kbHHHHHHLHHHbk.
+.kkhHHhHhhHHhkk.
+.khHhHHHhHhHHhk.
+..khhhHHhhhHhk..
+....kkkkkkkk....
+""",
+    "pim": """
 ......kkkkk.....
-....kkllBBbk....
-...klBBBBbbdk...
-..klBlBBbbbdkk..
-..kBlBBBbbbdkk..
-.kPPPpPPPPPPPk..
-.kaaaaaaaaaaak..
-.kBBbbbbbddbdk..
-.kbBbbbbbbddkk..
-.kdbBbbbbbdkk...
-.kbbbbbddbdkk...
-..kkbdddddk.....
-....kkkkkk......
+....kklBBBBkk...
+...klBBMBBbbbk..
+..klBBMBMbrrbk..
+..kBBMbbbkroobk.
+.kBbbkkHLHkkbbk.
+.kbbkHLHHHHLhdk.
+..kkHHHffHHLHhk.
+..kHHhhffhhfHk..
+..khfwuffuwfhk..
+..kHsfuffufshk..
+..kbhksffskhbk..
+..kdbbkkkkbbdk..
+...kyyGGyyOk....
+....kOyyOOk.....
+=
+.......kkkkk....
+.....kklBBBbk...
+....klBBMBBbbk..
+...klBBMBMbbbk..
+...kBbbMbbbrobk.
+..kbbkHHkkbrobk.
+..kkHLHHHhkbbrk.
+..kHHHHLHHhkbk..
+...khhhHhHHkbk..
+...kfuwsHHhkbk..
+...kfuffhHkbbk..
+...ksfffHkbbdk..
+....kkkkbbddk...
+....kGyyOkkk....
+.....kOyOk......
+=
+......kkkkk.....
+....kklBBBBkk...
+...klBBBMBBbbk..
+..klBBBMBMbbbk..
+..kBlBBBMbbbbrk.
+.kBBBBBBBBbbork.
+.kBbbbBbbbbbrbk.
+..kBbbbbbbbdbk..
+..kbbbbbdbbbdk..
+..kbbdbddbbdk...
+...kdbbbbddk....
+....kdddddk.....
+.....kkkkk......
+""",
+    "midge": """
+.....kkkkkk.....
+...kkmMMMMmkk...
+..kmMMwMmmmImk..
+.kmMwmmmwmImIIk.
+.kmMMmwwmmIIIkk.
+kmmmmwmmmIIIIIIk
+kIpmmmpmmmmmpIIk
+.kkkkkkkkkkkkkk.
+.kLHLHHffHHLHLk.
+.kWHfwuffuwfHWk.
+.kWLsfuffufsLLk.
+.kLWLWLLLLWLLHk.
+.kWLHLLHHLLHLWk.
+..kLWLWLWLHLHk..
+...kkLHLLHHkk...
+.....kPppPk.....
+......kLLk......
+.......kk.......
+=
+......kkkkkk....
+....kkmMMMMmkk..
+...kmMwmmmmImmk.
+..kmMMmwmIIIIIk.
+..kmmMwmmmmIIIk.
+.kmmwmmmImmmIIIk
+.kpmmmmpmmmmpIIk
+..kkkkkkkkkkkkk.
+...kHHHfHLHLLHk.
+...kfuwfHkWLHLk.
+...kfuLLsHLHLHk.
+..kLWLLHLLWLHhk.
+..kWLHLLWLHHHk..
+...kLLWLLHHkk...
+...kHLHLLkk.....
+....kPppPk......
+.....kLLk.......
+......kk........
+=
+.....kkkkkk.....
+...kkmMMMMmkk...
+..kmMMMMmmmmIk..
+.kmmMMMMmmmIIIk.
+.kmmmmmmmmImIIk.
+kmmmmmmmIIIIIIIk
+kIpmmmpmmmmmpIIk
+.kkkkkkkkkkkkkk.
+.kWLLLLHLLLHLHk.
+.kLLHHLWLHLHLHk.
+..kHLLHHHHLHHk..
+...kkHhhhHhkk...
+.....kkkkkk.....
 """,
 }
 
@@ -337,8 +448,10 @@ SHOULDER = {
     "dreg0": ".kkkk/kMMmmk/kmImIk/kPjpPk/.kkkk",
     "dreg1": ".kkk/klBBk/kByOk/kbjzk/.kkk",
     "drover": ".kkk/kGGyk/kpjzk/kOyyk/.kkk",
-    "rustler0": ".kkk/klBBk/kByOk/kbjzk/.kkk",
-    "rustler1": ".kkk/klBBk/kByOk/kbjzk/.kkk",
+    "rustler0": ".kkk/klBBk/kpjPk/kPzPk/.kkk",
+    "rustler1": ".kkk/kGGyk/kypPk/kPbPk/.kkk",
+    "pim": ".kkk/kGlBk/kpjPk/kPzPk/.kkk",
+    "midge": ".kkkk/kMMmIk/kmIImk/kPppPk/.kkkk",
 }
 ROLES = {"vetch": "vetch", "bruiser": "dreg0", "thief": "dreg1", "burr": "rustler0", "rustler": "rustler1", "drover": "drover"}
 ROPE = ("thief", "burr", "rustler", "drover")                # those who fight with one

@@ -4,7 +4,9 @@ The town's flat layer (grass, paving, walls, stairs and shade) comes baked into 
 prepare_town_tiles.py, and the world chunks are cut from it. Every house, tree, fence and prop is
 its own canvas image, stacked back to front, and the party is slotted in among them by the row it
 stands on, so it walks behind a house or in front of it. The mill's sails turn, the sheep-birds in
-the hay pen breathe and the square's lamps flicker.
+the hay pen breathe and the square's lamps flicker. Where the computer can draw living grass
+(field_grass.py), that is the ground instead, with the shade of all this on it, and the pines and
+the flower beds are living too.
 
 Walking into the door of the inn, a shop or the mill goes inside (windehus_rooms.py). A room works
 the same way: its floor and walls come baked by prepare_town_rooms.py, and its furniture stands
@@ -18,6 +20,7 @@ import tkinter as tk
 from bunk_rest import InnRest
 from consumables import item_gain_text
 from dialogue import DialogueLine
+from field_grass import street_art
 from field_actors import STEP_BEATS, walk_frame
 from item_slots import draw_item_slot
 from loot import loot_name
@@ -241,6 +244,7 @@ class WindehusTown:
         self.room = None               # the Room the party is in, or None on the street
         self.door = None               # the town door it came in by
         self.atlas = self.ground = self.furniture = None
+        self.solid, self.solids = None, {}         # the town's pictures without their shade, for over the living grass
         self.room_grounds = {}
         self.sprites = {}
         self.room_sprites = {}
@@ -279,11 +283,8 @@ class WindehusTown:
     # --- art ---------------------------------------------------------------------------
 
     def _load(self):
-        if self.ground is not None:
-            return
-        root = self.app.root
-        self.atlas = tk.PhotoImage(master=root, file=str(self.art / "tileset.png"))
-        self.ground = tk.PhotoImage(master=root, file=str(self.art / GROUND))
+        if self.atlas is None:
+            self.atlas = tk.PhotoImage(master=self.app.root, file=str(self.art / "tileset.png"))
 
     def _load_furniture(self):
         if self.furniture is None:
@@ -301,7 +302,7 @@ class WindehusTown:
             s = self.scale
             image = tk.PhotoImage(master=self.app.root, width=w * s, height=h * s)
             image.tk.call(image, "copy", atlas, "-from", x, y, x + w, y + h, "-zoom", s)
-            cache[name] = image
+            cache[name] = self.app.canvas.on_grid(image)
         return cache[name]
 
     def sprite(self, name):
@@ -314,6 +315,11 @@ class WindehusTown:
             return self.app.roost.picture(name[len("roost-"):])
         if self.room is not None:
             return self._crop(self.furniture, self.room_spots, self.room_sprites, name)
+        if self.app.meadow_wind.covers():
+            if self.solid is None:
+                self.solid = tk.PhotoImage(master=self.app.root, data=street_art()[0])
+            return self._crop(self.solid, self.spots, self.solids, name)
+        self._load()
         return self._crop(self.atlas, self.spots, self.sprites, name)
 
     def chunk(self, key, tiles):
@@ -322,6 +328,8 @@ class WindehusTown:
         if self.underground:
             return self.underground.chunk(key, tiles)
         size, s = tiles * TILE, self.scale
+        if self.ground is None and not self.room:
+            self.ground = tk.PhotoImage(master=self.app.root, file=str(self.art / GROUND))
         ground = self.room_grounds[self.room.name] if self.room else self.ground
         photo = tk.PhotoImage(master=self.app.root, width=size * s, height=size * s)
         x0, y0 = key[0] * size, key[1] * size
@@ -434,7 +442,7 @@ class WindehusTown:
         return next((self.folk[w.tile] for w in self.walks.values() if w.next is not None and w.next == tile), None)
 
     def _place_things(self):
-        c, s, a_roost = self.app.canvas, self.scale, self.app.roost
+        a, c, s, a_roost = self.app, self.app.canvas, self.scale, self.app.roost
         c.delete(TAG)
         a_roost.lamps = []
         self.miller_item = None
@@ -446,9 +454,17 @@ class WindehusTown:
         self.lamps.clear()
         self.motions.clear()
         self.sails = self.yard_gate = None
-        for index, (key, _, steps) in enumerate(self._things()):
+        things, alive = self._things(), {}
+        if a.meadow_wind.covers():
+            alive = a.meadow_wind.furnish([step for _, _, steps in things for step in steps], self.spots)
+        for key, _, steps in things:
             first = None
             for name, px, py in steps:
+                if (name, px, py) in alive:
+                    tree = alive[name, px, py]
+                    if tree:
+                        first = c.create_image(tree.left * s, tree.top * s, image=tree.picture, anchor="nw", tags=(TAG,))
+                    continue
                 item = c.create_image(px * s, py * s, image=self.sprite(name), anchor="nw", tags=(TAG,))
                 first = first or item
                 if name.startswith(("arch-town", "gate-town")):
@@ -476,7 +492,8 @@ class WindehusTown:
                     for frame in range(len(LAMP_MS)):
                         self.sprite(f"lamp-{frame}")
                     self.lamps.append([item, len(self.lamps) * LAMP_PHASE_MS, int(name[-1])])
-            self.layers.append((key, first))
+            if first:
+                self.layers.append((key, first))
         if self.room is windehus_rooms.ROOMS["mill"]:
             self._place_miller()
         elif self.room is windehus_rooms.ROOMS["inn"]:
@@ -912,7 +929,6 @@ class WindehusTown:
     def enter(self):
         """Arrive on the road from Sunrest."""
         a = self.app
-        self._load()
         a.in_town = True
         a.outdoors, a.in_chamber = True, False
         self.room = self.door = None

@@ -143,9 +143,12 @@ It has three terraces:
 
 Steps 1–4 are `ground_ops()` and step 5 is `things()`. The script bakes the flat layer into `windehus-ground.png` (640 × 576, opaque), so the game loads it in one go. A test re-renders it and fails if the layout changed without a rebuild.
 
+The living grass and trees (`field_grass.py`) need the same ground in three parts, and the script bakes those as well: `floor.png` is the flat layer with neither pines nor shade, `shade.png` all the shade, which falls on the grass too, and `pines.txt` where each pine of the wood stands.
+
 ## In the game (`windehus_town.py`)
 
-- **Ground:** the world chunks are cut from `windehus-ground.png`.
+- **Ground:** the living grass, painted afresh every frame (`field_grass.town`): short on the greens and in the hay pen, long in drifts on the ridge and by the garden wall, with beds of poppies, cowslips and violets where a `flowers-` sprite is placed. Where it can't be drawn, the world chunks are cut from `windehus-ground.png` and the painted flowers are used.
+- **Shade and trees:** over the living ground, what a sprite has of soft shade is taken out of it and laid on the ground (`field_grass.street_art`), because Tk is slow to draw a picture that can be seen through. A `pine-` sprite is grown there instead (`living_trees.Lone`), and the party still walks behind it.
 - **Things:** each house, tree, fence and prop is its own canvas image, stacked back to front. The party is slotted in by the row it stands on, so it walks behind a house or a tree's canopy and in front of it once past its bottom row.
 - **What blocks** (`windehus.floor()`):
   - walls, fences, the low wall and the flower bed;

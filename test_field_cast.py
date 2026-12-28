@@ -8,8 +8,9 @@ from tempfile import TemporaryDirectory
 
 from classes import OUTFIT_JOBS
 import field_grass
+import prepare_drovers_faces
 from field_actors import STEP_BEATS, HEIGHT, PHASES, STEP_SECONDS, stack, stand, walk_frame
-from prepare_field_cast import EYES, build, palette
+from prepare_field_cast import CAST, EYES, build, palette
 from dialogue import DialogueBox, portrait_icon
 from display_settings import ScaledCanvas
 
@@ -44,6 +45,45 @@ class FieldArtTests(unittest.TestCase):
                 self.assertEqual((icon.width(), icon.height()), (side, side))
                 self.assertNotEqual(icon.tk.call(icon, "data", "-format", "png"),
                                     image.tk.call(image.subsample(factor), "data", "-format", "png"))
+
+    def test_road_portraits_and_turn_icons_match_the_atlas(self):
+        for key, picture in prepare_drovers_faces.portraits():
+            with self.subTest(key=key):
+                kept = pygame.image.load(ASSETS / "portraits/cast" / f"{key}.png")
+                side = 22 if key.endswith("-22") else 128
+                self.assertEqual(kept.get_size(), (side, side))
+                self.assertEqual(pygame.image.tobytes(kept, "RGB"), pygame.image.tobytes(picture, "RGB"))
+
+    def test_named_cast_have_distinct_faces_and_field_silhouettes(self):
+        # A palette swap changes the file and every color, but leaves the outline intact.
+        sheets = {"burr": "rustler0", "tick": "rustler1", "ragwort": "drover"}
+        faces, walkers = {}, {}
+        for path in (ASSETS / "portraits/cast").glob("*.png"):
+            portrait = pygame.image.load(path)
+            if portrait.get_size() != (128, 128) or path.stem == "vetch-defeated":
+                continue
+            key = path.stem
+            with self.subTest(key=key):
+                mask = pygame.mask.from_threshold(portrait, (0, 126, 128), (16, 16, 16, 255))
+                outline = pygame.image.tobytes(mask.to_surface(), "RGB")
+                self.assertEqual(faces.setdefault(outline, key), key)
+                sheet = pygame.image.load(ASSETS / "field-cast" / f"{sheets.get(key, key)}.png")
+                silhouette = pygame.image.tobytes(sheet, "RGBA")[3::4]
+                self.assertEqual(walkers.setdefault(silhouette, key), key)
+
+    def test_field_faces_leave_the_space_below_the_eyes_clear(self):
+        # Whites and dark lip marks on this row read as a mouth at field scale.
+        for key in ("cobb", "pim", "rustler0", "emeric", "baker", "child", "greengrocer",
+                    "fiddler", "seamstress", "fenn", "smith", "drover", "midge"):
+            for way in ("down", "left"):
+                head = CAST[key]["head", way]
+                chin = 1 + max(y for (x, y), ink in head.items() if ink == "u")
+                self.assertFalse(any(ink in ("w", "t") for (x, y), ink in head.items() if y == chin),
+                                 (key, way))
+                if key == "cobb":
+                    # Even a moustache in hair ink reads as an open mouth at 16 px.
+                    cheek = range(5, 11) if way == "down" else range(5, 8)
+                    self.assertTrue(all(head[x, chin] == "f" for x in cheek), way)
 
     def test_boots_stand_on_the_floor_row_of_the_tile(self):
         atlas = tk.PhotoImage(master=self.root, file=str(ASSETS / "field-cast" / "retri.png"))
@@ -83,6 +123,7 @@ class FieldArtTests(unittest.TestCase):
     def test_field_cast(self):
         names = NAMES + VILLAGERS + ["crew0", "crew1", "crew2", "vetch", "dreg0", "dreg1", "drover", "rustler0", "rustler1"]
         names += ["innkeep", "bartender", "shopkeeper_m", "shopkeeper_f", "quest_giver", "fenn"]
+        names += ["pim", "midge", "emeric", "cobb", "baker", "greengrocer", "smith", "cheesemonger", "child"]
         names += [hero + "-" + job.lower() for hero in NAMES[:2] for job in OUTFIT_JOBS]
         with TemporaryDirectory() as tmp:
             build(Path(tmp))
@@ -107,7 +148,7 @@ class FieldArtTests(unittest.TestCase):
                     iris = tuple(bytes.fromhex(EYES[who]))
                     front_iris = tuple(bytes.fromhex(palette(who)["Z"])) if who == "korward" else iris
                     for x in (6, 9):
-                        self.assertEqual(atlas.get(x, 8 if who == "theo" else 9), front_iris)
+                        self.assertEqual(atlas.get(x, {"theo": 8, "child": 12}.get(who, 9)), front_iris)
                         if who == "theo":
                             self.assertEqual(atlas.get(x, 9), (248, 192, 136))
                     for col in range(9):
@@ -115,7 +156,8 @@ class FieldArtTests(unittest.TestCase):
                             eyes = {i for i in range(16) for j in range(7, 12) if atlas.get(col*16+i, j) == iris}
                             self.assertEqual(eyes, {6, 9}, (who, col))
                         for row, count in enumerate((2, 1, 1)):
-                            pixels = [atlas.get(col*16+i, row*HEIGHT+j) for i in range(16) for j in range(7, 12)]
+                            eye_rows = range(10, 15) if who == "child" else range(7, 12)
+                            pixels = [atlas.get(col*16+i, row*HEIGHT+j) for i in range(16) for j in eye_rows]
                             if who == "korward" and row == 0:
                                 for eye in (6, 9):
                                     strip = [atlas.get(col*16+eye, y) for y in range(8, 13)]
@@ -132,7 +174,7 @@ class FieldArtTests(unittest.TestCase):
                     # The swing foot lifts and crosses the planted foot. Measuring the
                     # legs alone catches a frozen lower body even if both arms move.
                     skin = ((248, 192, 136), (200, 104, 56))
-                    if who in VILLAGERS:
+                    if who in VILLAGERS or who == "cheesemonger":
                         skin = tuple(tuple(bytes.fromhex(palette(who)[v])) for v in ("f", "s"))
                     for row in (1, 2):
                         soles = set()

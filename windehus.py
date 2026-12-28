@@ -22,6 +22,7 @@ can stand.
 WIDTH, HEIGHT = 40, 43
 TILE = 16
 SOUTH = HEIGHT - 2            # the row of the garden wall. Its hedge is the last row of all
+SQUARE = 16                   # the inn square's first row, under the great wall. Above that is the ridge
 PAVINGS = ("dirt", "cobble", "brick", "flag")   # later pavings lie over earlier ones at shared edges
 CODES = {"dirt": "d", "cobble": "c", "brick": "b", "flag": "f"}   # the letters used in the ground map
 WALLISH = ("W", "S")

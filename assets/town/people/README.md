@@ -32,7 +32,7 @@ A transparent background works as well as magenta. If a generator prefers whole 
 | `millhand.png` | Birk | on the lane by the windmill | in the game |
 | `fiddler.png` | Jory | beside the tables on the right in the inn | in the game |
 | `fenn.png` | Fenn | at his bench on the towpath, across from the port's steam crane | in the game |
-| `emeric.png` | Emeric | in the red house on the mill ridge, and on the west road, riding | wanted (a stand-in serves until then) |
+| `emeric.png` | Emeric | in the red house on the mill ridge, and on the west road, riding | in the game |
 
 ## Emeric
 

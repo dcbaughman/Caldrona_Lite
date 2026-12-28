@@ -2902,6 +2902,23 @@ def pack(images, width=512):
 
 def town_ground(atlas, spots):
     """Windehus's flat layer: grass, paving, lifted slabs, walls, stairs and shade."""
+    ground = flat_layer(atlas, spots)
+    import prepare_town_edges                    # it borrows the fields' trees, which are drawn with this module
+    prepare_town_edges.plant(ground)
+    return ground
+
+
+def living_ground(atlas, spots):
+    """The same for the living grass and trees to go on: the flat layer with neither pines nor shade; all the shade there is,
+    which falls on the grass as well; and where the pines stand."""
+    import prepare_town_edges
+    dark = pygame.Surface((windehus.WIDTH * windehus.TILE, windehus.HEIGHT * windehus.TILE), pygame.SRCALPHA)
+    ground = flat_layer(atlas, spots, dark)
+    return ground, dark, prepare_town_edges.living(ground, dark)
+
+
+def flat_layer(atlas, spots, dark=None):
+    """dark: a picture to put the shade on, in place of the ground."""
     sheets = {name: pygame.image.load(str(OUT / f"ground-{name}.png")) for name in windehus.PAVINGS}
     meadow = pygame.image.load(str(ASSETS / "grassland" / "meadow.png"))       # prepare_meadow.py's; it repeats
     sizes = {name: (w, h) for name, (x, y, w, h) in spots.items()}
@@ -2916,9 +2933,7 @@ def town_ground(atlas, spots):
             ground.blit(sheets[paving], (px, py), (mask * tile, sub * tile, tile, tile))
         else:
             _, name, px, py = op
-            ground.blit(atlas, (px, py), spots[name])
-    import prepare_town_edges                    # it borrows the fields' trees, which are drawn with this module
-    prepare_town_edges.plant(ground)
+            (dark if dark and name.startswith(("shade-", "wall-shadow")) else ground).blit(atlas, (px, py), spots[name])
     return ground
 
 
@@ -2934,6 +2949,11 @@ def main():
     pygame.image.save(atlas, str(OUT / "tileset.png"))
     (OUT / "tileset.json").write_text(json.dumps(spots, indent=1, sort_keys=True), encoding="utf-8")
     pygame.image.save(town_ground(atlas, spots), str(OUT / "windehus-ground.png"))
+    floor, dark, pines = living_ground(atlas, spots)
+    pygame.image.save(floor, str(OUT / "floor.png"))
+    pygame.image.save(dark, str(OUT / "shade.png"))
+    import prepare_woods
+    prepare_woods.write_down(pines, OUT / "pines.txt")
     info = {name: {"tiles": [spots[name][2] // 16, spots[name][3] // 16], "doors": doors[name],
                    "stoop": name in windehus.STOOPS} for name in doors}
     (OUT / "buildings.json").write_text(json.dumps(info, indent=1, sort_keys=True), encoding="utf-8")

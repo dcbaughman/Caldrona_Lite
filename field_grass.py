@@ -1,15 +1,17 @@
-"""The living grass (living_grass.py) where the game has it: the Sunrest fields, the Mill Road and the Drovers' Road.
+"""The living grass (living_grass.py) where the game has it: the Sunrest fields, the Mill Road, Windehus and the Drovers' Road.
 
 One picture of everything in view lies under the people and the things that stand about: the ground, the water in it, and
 the grass and the trees, with the clouds going over all of it. So where this is, the game builds none of its own ground pictures and the
 river draws none of its strips. It is painted from the same art as they are, so what the fields look like is still settled by
-prepare_meadow.py, prepare_river.py and field_look.py, and the roads by prepare_mill_road.py and prepare_drovers.py.
+prepare_meadow.py, prepare_river.py and field_look.py, the roads by prepare_mill_road.py and prepare_drovers.py, and the town
+by prepare_town_tiles.py. How much wind each of them has is in WEATHER.
 
 It draws through Windows (sheet_image.py). Anywhere else, or without pygame, the game keeps the breeze it had (grass_wind.py).
 """
 
 from functools import lru_cache
 from io import BytesIO
+import json
 from math import sin
 from pathlib import Path
 import time
@@ -21,12 +23,13 @@ from grass_wind import MeadowWind
 from grassland import GrasslandInstance, ROAD, TOWN_ROAD
 import mill_road_map as mill
 import river
+import windehus
 from woods import WOODS
 
 try:
     import pygame
-    from living_grass import Adrift, Clouds, Layer, Meadow, Moor, Noise, Tufts, Wind
-    from living_trees import Grove, Pines, gloom
+    from living_grass import BEDDED, Adrift, Clouds, Lawn, Layer, Meadow, Moor, Noise, Tufts, Wind
+    from living_trees import MOOR_PINE, TOWN_PINE, Grove, Lone, Pines, gloom
     from sheet_image import available
 except ImportError:                                     # pygame is only there for the sound, and can be missing
     pygame = None
@@ -79,6 +82,27 @@ def lie_of_the_land(marks, taken=None, long=LONG):
         part = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
         return SHORT + (long - SHORT) * min(1, max(0, (part - .2) / .55)) + (drift(x / 34, y / 30) - .5) * 1.6
     return height
+
+
+def lee(tall):
+    """Which of the wind's LEES any dot is in, with these tiles taken up by something tall: a wood, a house, a high wall.
+    The wind comes from the left, so it's calm for four tiles beyond one, and only close up to it on the other sides. A wood
+    is calm all the way in. Out in the open it blows as it likes."""
+    calm, fray = {}, Noise(67, 61, 31)
+    for x, y in tall:
+        for dy in (-1, 0, 1):
+            for dx in range(-1, 5):
+                at = x + dx, y + dy
+                calm[at] = max(calm.get(at, 0), (.6 if dx < 0 else 1 if not dx else 1.1 - dx * .2) - .25 * abs(dy))
+
+    def where(x, y):
+        u, v = x / TILE - .5, y / TILE - .5
+        i, j = int(u // 1), int(v // 1)
+        u, v = u - i, v - j
+        a, b, c, d = (calm.get((i + p, j + q), 0) for q in (0, 1) for p in (0, 1))
+        still = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v + (fray(x / 7, y / 7) - .5) * .3
+        return 2 if still > .68 else 1 if still > .34 else 0
+    return where
 
 
 def _load(path):
@@ -156,14 +180,15 @@ def fields(still=False):
         wet = wet or [(water, (0, 0)), (standing, (0, 0))]
     taken = _covered(meadow.get_size(), *wet, *((look, (0, 0)) for look in looks))
     country = _meadow(waves, lie_of_the_land(field_marks(taken), taken, 5.8), river.FRAME_SECONDS)
+    country.lee = lee(WOODS)
     if not still:
         country.grove = _grove(ASSETS / "woods", meadow.get_size(), WOODS)
     return country
 
 
-def _grove(folder, size, wood):
+def _grove(folder, size, wood, pines=None):
     """The living trees of a country this big, whose painter keeps its pictures in this folder. wood: the tiles they stand on."""
-    return Grove(_trees(folder / "pines.txt"), _wind(), _pines(), gloom(size, wood))
+    return Grove(_trees(folder / "pines.txt"), _wind(), pines or _pines(), gloom(size, wood))
 
 
 def _trees(path):
@@ -213,30 +238,104 @@ def road(still=False):
     waves, seconds, taken = _baked(ASSETS / "mill-road", "ground" if still else "floor")
     marks = {(x, y): mark == '"' for y, row in enumerate(mill.MAP) for x, mark in enumerate(row) if mark in '."'}
     country = _meadow(waves, lie_of_the_land(marks, taken), seconds)
+    country.lee = lee(mill.marks("T"))
     if not still:
         country.grove = _grove(ASSETS / "mill-road", waves[0].get_size(), mill.marks("T"))
     return country
 
 
 @lru_cache(None)
-def moor():
-    """The Drovers' Road: the moor along the gorge, and the tops."""
-    waves, seconds, taken = _baked(ASSETS / "drovers")
+def moor(still=False):
+    """The Drovers' Road: the moor along the gorge, and the tops. The pines by the way in are living, and of its own kind.
+    still: as they were painted instead."""
+    waves, seconds, taken = _baked(ASSETS / "drovers", "ground" if still else "floor")
     boulder = pygame.Surface((TILE, TILE), pygame.SRCALPHA, 32)
     pygame.draw.ellipse(boulder, "white", (0, 2, 16, 13))
     taken.draw(_covered(taken.get_size(), *((boulder, (x * TILE, y * TILE)) for x, y in drovers.marks("o"))), (0, 0))
-    return _meadow(waves, lie_of_the_land(moor_marks(), taken, 6.0), seconds, Moor)
+    country = _meadow(waves, lie_of_the_land(moor_marks(not still), taken, 6.0), seconds, Moor)
+    wood = {(x, y) for x, y in drovers.marks("T") if y > drovers.RIDGE}       # (behind it is the ridge, and that is in the light)
+    country.lee = lee(wood)
+    if not still:
+        country.grove = _grove(ASSETS / "drovers", waves[0].get_size(), wood, Pines(MOOR_PINE))
+    return country
 
 
-def moor_marks():
-    """The moor goes on under the boulders and round the foot of whatever the Order put up, and it's short there, by the
-    fires and along the road. Out in the open it stands in drifts, as it does in the fields."""
-    grown = {(x, y): mark for y, row in enumerate(drovers.MAP) for x, mark in enumerate(row) if mark in ".oSuMmCsk"}
+def moor_marks(wooded=True):
+    """The moor goes on under the boulders, round the foot of whatever the Order put up and in under the first of the trees,
+    and it's short there, by the fires and along the road. Out in the open it stands in drifts, as it does in the fields."""
+    grown = {(x, y): mark for y, row in enumerate(drovers.MAP) for x, mark in enumerate(row)
+             if mark in ".oSuMmCsk" or wooded and mark == "T" and drovers.RIDGE < y <= drovers.EDGE}
     swell = Noise(29, 31, 25)
     fires = drovers.marks("f") | drovers.marks("F")
     open_ = lambda x, y: all(grown.get((x + dx, y + dy), "") == "." for dx in (-1, 0, 1) for dy in (-1, 0, 1))
     camped = lambda x, y: any(abs(x - fx) < 4 and abs(y - fy) < 4 for fx, fy in fires)
     return {(x, y): open_(x, y) and not camped(x, y) and swell(x / 4.5, y / 3.5) > .4 for x, y in grown}
+
+
+@lru_cache(None)
+def _kept_pines():
+    return Pines(TOWN_PINE)
+
+
+@lru_cache(None)
+def town_houses():
+    """The tiles of Windehus with a building in front of them, all or most of the tile."""
+    spots = json.loads((ASSETS / "town" / "tileset.json").read_text(encoding="utf-8"))
+    solid, taken = pygame.mask.from_surface(_load(ASSETS / "town" / "tileset.png"), 254), set()
+    for name, x, bottom, *_ in windehus.OBJECTS:
+        if name in windehus.BUILDINGS or name == "windmill":
+            left, top, w, h = spots[name]
+            for column in range(w // TILE) if name != "windmill" else windehus.MILL_TOWER:
+                for row in range(h // TILE):
+                    part = pygame.mask.Mask((TILE, TILE), True)
+                    if solid.overlap_area(part, (left + column * TILE, top + row * TILE)) > .6 * TILE * TILE:
+                        taken.add((x + column, bottom + 1 - h // TILE + row))
+    return frozenset(taken)
+
+
+def town_marks():
+    """Windehus keeps its grass short, round the square, by the houses and in the hay pen, where the birds see to it. It's let
+    go in drifts up on the ridge, behind the houses, and down by the garden wall."""
+    houses, swell = town_houses(), Noise(29, 31, 27)
+    grass = {(x, y) for y in range(windehus.HEIGHT) for x in range(windehus.WIDTH)
+             if windehus.GROUND[y][x] == "." and windehus.STRUCT[y][x] not in ("W", "S", "h") and (x, y) not in houses}
+    open_ = lambda x, y: all((x + dx, y + dy) in grass for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+    let_go = lambda x, y: y < 10 or y > 37 or (x > 24 and y > 35)
+    return {(x, y): let_go(x, y) and open_(x, y) and swell(x / 4.5, y / 3.5) > .42 for x, y in grass}
+
+
+@lru_cache(None)
+def town():
+    """Windehus: its greens, its flower beds, and the wood round it. What stands on the street is put up by windehus_town.py, and
+    its shade is laid on all this (FieldGrass.furnish)."""
+    floor, meadow = _solid(_load(ASSETS / "town" / "floor.png")), _load(ASSETS / "grassland" / "meadow.png")
+    plain = floor.copy()
+    for y in range(0, floor.get_height(), meadow.get_height()):
+        for x in range(0, floor.get_width(), meadow.get_width()):
+            plain.blit(meadow, (x, y))
+    taken = pygame.mask.from_threshold(floor, (0, 0, 0), (2, 2, 2, 255), plain)       # wherever it's still plain meadow,
+    taken.invert()                                                                   # and so everywhere else
+    beds = {(x, bottom): BEDDED[int(name[-1])] for name, x, bottom, *_ in windehus.OBJECTS if name.startswith("flowers-")}
+    for x, y in beds:                                                                # (a bed can be dug in the edge of a path)
+        taken.erase(pygame.mask.Mask((14, 12), True), (x * TILE + 1, y * TILE + 4))
+    country = _meadow([floor], lie_of_the_land(town_marks(), taken, 5.4), 1, lambda *args, **how: Lawn(*args, beds=beds, **how))
+    walls = {(x, y) for y in range(windehus.HEIGHT) for x in range(windehus.WIDTH) if windehus.STRUCT[y][x] in ("W", "y", "h")}
+    country.lee = lee(windehus.WOODS | town_houses() | walls)
+    country.grove = _grove(ASSETS / "town", floor.get_size(), windehus.WOODS, _kept_pines())
+    return country
+
+
+@lru_cache(None)
+def street_art():
+    """The pictures of what stands on the street in two: all that is solid, as a file for Tk, and the shade it casts. (A picture
+    with shade in it can be seen through, and over a living country Tk would have to mix the two again every frame.)"""
+    whole = _load(ASSETS / "town" / "tileset.png")
+    mask, solid, soft = pygame.mask.from_surface(whole, 254), whole.copy(), whole.copy()
+    mask.to_surface(solid, setcolor=None, unsetcolor=(0, 0, 0, 0))
+    mask.to_surface(soft, setcolor=(0, 0, 0, 0), unsetcolor=None)
+    out = BytesIO()
+    pygame.image.save(solid, out, "solid.png")
+    return out.getvalue(), soft
 
 
 # Tk is slow to draw a picture that can be seen through, and the bigger it is the slower; over a country that is painted
@@ -287,8 +386,12 @@ def png(name):
     return out.getvalue()
 
 
-COUNTRIES = {"fields": lambda: fields(), "road": lambda: road(), "moor": lambda: moor()}
+COUNTRIES = {"fields": lambda: fields(), "road": lambda: road(), "moor": lambda: moor(), "town": lambda: town()}
+# How hard it blows in each, and how fast a gust goes by. Open country has all of it, and what stands about keeps some off: the
+# woods along a road a little, the walls of a town a good half. (Close to a tree or a wall there is less again: lee.)
+WEATHER = {"fields": (1, 1), "road": (.85, .95), "moor": (1, 1), "town": (.45, .7)}
 ON_THE_TOPS = .4                                        # how much harder it blows up there than down by the bridge
+ON_THE_RIDGE = .2                                       # and by the mill, which was put where there is some, than down in the square
 
 
 # --- in the game ----------------------------------------------------------------------------------------------------------------
@@ -307,11 +410,15 @@ class FieldGrass:
         self.feet = {}                                  # who: x, y, when, how fast across and down
         self.people = []                                # (item, x, y) whoever stands on the ground here, back to front
         self.fresh = False                              # painted since the last animate
+        self.shade = None                               # what the things on the street in Windehus make of the light there
+        self.lone = {}                                  # the trees among them: {(name, left, top): Lone}
 
     def where(self):
         a = self.app
         if a.in_town:
-            return "road" if a.windehus.road.inside else "moor" if a.windehus.drovers.inside else None
+            t = a.windehus
+            return ("road" if t.road.inside else "moor" if t.drovers.inside
+                    else "town" if t.room is None and not t.underground else None)
         return "fields" if a.outdoors else None
 
     def covers(self):
@@ -320,6 +427,27 @@ class FieldGrass:
 
     def close(self):
         self.layer.close()
+        for tree in self.lone.values():
+            tree.close()
+
+    def furnish(self, steps, spots):
+        """These have been put up on the street in Windehus: (name, left, top) for each picture. The shade of all of them goes on
+        the ground. What is alive among them is drawn here: {step: its Lone, or None if it grows in the grass}."""
+        _, soft = street_art()
+        self.shade, alive = _load(ASSETS / "town" / "shade.png"), {}
+        for step in steps:
+            name, left, top = step
+            if name in spots:
+                self.shade.blit(soft, (left, top), spots[name])
+            if name.startswith("flowers-"):
+                alive[step] = None
+            elif name.startswith("pine-"):
+                if step not in self.lone:
+                    _, tiers, hue = name.split("-")
+                    self.lone[step] = Lone(self.app.canvas, (top + int(tiers) * TILE, left, int(tiers), hue, left // TILE % 3),
+                                           _wind(), _kept_pines(), self.layer.dot)
+                alive[step] = self.lone[step]
+        return alive
 
     # --- a frame --------------------------------------------------------------------------------------------------------------
     def render(self, camera):
@@ -333,6 +461,7 @@ class FieldGrass:
             c.itemconfigure(layer.tag + "_front", state="hidden")
             if area:
                 layer.turn(COUNTRIES[area]())
+                layer.meadow.wind.pace = WEATHER[area][1]
         if not area:
             return
         self.camera = camera
@@ -348,16 +477,27 @@ class FieldGrass:
         elif self.area == "moor":
             for name, left, top in self.app.windehus.drovers.on_the_ground(self.camera):
                 yield moor_art(name), left, top
+        elif self.area == "town" and self.shade:
+            yield self.shade, 0, 0
 
     def _blow(self, now):
         # It freshens and drops again over a minute or so, in steps too small to see.
         blows = .22 * sin(now / 11) + .16 * sin(now / 4.7)
+        middle, strength = self.camera[1] / TILE + 5.5, WEATHER[self.area][0]
         if self.area == "moor":
-            blows += ON_THE_TOPS * max(0.0, min(1.0, (drovers.TOPS + 4 - self.camera[1] / TILE - 5.5) / 6))
-        self.layer.meadow.wind.strength = 1 + round(blows * 20) / 20
+            strength += ON_THE_TOPS * max(0.0, min(1.0, (drovers.TOPS + 4 - middle) / 6))
+        elif self.area == "town":
+            strength += ON_THE_RIDGE * max(0.0, min(1.0, (windehus.SQUARE + 2 - middle) / 6))
+        self.layer.meadow.wind.strength = round((strength + blows * WEATHER[self.area][0]) * 20) / 20
         self.layer.lights = tuple(self._lights())
         self.layer.meadow.walkers = [(x, y, *self.feet[item][3:]) for item, x, y in self.people]
         self.layer.update(self.camera, now, time.perf_counter)
+        if self.area == "town":
+            (left, top), (wide, high) = self.camera, self.layer.view
+            for tree in self.lone.values():
+                w, h = tree.picture.surface.get_size()
+                if left - w < tree.left < left + wide and top - h < tree.top < top + high:
+                    tree.paint(now, lambda surface, x, y: self.layer.meadow.sky.shade(surface, x, y, now))
 
     def wade(self):
         """Everybody has been drawn, and is in order: put the grass before their legs."""
@@ -378,7 +518,7 @@ class FieldGrass:
             return
         self._blow(now)
         self._meet(now)
-        self.layer.wade(self.people, stack=False)
+        self.layer.wade(self.people, stack=self.area == "town")         # (people come and go there of themselves)
         self.adrift.update(now, self.camera)
 
     def _meet(self, now):
@@ -416,14 +556,15 @@ class FieldGrass:
     def _standing(self):
         """People who live here, and stand on the ground they are said to."""
         a, c = self.app, self.app.canvas
-        dot = self.layer.dot
+        dot, town = self.layer.dot, a.windehus
+        walking = {town.folk[walk.tile][1] for walk in town.walks.values()} if self.area == "town" else ()
         for item, (tx, ty), _ in (*a.dialogue_actors.values(), a.grass_temur_actor):
             if item == a.player_item or c.itemcget(item, "state") == "hidden":
                 continue
             at = tk.Canvas.coords(c, item)
             if at:
                 x, y = at[0] / dot + self.camera[0], at[1] / dot + self.camera[1]
-                if abs(x - (tx + .5) * TILE) < 3 and abs(y - (ty + .5) * TILE) < 3:
+                if item in walking or abs(x - (tx + .5) * TILE) < 3 and abs(y - (ty + .5) * TILE) < 3:
                     yield x, y, item
 
     def _tread(self, was, x, y, across):

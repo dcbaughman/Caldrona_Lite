@@ -64,6 +64,8 @@ MAP = (
 WIDTH, HEIGHT = len(MAP[0]), len(MAP)
 WALKED = ".=^D"
 TOPS = 15                               # above this row they are up on the tops
+RIDGE = 20                              # and down to this one the ridge goes on behind the wood
+EDGE = 30                               # the last one before there's nothing but air to the south
 
 
 def marks(mark):

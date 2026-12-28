@@ -5,28 +5,34 @@ each skirt is a picture of its own. A gust bends the trunk, the more the higher 
 quicker than it does, the lee side lifting and the weather side pressed in; and what is blown over shows its paler side. So a
 gust can be seen to come over the meadow, go into the wood, and run on through it from crown to crown.
 
-    Pines     pictures of skirts and trunks, each made the first time it is wanted
+    Kind      what sort of pine grows somewhere: its colours, and what the weather has made of its shape
+    Pines     pictures of skirts and trunks of one kind, each made the first time it is wanted
     Grove     where the trees of one country stand, and a painter for all of them in view
+    Lone      one that stands among houses, where people can walk behind it: a picture of its own on the canvas
 
 They are painted at the ground's own size (16 dots a tile), over the grass and under the clouds' shadows (Layer in
 living_grass.py). Where they stand is settled by whoever painted the woods (prepare_woods.py). field_grass.py is where the game
-has them, round the Sunrest fields and along the Mill Road, and tree_lab.py a corner of the fields to try things in.
+has them, round the Sunrest fields, along the Mill Road and at the gate of the Drovers' Road, and tree_lab.py a corner of the
+fields to try things in.
 """
 
 from bisect import bisect_left
 from math import floor, pi, sin
 from random import Random
+from typing import NamedTuple
 
 import pygame
 
-from living_grass import CLEAR, _ramp
+from living_grass import CLEAR, _mix, _ramp
+from sheet_image import Sheet
 
 WIDE = 32                                               # how wide a pine is, in dots. It is 48, 64 or 80 high
 MIDDLE = 16.0
 LEANS = range(-2, 7)                                    # how many dots the hem of a skirt is blown over
 LIGHTS = 4
 STEP, TONES = 6, 36                                     # a tone is one part in STEP of the way from one green to the next
-BARK = 40                                               # from here on it's the trunk's colours
+BARK = 40                                               # from here on it's the trunk's colours,
+BURNT = 60                                              # and from here needles the wind has browned
 
 # Foot to tip, as the pines have always been (prepare_town_tiles.PINES), with one paler at the end for a bough blown over.
 GREENS = {
@@ -37,11 +43,40 @@ GREENS = {
 WOOD = ((42, 24, 22), (68, 40, 30), (98, 60, 42), (128, 82, 56), (156, 108, 74))
 
 
+class Kind(NamedTuple):
+    greens: dict = GREENS
+    wood: tuple = WOOD
+    burnt: tuple = None                                 # what colour some of its boughs have gone on the weather side
+    thin: float = 0                                     # how sparse its boughs are
+    flag: float = 0                                     # how much shorter they have grown on the weather side
+    stoop: float = .06                                  # how far over it stands on a still day, for how far a gale puts it
+
+
+PINE = Kind()
+# Up on the Drovers' Road, where it blows all year: grey-green and slate, violet in the shade like the ridge behind them, the
+# palest of them bleached like the bent grass, on silver trunks. They have few boughs, and those have grown away from the wind.
+MOOR_PINE = Kind({
+    "deep": ((26, 30, 36), (36, 46, 44), (50, 64, 54), (68, 84, 64), (90, 106, 78), (118, 130, 96), (150, 154, 122)),
+    "fir": ((26, 30, 40), (38, 48, 54), (54, 68, 70), (74, 90, 88), (98, 114, 106), (126, 140, 128), (158, 166, 152)),
+    "moss": ((34, 34, 34), (50, 52, 40), (70, 72, 48), (92, 94, 60), (118, 118, 76), (146, 142, 98), (176, 168, 128)),
+}, ((42, 36, 42), (66, 58, 60), (94, 86, 84), (124, 116, 110), (154, 146, 136)),
+    ((38, 34, 36), (54, 48, 44), (76, 66, 52), (100, 86, 62), (126, 108, 76), (152, 134, 96), (178, 160, 120)), .8, .34, .3)
+
+# In Windehus they are out of the wind between their walls, and somebody sees to them: full, upright and neat at the hem. They
+# stand before gold and green, so they are a deep, cool green themselves, as they were painted, with a little of the gold
+# on the tips.
+TOWN_PINE = Kind({
+    "deep": ((12, 22, 24), (18, 34, 32), (28, 52, 40), (44, 76, 48), (66, 102, 56), (98, 128, 66), (138, 150, 82)),
+    "fir": ((12, 22, 32), (18, 36, 44), (28, 54, 58), (46, 80, 74), (70, 106, 88), (102, 132, 104), (138, 156, 120)),
+    "moss": ((18, 28, 20), (28, 42, 24), (44, 62, 30), (66, 86, 38), (94, 110, 46), (128, 134, 58), (162, 158, 78)),
+}, WOOD, None, -.1, 0, 0)
+
+
 class Skirt(dict):
     """One layer of a pine's boughs, blown over by this many dots: {lean: picture}, in numbers that say how light each dot is.
     The boughs hang from the trunk like the slats of a fan, the ones at the sides behind and those towards us before them."""
 
-    def __init__(self, tiers, seed, layer):
+    def __init__(self, tiers, seed, layer, kind=PINE):
         super().__init__()
         rng = Random(f"{tiers} {seed} {layer}")
         ground = tiers * 16 - 3
@@ -54,12 +89,14 @@ class Skirt(dict):
         self.half = cone(self.hem) + 1.6 + rng.uniform(-.5, .5)
         self.root = 0 if not layer else cone(self.top) * .2
         self.layer, self.high = layer, max(0, (low - self.hem) / (low - apex))      # how far up the tree its hem is, 0 to 1
-        n = max(3, round(self.half * 2 / 3.7)) | 1
+        self.flag, self.thin = kind.flag, kind.thin
+        n = max(3, round(self.half * 2 / (3.7 + kind.thin))) | 1
         self.boughs = []
         for k in range(n):
             out = 2 * k / (n - 1) - 1
             self.boughs.append((out + rng.uniform(-.5, .5) / n, rng.uniform(-1.3, 1.1), rng.uniform(-.35, .35), rng.randrange(3)))
         self.boughs.sort(key=lambda b: -abs(b[0]))
+        self.burnt = {b for b in self.boughs if kind.burnt and b[0] < -.3 and layer and rng.random() < .16}
         self.left, self.up = -10, int(self.top) - 4     # where a picture of it goes, from the tree's own corner
         self.size = WIDE + 20, int(self.hem - self.top) + 12
 
@@ -68,22 +105,24 @@ class Skirt(dict):
         dots = bytearray(wide * high)
         cx, top, deep = MIDDLE - self.left, self.top - self.up, self.hem - self.top
         # The dark in among the boughs, so that nothing shows through between two of them.
-        for y in range(round(top), round(top + deep) - 1):
+        for y in range(round(top), round(top + deep - self.thin * 3) - 1):
             t = max(0, (y - top) / deep)
-            half = self.root + (self.half - self.root) * t ** .9 - (2.2 if self.layer else .4)
-            for x in range(round(cx - half + lean * t * t * .8), round(cx + half + lean * t * t * .8)) if t > .15 or not self.layer else ():
+            half = self.root + (self.half - self.root) * t ** .9 - (2.2 + self.thin if self.layer else .4)
+            weather = half * (1 - self.flag * t)
+            for x in range(round(cx - weather + lean * t * t * .8), round(cx + half + lean * t * t * .8)) if t > .15 or not self.layer else ():
                 dots[y * wide + x] = 1 + STEP // 2
-        for out, longer, tone, spray in self.boughs:
-            self._bough(dots, cx, top, deep, lean, out, longer, tone, spray)
+        for bough in self.boughs:
+            self._bough(dots, cx, top, deep, lean, *bough, BURNT if bough in self.burnt else 1)
         if not self.layer:                              # the leader, at the very top
             dots[(round(top) - 1) * wide + round(cx)] = 1 + 3 * STEP
         self[lean] = pic = pygame.image.frombuffer(dots, self.size, "P")
         return pic
 
-    def _bough(self, dots, cx, top, deep, lean, out, longer, tone, spray):
+    def _bough(self, dots, cx, top, deep, lean, out, longer, tone, spray, ink):
         lift = lean * (.42 * max(0, out) - .14 * max(0, -out))              # the lee side lifts, the weather side is pressed down
-        x0, x1 = cx + out * self.root, cx + out * self.half
-        y1 = top + deep - 1.2 + 2.6 * out * out + longer * min(1, deep / 9)
+        reach = self.half * (1 + self.flag * (out if out < 0 else out * .2))
+        x0, x1 = cx + out * self.root, cx + out * reach
+        y1 = top + deep - 1.2 + 2.6 * out * out + longer * (1 + self.thin) * min(1, deep / 9) + self.flag * min(0, out) * 5
         broad = min(2.9, 1.0 + self.half * .15) * (1 - abs(out) * .15)
         steps, wide, last = max(4, round((y1 - top) * 1.25)), self.size[0], TONES - 1
         shine = .35 + tone - out * .85 + (self.high - .4) * 1.1             # the crown is up in the light, the skirts below it aren't
@@ -104,24 +143,25 @@ class Skirt(dict):
                 elif t < .3:
                     light = min(light, .55 - out * .3)  # in the shade of the skirt above
                 tone = round(light * STEP)
-                dots[row + px] = 1 + (0 if tone < 0 else last if tone > last else tone)
+                dots[row + px] = ink + (0 if tone < 0 else last if tone > last else tone)
 
 
 class Pines:
-    """Pictures of the parts of pines, in their greens."""
+    """Pictures of the parts of one kind of pine, in its greens."""
 
-    def __init__(self):
-        self.skirts, self.banks, self.feet = {}, {}, {}
-        self.inks = [{hue: self._ink(greens, light) for hue, greens in GREENS.items()} for light in range(LIGHTS)]
+    def __init__(self, kind=PINE):
+        self.kind, self.skirts, self.banks, self.feet = kind, {}, {}, {}
+        self.inks = [{hue: self._ink(greens, light) for hue, greens in kind.greens.items()} for light in range(LIGHTS)]
 
-    @staticmethod
-    def _ink(greens, light):
+    def _ink(self, greens, light):
         ink = [CLEAR] * 256
-        for k in range(TONES):
-            tone = k / STEP
-            ink[1 + k] = _ramp(greens, tone + (light - 1) * .5 * min(1, tone / 2))      # what's in the shade stays there
+        dead = [_mix(a, b, .55) for a, b in zip(greens, self.kind.burnt or greens)]
+        for first, colours in ((1, greens), (BURNT, dead)):
+            for k in range(TONES):
+                tone = k / STEP
+                ink[first + k] = _ramp(colours, tone + (light - 1) * .5 * min(1, tone / 2))     # what's in the shade stays there
         for k in range(16):
-            ink[BARK + k] = _ramp(WOOD, k / 4)
+            ink[BARK + k] = _ramp(self.kind.wood, k / 4)
         return ink
 
     def pine(self, tiers, hue, seed):
@@ -130,7 +170,7 @@ class Pines:
         for layer in reversed(range(tiers + 1)):
             key = tiers, seed, layer
             if key not in self.skirts:
-                self.skirts[key] = Skirt(*key)
+                self.skirts[key] = Skirt(*key, self.kind)
             parts.append((self.skirts[key], self.banks.setdefault((key, hue), {})))
         return parts
 
@@ -250,18 +290,18 @@ class Grove:
         if self.wind.gusts[(at + self.wind.shift(now)) & self.wind.MASK] < .6:
             return None
         up = rng.uniform(.25, .9)                       # the higher, the nearer the trunk
-        return left + MIDDLE + rng.uniform(-1, 1) * 14 * (1 - up), foot, up * (foot - top), _ramp(GREENS[hue], rng.uniform(3.4, 5.4))
+        return left + MIDDLE + rng.uniform(-1, 1) * 14 * (1 - up), foot, up * (foot - top), _ramp(self.pines.kind.greens[hue], rng.uniform(3.4, 5.4))
 
     def _pose(self, shift):
         """Every tree in view as it stands: (picture, x, y) for each of its parts, back to front."""
         trunk, boughs, mask, strength = self.trunk, self.boughs, self.wind.MASK, self.wind.strength
-        grow, shown = self.pines.grow, []
+        grow, stoop, shown = self.pines.grow, self.pines.kind.stoop, []
         if strength != self.strength:
             self._blow(strength)
         poses = self.poses
         for foot, left, top, hue, at, base, parts in self.near:
             shown.append((base, left, foot - 16))
-            over = .06 + trunk[(at + shift) & mask] * strength
+            over = stoop + trunk[(at + shift) & mask] * strength
             for skirt, bank, x, y, give, own in parts:
                 pose = poses[boughs[(own + shift) & mask]]
                 shown.append((bank.get(pose) or grow(skirt, bank, hue, *pose), int(x + over * give + .5), y))
@@ -287,3 +327,35 @@ class Grove:
         sheet.blits([(picture, (x - left, y - top)) for picture, x, y in self.shown], False)
         if self.gloom:
             sheet.blit(self.gloom, (0, 0), (left, top, w, h), pygame.BLEND_RGB_MULT)
+
+
+class Lone:
+    """A tree that stands by itself on a street, with people going by before it and behind. Its picture goes on the canvas among
+    everything else there: canvas.create_image(..., image=lone.picture), its top left corner at lone.left, lone.top."""
+
+    def __init__(self, canvas, tree, wind, pines, dot):
+        self.grove = Grove([tree], wind, pines)
+        self.grove.near = self.grove.trees
+        foot, left, tiers, *_ = tree
+        self.left, self.top = left - 12, foot - tiers * 16 - 6
+        size = WIDE + 32, tiers * 16 + 8
+        self.picture = Sheet(canvas, pygame.Surface(size, 0, 32), dot, pygame.Surface(size, 0, 32))
+        self.stands = None
+
+    def paint(self, now, light):
+        """As it stands at this moment. light(surface, left, top) puts it in the same light as the country round it."""
+        grove, picture = self.grove, self.picture
+        stands = grove._pose(grove.wind.shift(now))
+        surface = picture.surface
+        surface.fill(CLEAR)
+        surface.blits([(part, (x - self.left, y - self.top)) for part, x, y in stands], False)
+        if stands != self.stands:
+            self.stands = stands
+            self.holes = pygame.mask.from_threshold(surface, CLEAR, (1, 1, 1, 255))
+            self.holes.to_surface(picture.mask, setcolor=(255, 255, 255), unsetcolor=(0, 0, 0))
+        light(surface, self.left, self.top)
+        self.holes.to_surface(surface, setcolor=(0, 0, 0), unsetcolor=None)
+        picture.changed()
+
+    def close(self):
+        self.picture.close()

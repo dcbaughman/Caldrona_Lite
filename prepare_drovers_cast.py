@@ -313,7 +313,7 @@ def main():
     for path, picture in pieces().items():
         pygame.image.save(picture, str(path))
     dregs.build(BATTLE, ("burr", "rustler"))
-    cast.build(FIELD, ("rustler0", "rustler1", "drover"))
+    cast.build(FIELD, ("rustler0", "rustler1", "drover", "pim", "midge"))
 
 
 if __name__ == "__main__":

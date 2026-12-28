@@ -18,6 +18,9 @@ to the other. The mountain is on the right hand the whole way: Retri's home is t
 - `harrow-asleep-<0, 1>.png`: Harrow round the stone, breathing. `harrow-warm-<0, 1>.png`: Harrow by the lit beacon.
 - `beast-<animal>.png`: an animal waiting on the road: four beats of it facing right, and the same facing left.
 
+Cobb's field poses come from `prepare_field_cast.py`. His portrait is in the bottom right of
+`assets/portraits/road-cast.png`, exported by `prepare_drovers_faces.py`.
+
 ## Standing in
 
 These are recolors, so that the road can be played. They are waiting for pictures of their own. Put one in under the same
@@ -25,6 +28,5 @@ name and take the old one out of `prepare_mill_road.py`, so that nobody paints o
 
 | Who | Pictures | Now |
 | --- | --- | --- |
-| Cobb, the trader | `assets/field-cast/cobb.png` (144x96, 16x24 a pose), and `assets/portraits/cast/cobb.png` (128x128) for a portrait | Merren in teal, and no portrait |
 | Harrow, the beast in the hollow | `assets/battle/harrow.png`, `harrow-prowl.png`, `assets/portraits/cast/harrow-22.png`, and the four `harrow-*` here | The Ashmane Wolf in grey |
 | Thistle and Chaff Hornet, Sorrel Wolf, Hedge Howler, Bracken and Millstone Ram | `assets/battle/<name>.png` and its strip, `assets/portraits/cast/<name>-22.png`, `beast-<name>.png` here | The fields' hornet, wolf and ram |

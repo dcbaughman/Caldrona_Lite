@@ -48,11 +48,14 @@ built from the same posts.
 
 ## Living grass
 
-The grass that moves in the Sunrest fields, on the Mill Road and on the Drovers' Road is not a picture. `living_grass.py` grows every tuft by
+The grass that moves in the Sunrest fields, on the Mill Road, in Windehus and on the Drovers' Road is not a picture. `living_grass.py` grows every tuft by
 rule on the green parts of the painted ground, and bends it in the wind and round people's legs. `field_grass.py` says where
 it is long: by the `"` tiles of the Mill Road's map, and in drifts out in the open in the fields and on the moor. The moor has its own: thin
-and cold, with sprigs of heather standing on the painted cushions of it, and bog cotton for daisies. Repaint the ground, the river
+and cold, with sprigs of heather standing on the painted cushions of it, and bog cotton for daisies. Windehus has a lawn, with daisies
+and flower beds. How hard the wind blows in each, and how fast a gust goes by, is in `WEATHER` there: open country has all of it and
+the town less than half, and close to a wood or a wall there is less again (`lee`). Repaint the ground, the river
 or the woods and the grass follows them; there is nothing to generate again. The pines round the fields and along the
-Mill Road are grown the same way and stand in the same wind (`living_trees.py`; where they stand is in `pines.txt`, in `assets/woods` and
-`assets/mill-road`). `python grass_lab.py` opens a small meadow to
+Mill Road are grown the same way and stand in the same wind (`living_trees.py`; where they stand is in `pines.txt`, in `assets/woods`,
+`assets/mill-road`, `assets/town` and `assets/drovers`). The Drovers' Road has its own kind of them, grey and bent by the weather, and
+Windehus a deep green one, upright and full. `python grass_lab.py` opens a small meadow to
 try changes in. Where it can't be drawn (it needs Windows and pygame), the game uses the breeze in `grass_wind.py`.
