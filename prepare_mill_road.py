@@ -3,6 +3,7 @@
     python prepare_mill_road.py             the whole of it, in about half a minute
     python prepare_mill_road.py props       only what stands on it
     python prepare_mill_road.py foes        only its animals (assets/battle, and the one asleep in the hollow)
+    python prepare_mill_road.py sounds      only the notes its lamps catch with (assets/audio)
 
     ground.png          the country at native size: the fields' own meadow carried on north, the same dirt road, the mountain
                         on the east of it with its great ledges and its snow, tall grass, walled hay and ploughland
@@ -17,7 +18,7 @@ prepare_woods.py, prepare_river.py, and prepare_drovers.py for the walls and the
 with other coats on, and are standing in for whatever is drawn for this country later.
 """
 from concurrent.futures import ProcessPoolExecutor
-from math import asin, cos, hypot, pi, sin
+from math import asin, cos, exp, hypot, pi, sin
 from pathlib import Path
 from types import SimpleNamespace
 import json
@@ -30,6 +31,7 @@ import prepare_drovers as PD
 import prepare_meadow as ME
 import prepare_mountain as PM
 import prepare_round as PR
+import prepare_story_items as I
 import prepare_town_tiles as T
 import prepare_woods as PW
 
@@ -45,6 +47,7 @@ GRASS = ((48, 60, 26), (74, 86, 32), (108, 114, 42), (146, 142, 58), (184, 170, 
 SLATE = ((38, 36, 48), (54, 50, 64), (74, 68, 82), (98, 90, 102), (128, 118, 126))
 STONE_LIGHT = ((26, 58, 96), (44, 104, 150), (88, 164, 204), (160, 216, 236), (232, 250, 255))
 LAMPLIGHT = ((122, 58, 28), (206, 104, 34), (244, 164, 62), (255, 216, 124), (255, 244, 204))
+STONELIGHT = ((30, 78, 128), (52, 126, 178), (96, 180, 220), (170, 226, 244), (238, 252, 255))      # and the same off the beacon
 DARK_GLASS = ((26, 30, 40), (38, 46, 58), (54, 66, 78), (92, 112, 122))
 SNOW = ((150, 162, 186), (188, 200, 218), (222, 230, 240), (244, 248, 252))
 
@@ -355,8 +358,9 @@ def light(w, h, colour, strong):
     return s
 
 
-def lamp(frame=None):
-    """A road lamp: an oak post in a stone foot, and a lantern on it no wider than whoever lights it."""
+def lamp(frame=None, inks=LAMPLIGHT):
+    """A road lamp: an oak post in a stone foot, and a lantern on it no wider than whoever lights it. It burns gold if somebody
+    has filled it, and blue if it only has its light off the beacon."""
     s = surface(16, 34)
     for x in range(3, 15):
         for y in (31, 32, 33):
@@ -380,7 +384,7 @@ def lamp(frame=None):
             elif frame is None:
                 c = ramp(DARK_GLASS, 2.2 - (x - 6) * .3 - (y - 8) * .08 + (x + y == 16) * 1.4)
             else:
-                c = ramp(LAMPLIGHT, 4.3 - hypot((x - 8 - sway) * 1.25, (y - 11.6 - (frame % 3) * .3) * .75) * 1.15)
+                c = ramp(inks, 4.3 - hypot((x - 8 - sway) * 1.25, (y - 11.6 - (frame % 3) * .3) * .75) * 1.15)
             put(s, x, y, (*c, 255))
     T.soft_outline(s, (58, 50, 54))
     return s
@@ -448,6 +452,76 @@ def shard():
     return s
 
 
+def print_(way):
+    """Where one of Harrow's feet has been: a pad and four toes, pressed into the ground. way: the way he was going."""
+    turn = {"up": lambda x, y: (x, y), "left": lambda x, y: (-y, x), "down": lambda x, y: (-x, -y), "right": lambda x, y: (y, -x)}[way]
+    s = surface(11, 11)
+    for v in range(11):
+        for u in range(11):
+            x, y = turn(u - 5, v - 5)
+            pad = hypot(x / 2.7, (y - 1.6) / 2.1)
+            toe = min(hypot((x - tx) / 1.15, (y - ty) / 1.35) for tx, ty in ((-3.6, -1.4), (-1.4, -3.4), (1.4, -3.4), (3.6, -1.4)))
+            if min(pad, toe) <= 1:
+                s.set_at((u, v), (40, 30, 26, 205 if pad <= .75 or toe <= .6 else 160))
+    for v in range(1, 11):                                                    # the lip the light catches, on the far side of it
+        for u in range(1, 11):
+            if not s.get_at((u, v))[3] and s.get_at((u - 1, v - 1))[3] >= 96 and s.get_at((u - 1, v - 1))[0] == 40:
+                s.set_at((u, v), (232, 214, 168, 84))
+    return s
+
+
+def cobbs_cart():
+    """Cobb's cart, once it has its other wheel back: what he sells stands along the inside of it."""
+    s, load = surface(44, 42), lambda x, name, y: s.blit(from_town(name), (x, y))
+    load(4, "crate", 6)
+    load(26, "sacks", 5)
+    load(16, "barrel", 6)
+    s.blit(PD.cart(broken=True, wheels=(12, 30)), (0, 10))
+    return s
+
+
+def bare_wagon():
+    """The one that was lost, down on its belly, with the last of its wheels gone back up the road."""
+    s = surface(44, 32)
+    s.blit(pygame.transform.flip(PD.cart(broken=True, wheels=()), True, False), (0, 5))
+    return s
+
+
+def glass_icon():
+    """What the mill gives for all ten: the chip out of the first of the lamps, in its brass claw, on a cord."""
+    s, brass = I.blank(), ((74, 48, 30), (124, 84, 40), (176, 128, 58), (222, 178, 92), (250, 226, 156))
+    for i in range(90):                                                       # the cord it hangs by
+        t = i / 89 * 2 * pi
+        s.set_at((round(15.5 + 6.5 * sin(t)), round(8 - 5.4 * cos(t))), ((150, 104, 66, 255), (104, 66, 46, 255))[i // 4 % 2])
+    for y in range(12, 30):
+        half = min((y - 11) * 1.15, (30 - y) * .9, 6.2)
+        for x in range(32):
+            if abs(x + .5 - 16) <= half:
+                facet = 1.1 if x < 13 else 0 if x < 18 else -1
+                s.set_at((x, y), (*ramp(STONE_LIGHT, 2.7 + facet - (y - 20) * .07 + (12 <= x <= 13 and 16 < y < 23) * 1.2), 255))
+    for y in range(11, 15):                                                   # the claw: a cap, and an arm down either side
+        for x in range(12 - (y > 12), 20 + (y > 12)):
+            s.set_at((x, y), (*ramp(brass, 3.6 - (x - 11) * .28 - (y - 11) * .3), 255))
+    for y in range(15, 22):
+        for x in (9 + (y < 17), 10 + (y < 17), 21 - (y < 17), 22 - (y < 17)):
+            s.set_at((x, y), (*ramp(brass, 3.2 - (x > 16) * 1.4 - (y - 15) * .1), 255))
+    return I.outline(s)
+
+
+def sounds():
+    """What a lamp catches with: ten notes going up, one for each that is lit. They are the notes of the drowned bells of
+    Velakanta (prepare_city.py) and the ones between; and the beacon, which has all of them in it."""
+    from prepare_gates import write
+    audio = ASSETS / "audio"
+    notes = (293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.26, 739.99, 880.0, 987.77)
+    glass = ((1, .5, 2.6), (2, .16, 3.8), (3.01, .10, 6), (5.4, .05, 12))
+    chime = lambda note, t: sum(loud * exp(-t * fall) * sin(2 * pi * note * ratio * t) for ratio, loud, fall in glass) * min(1, t * 180)
+    for n, note in enumerate(notes):
+        write(audio / f"lamp-{n}.wav", 1.6, lambda t, note=note: chime(note, t) * min(1, (1.6 - t) * 5))
+    low = lambda t: (sin(2 * pi * 146.83 * t) * .30 + sin(2 * pi * 220 * t) * .16 + sin(2 * pi * 293.66 * t) * .12) * min(1, t / .5) * min(1, max(0, 3.4 - t) / 1.6)
+    write(audio / "beacon-wakes.wav", 3.4, lambda t: low(t) + sum(chime(note, t - at) * .42 for at, note in ((.12, 293.66), (.2, 440.0), (.28, 739.99)) if t > at))
+
+
 def from_town(name):
     """A piece off the streets of Windehus."""
     boxes = json.loads((ASSETS / "town" / "tileset.json").read_text())
@@ -458,7 +532,9 @@ def pieces():
     cart = lambda name: pygame.image.load(str(ASSETS / "drovers" / f"{name}.png")).convert_alpha()
     return {"beacon": beacon(False), "beacon-lit": beacon(True), "beacon-light": light(190, 150, (120, 200, 240), 96),
             "lamp": lamp(), **{f"lamp-{n}": lamp(n) for n in range(6)}, "lamp-light": light(92, 66, (255, 186, 84), 92),
+            **{f"lamp-blue-{n}": lamp(n, STONELIGHT) for n in range(6)}, "lamp-light-blue": light(92, 66, (120, 200, 240), 84),
             "stone-light": light(86, 60, (110, 196, 240), 110), "watchtower": watchtower(), "shard": shard(),
+            **{f"print-{way}": print_(way) for way in ("up", "left", "down", "right")}, "cart-mended": cobbs_cart(), "wagon-bare": bare_wagon(),
             "cart": cart("cart-broken"), "wagon": pygame.transform.flip(cart("cart-broken"), True, False),
             "west-gate": PD.fence_side(24), "hedge": from_town("hedge-solo"),
             **{f"stair-gate-{n}": from_town(f"yard-gate-{n}") for n in range(4)},
@@ -485,15 +561,16 @@ def by_light(inks, value, low=.12, high=.85):
     return ramp(inks, (value - low) / (high - low) * (len(inks) - 1))
 
 
-def wolf(coat, mane, eyes=None):
-    """The mane and the tail are the red of it, and the rest is coat."""
+def wolf(coat, mane, dark=(.09, .1, .55), pale=(.14, .66)):
+    """The mane and the tail are the red of it, and the rest is coat. dark, pale: how light its edge is, and each of those from
+    end to end, in the picture it is cut from."""
     def change(r, g, b):
         v = bright(r, g, b)
-        if v < .09 or v > .8:                               # its edge, and its teeth
+        if v < dark[0] or v > .8:                           # its edge, and its teeth
             return None
         if r > b + 40:
-            return by_light(mane, v, .14, .66)
-        return by_light(coat, v, .1, .55)
+            return by_light(mane, v, *pale)
+        return by_light(coat, v, *dark[1:])
     return change
 
 
@@ -521,8 +598,9 @@ SORREL = wolf(((40, 26, 30), (74, 46, 42), (112, 72, 54), (150, 104, 74), (190, 
               ((78, 34, 22), (134, 62, 30), (186, 100, 44), (222, 148, 74), (244, 196, 124)))
 HOWLER = wolf(((26, 28, 38), (46, 48, 60), (70, 72, 84), (102, 102, 110), (140, 138, 140)),
               ((92, 70, 38), (142, 110, 54), (188, 154, 78), (222, 194, 116), (244, 226, 166)))
-GRIZZLED = wolf(((34, 34, 44), (62, 62, 74), (96, 94, 104), (136, 132, 136), (182, 176, 172)),
-                ((104, 76, 40), (158, 122, 62), (204, 168, 92), (232, 206, 136), (250, 236, 188)))
+# Harrow is grey, all of him, and has gone white along the top. He is cut from a bigger picture than the others, and a darker one.
+GRIZZLED = wolf(((34, 36, 48), (60, 64, 78), (90, 96, 110), (126, 132, 146), (168, 174, 184)),
+                ((62, 66, 82), (102, 110, 126), (146, 154, 168), (190, 198, 208), (232, 238, 242)), (.05, .06, .36), (.1, .5))
 BRACKEN = ram(((52, 30, 26), (92, 52, 36), (134, 80, 48), (172, 114, 68), (212, 160, 106), (236, 200, 152)),
               ((88, 74, 58), (146, 128, 100), (200, 184, 150), (236, 226, 200)))
 MILLSTONE = ram(((34, 38, 50), (62, 68, 82), (94, 102, 116), (130, 138, 150), (170, 178, 186), (212, 218, 222)),
@@ -546,22 +624,29 @@ def foes():
 
 
 def asleep(breath, stone=False):
-    """Harrow lying down, with the grass he has pushed up in front of him. breath: 0 or 1 px of it. stone: he is curled round it."""
-    body = dyed(pygame.image.load(str(BATTLE / "ashmane-wolf-wild.png")).convert_alpha(), GRIZZLED)
-    w, h = 50, 31
+    """Harrow lying down, with the grass he has pushed up in front of him. breath: 0 or 1 px of it. stone: he is curled round it,
+    and has been for weeks: there are things growing on him."""
+    body = dyed(pygame.image.load(str(BATTLE / "ashmane-wolf.png")).convert_alpha(), GRIZZLED)
+    w, h = 66, 40
     s = surface(w, h)
-    s.blit(body, (2, 3 - breath), (0, 0, 46, 24 + breath))                     # his legs are under him
+    s.blit(body, (3, 6 - breath), (0, 4, 60, 28 + breath))                     # his legs are under him
     if stone:
-        s.blit(shard(), (24, 17))
+        s.blit(shard(), (33, 25))
+        for x, y, tall in ((23, 16, 5), (25, 15, 6), (27, 15, 4), (40, 11, 5), (42, 12, 4), (11, 19, 4)):
+            for k in range(tall):
+                put(s, x + (k > 2) * (1 if x % 2 else -1), y - k - breath, (*ramp(GRASS, 1.2 + k * .7), 255))
+        for x, y in ((26, 9), (41, 7)):                                        # a daisy, and another
+            for dx, dy, ink in ((0, 0, (240, 196, 72)), (-1, 0, SNOW[3]), (1, 0, SNOW[3]), (0, -1, SNOW[3]), (0, 1, SNOW[1])):
+                put(s, x + dx, y + dy - breath, (*ink, 255))
     for i in range(0, w, 2):
-        lean, tall = (noise(i, 1, 861) - .5) * 4, 5 + int(noise(i, 2, 861) * 4) + int(abs(i - w / 2) * .06) - 2 * (stone and 22 < i < 36)
+        lean, tall = (noise(i, 1, 861) - .5) * 4, 7 + int(noise(i, 2, 861) * 4) + int(abs(i - w / 2) * .06) - 3 * (stone and 31 < i < 46)
         for k in range(tall):
             x, y = round(i + lean * (k / tall) ** 2), h - 1 - k
             put(s, x, y, (*ramp(GRASS, .4 + k / tall * 3 + noise(i, 3, 861)), 255))
     return s
 
 
-FIELD_BEASTS = {"sorrel-wolf": "prowl", "thistle-hornet": "wings", "millstone-ram": "stride", "hedge-howler": "prowl"}
+FIELD_BEASTS = {"sorrel-wolf": "prowl", "thistle-hornet": "wings", "millstone-ram": "stride", "hedge-howler": "prowl", "harrow": "prowl"}
 
 
 def in_the_field(name, tail, animals):
@@ -594,10 +679,13 @@ def main(what=""):
     OUT.mkdir(parents=True, exist_ok=True)
     if not what:
         paint()
-    if what != "foes":
+    if what in ("", "sounds"):
+        sounds()
+    if what in ("", "props"):
         for name, picture in pieces().items():
             pygame.image.save(picture, str(OUT / f"{name}.png"))
-    if what != "props":
+        pygame.image.save(glass_icon(), str(ASSETS / "items" / "accessories" / "lamplighters_glass.png"))
+    if what in ("", "foes"):
         animals = foes()
         for name, picture in animals.items():
             pygame.image.save(picture, str(BATTLE / f"{name}.png"))

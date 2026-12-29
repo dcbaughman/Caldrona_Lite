@@ -269,14 +269,22 @@ this is where the lamps are. The road goes by everything but three set fights; t
 - **Wild Grass**, the lower land, has foes of level 6 to 8, and **Mill Country**, the upper one, 9 to 11. Each kind does
   one thing that can be seen coming (`battle.MillBattle`): a ram lowers its head at somebody, who should guard; a wolf goes
   for the most hurt; a howler calls a friend, once.
-- **Ten road lamps** to light in passing. The mill pays 25 gold for each after the reunion, and 100 for the beacon.
+- **Ten road lamps** to light in passing. One lit by hand burns gold, keeps its own stretch of road safe and sounds a note
+  higher than the last. The mill pays 25 gold for each of those after the reunion, 100 for the beacon, and has the
+  Lamplighter's Glass for all ten (half as many random fights for whoever wears it).
 - **Cobb**, on top of a cart with a wheel off, halfway. Supplies after that, and the save sphere is next to it. The other
-  cart is in the south-west corner. With its goods back, Brisa sells two more things in Windehus (`arms.OFF_THE_WAGON`).
-- **The beacon** wants its stone. Whoever wrote on **the old watch**, over the bridge, knew where it went: up to **the
-  hollow**, where Harrow is asleep round it (`battle.HarrowBattle`, about level 9). Lit, it lights the rest of the lamps,
-  nothing comes near the road any more, and there is a key behind the glass for **the old stair**, 30 tiles shorter.
+  cart is in the south-west corner. Its last wheel mends his, his prices come down by a fifth, and with its goods back Brisa
+  sells two more things in Windehus (`arms.OFF_THE_WAGON`).
+- **The beacon** wants its stone. The prints go from it to **the hollow**, where Harrow is asleep round it
+  (`battle.HarrowBattle`, about level 9), and whoever wrote on **the old watch**, over the bridge, had seen that before. Lit,
+  it wakes the rest of the lamps blue, nothing comes near the road any more, a drawer in its foot has the key to **the old
+  stair**, 30 tiles shorter, and Harrow comes down to lie by it: the party can rest against him.
+- **The river** is brown, here and in the fields, until the Old Waterway has been put right (`field_grass.MURK`).
+- From level 18 on, nothing that is waiting here stays to fight, Harrow included.
 - **The west road** is Retri's way home, four days round the ridge. It is the end of the cave he came in by that fell in.
   The Sunrest end is open.
+
+[docs/Quest-logic.md](docs/Quest-logic.md) has why each of these is there, and what any new quest should be able to answer.
 
 Korward's map (M) shows all of it and where the party is. `prepare_mill_road.py` paints the country and recolors its
 animals; `assets/mill-road/ART.md` says which pictures are standing in for ones still to come.
@@ -521,6 +529,25 @@ The title menu reuses the main Caldrona title, copied byte-for-byte from https:/
 - assets/audio/gold.mp3 — encoded at 128 kbps from assets/music/gold.wav (title theme, about 150 seconds, looped)
 
 The bundled VT323 and Press Start 2P fonts are from Google Fonts, with their SIL Open Font Licenses in fonts/. This project has its own local Git repository, separate from the full game in PycharmProjects/Ipi.
+
+### Tabulae
+
+**Tabulae**, in the menu, is the book of every creature met so far: one stone tablet each, a page to a place, 45 of them on
+eight pages. Up and Down go through the creatures, Left and Right (or L1 and R1) through the places.
+
+- **Met once**, a creature shows its picture, its level and HP, what it is weak to, resists and shrugs off, and a line about
+  it. That is what the fight itself shows, kept for before the next one.
+- **Beaten once**, its tablet is written: somebody in the party adds a line, and the page after the fight says *TABULAE +1*.
+- **What it leaves** starts as ?? and is filled in as the party comes by it, off the ground or out of its pocket.
+- **A page with every tablet written** can be read over, once, for RP for everybody aboard: 4 on the first page, 14 on the
+  last. The menu puts *+RP* beside the book while one is waiting.
+- Nobody met yet is a dark shape and ??, and a place nobody has been to doesn't give its name.
+- **Nothing can be missed.** A creature the story has left behind is written up in full from what people say, and a journey
+  saved before there was a book starts with the places it has been through written from memory.
+
+`tabulae.py` is the book and its record (`cave_story["tabulae"]`), `tabulae_notes.py` has the pages and every word on them, and
+`prepare_tabulae.py` paints the stone. Whoever adds a foe to `battle.ENEMY_ROSTER` adds it to `tabulae_notes.py`; `test_tabulae.py`
+asks after it.
 
 ### Saving and continuing
 

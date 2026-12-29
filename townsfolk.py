@@ -209,6 +209,8 @@ FROM_THE_ROAD = {
                             "I nearly waved. I needed that hand.")),
     "cheesemonger": ("beacon", ("My aunt walked up from Sunrest last night, after dark, by herself. She says she whistled the whole way.",)),
     "quest_giver": ("beacon", ("Road lamps, ten. Beacon, one.", "I hadn't even written it down yet. I'm writing it down now, so that I can cross it off.")),
+    "greengrocer": ("goods", ("There's a mule in my carrots. It came up the road by itself, with half a harness on.",
+                              "If it's Cobb's, Cobb owes me for carrots.")),
     "shopkeeper_f": ("goods", ("Cobb's iron came up on the mill's cart. Four breastplates, and every one of them smells of cheese.",
                                "It's good iron, though. Have a look.")),
 }

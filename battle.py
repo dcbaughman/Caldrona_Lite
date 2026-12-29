@@ -37,7 +37,7 @@ from elements import (COLORS, ELEMENTS, MOVE_ELEMENTS, OLD_WORDS, Badge, attack_
                       weapon_element)
 from abilities import RESEARCH_FX, frame_index, learned_abilities, lesson_variant, strike_variant
 from arrow_fx import FLIGHT_MS, TAG as BOW_SHOT_TAG, draw_shot
-from loot import PROFILES, guarantee_analects, loot_name, roll_kill, roll_steal
+from loot import ANALECT_GUARANTEES, PROFILES, guarantee_analects, loot_name, roll_kill, roll_steal
 from research import Lesson, record_observation
 from item_slots import draw_item_slot
 from items import supply_icon
@@ -134,11 +134,12 @@ class EncounterMeter:
     def reset(self):
         self.steps_left = self.safe_steps
 
-    def step(self, chance=None):
+    def step(self, chance=None, kept_off=False):
+        """Whether something comes on this step. kept_off: they are wearing what keeps half of it away."""
         if self.steps_left:
             self.steps_left -= 1
             return False
-        if self.rng.random() < (self.chance if chance is None else chance):
+        if self.rng.random() < (self.chance if chance is None else chance) * (.5 if kept_off else 1):
             self.reset()
             return True
         return False
@@ -526,6 +527,8 @@ class BattleModel(KitMixin):
         self.loot_rng = loot_rng if loot_rng is not None else random.Random()
         self.drops = Counter()
         self.stolen = Counter()
+        self.spoils = {}                 # {a foe's name: everything that has come off it in this fight}
+        self.new_tablets = set()         # whoever would be a first for Tabulae (tabulae.meet)
         self.rolled_kills = set()
         self.steal_attempts = set()
         self.owned_analects = {}
@@ -774,10 +777,15 @@ class BattleModel(KitMixin):
         for index, (foe, hp) in enumerate(zip(self.enemies, self.health)):
             if hp == 0 and index not in self.rolled_kills and foe.loot is not None:
                 self.rolled_kills.add(index)
-                self.drops.update(roll_kill(foe.loot, self.loot_rng))
+                left = roll_kill(foe.loot, self.loot_rng)
+                self.drops.update(left)
+                self.spoils.setdefault(foe.name, set()).update(left)
                 killed.append(foe.name)
         if killed:
+            before = set(self.drops)
             guarantee_analects(self.drops, killed, getattr(self, "owned_analects", {}))
+            for name in killed:
+                self.spoils[name] |= {item for item in set(self.drops) - before if name in ANALECT_GUARANTEES.get(item, ())}
 
     def _hit_target(self, damage, physical=False, element=None, *, include_mark=True, can_crit=False):
         if include_mark:damage = self.kit_outgoing(damage, physical)
@@ -1299,6 +1307,7 @@ class BattleModel(KitMixin):
             enhanced = worn_id(member, "weapon") == "pickpocket_dirk"
             take = roll_steal(self.enemy.loot, self.loot_rng, enhanced)
             self.stolen.update(take)
+            self.spoils.setdefault(self.enemy.name, set()).update(take)
             gains = ", ".join(item_gain_text(loot_name(key), count) for key, count in take.items())
             self.message = f"Stole {gains}." if gains else "Steal missed."
         if ability.id in PLAYER_AILMENTS and self.damage > 0:
@@ -4747,6 +4756,10 @@ class BattleScene:
         if self.level_pages and not self.loot_pages:
             footer = "ENTER / CROSS TO VIEW STAT GAINS"
         text(65, 483, footer, 25)
+        new = {foe.name for foe in m.enemies if foe.name in m.new_tablets}
+        if new:
+            c.create_text(895, 483, text=f"TABULAE  +{len(new)}", anchor="e", fill="#ffe48a", font=self.font(19),
+                          tags=(self.TAG, "battle_tabulae"))
 
     def _prepare_loot_pages(self):
         model = self.model

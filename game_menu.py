@@ -46,10 +46,11 @@ EQUIP_ROWS = 6
 EQUIP_SCROLL_X = 905
 EQUIP_MEMBER_X = (358, 602)
 MENU_ROW_TOP = 82
-MENU_ROW_STEP = 34
+MENU_ROW_STEP = 31
 CONFIGURATION_PAGE = 5
 ENCOUNTER_ROW = (314, 148, 904, 202)
 CRESCENDO_PAGE = 9
+TABULAE_ROW = 10
 CRESCENDO_ROW_TOP = 174
 CRESCENDO_ROW_STEP = 55
 
@@ -67,6 +68,7 @@ class GameMenu:
         ("Load", "No saved cavern journey exists yet."),
         ("Sync", "Every stone found so far, and what each one makes of people."),
         ("Crescendo", "Choose a finishing move for each party member."),
+        ("Tabulae", "Every creature met so far, and what each one minds and leaves."),
         ("Title Screen", "Leave the cavern and return to the title screen."),
     )
 
@@ -95,6 +97,7 @@ class GameMenu:
         self.story_inventory = lambda: {}                          # {name: what the menu says about it}
         self.use_story = lambda name: False                        # the few that can be used from here. True if it was
         self.use_item = lambda name, member: "Item unavailable."
+        self.tabulae_waiting = lambda: False                       # a page of Tabulae is ready to be read over
         self.gear_inventory = lambda: {}
         self.gear_changed = lambda member: None
         self.random_encounters_enabled = lambda: True
@@ -161,6 +164,8 @@ class GameMenu:
             return "tome"
         if self.detail is None and self.selection == 8:
             return "sync"
+        if self.detail is None and self.selection == TABULAE_ROW:
+            return "tabulae"
         if self.detail == 2:
             self._equip_activate()
             self.draw()
@@ -366,6 +371,7 @@ class GameMenu:
                 self._change_crescendo_member(-1 if x <= 352 else 1)
                 self.draw()
             elif self.roster() and 315 <= x <= 905:
+                member = self.roster()[self.member_index]
                 row = round((y - CRESCENDO_ROW_TOP) / CRESCENDO_ROW_STEP)
                 if 0 <= row < len(choices_for(member)) and abs(y - CRESCENDO_ROW_TOP - row * CRESCENDO_ROW_STEP) <= 22:
                     self.crescendo_index = row
@@ -446,7 +452,7 @@ class GameMenu:
             return None
         if 42 <= x <= 274:
             index = round((y - MENU_ROW_TOP) / MENU_ROW_STEP)
-            if 0 <= index < len(self.OPTIONS) and abs(y - (MENU_ROW_TOP + index * MENU_ROW_STEP)) <= 16:
+            if 0 <= index < len(self.OPTIONS) and abs(y - (MENU_ROW_TOP + index * MENU_ROW_STEP)) <= 15:
                 self.selection = index
                 return self.activate()
         return None
@@ -769,6 +775,8 @@ class GameMenu:
             c.create_text(76, y, text=label, anchor="w",
                           fill="#ffe37e" if active else "#f4f5f3",
                           font=self.font(23, active), tags=tag)
+            if index == TABULAE_ROW and self.tabulae_waiting():
+                c.create_text(254, y, text="+RP", anchor="e", fill="#ffe37e", font=self.font(15), tags=(tag, "tabulae_waiting"))
 
         if self.detail is None and len(self.party_names()) > 1:
             names = self.party_names()

@@ -1175,8 +1175,8 @@ def fence_side(tall):
     return s
 
 
-def cart(broken=False):
-    """A two-wheeled Dreg cart, with straw in it."""
+def cart(broken=False, wheels=None):
+    """A two-wheeled Dreg cart, with straw in it. broken: it has one, and no straw. wheels: where the middle of each it has is."""
     s = surface(44, 32)
     T.ground_shadow(s, 23, 29, 19, 2.2)
     for y in range(12, 22):
@@ -1187,7 +1187,7 @@ def cart(broken=False):
     for x in range(36, 43):
         put(s, x, 21 + (x - 36) // 2, (*TIMBER[2], 255))
         put(s, x, 22 + (x - 36) // 2, (*TIMBER[1], 255))
-    for cx in ((12, 30) if not broken else (12,)):
+    for cx in wheels if wheels is not None else (12, 30) if not broken else (12,):
         for y in range(16, 31):
             for x in range(cx - 8, cx + 8):
                 d = hypot(x + .5 - cx, y + .5 - 23)

@@ -181,6 +181,7 @@ class Mover:
     def __init__(self, item, x, y, look, way="down"):
         self.item, self.x, self.y, self.look, self.way = item, x, y, look, way
         self.shown, self.running, self.lift = True, False, 0
+        self.stands = 0                                       # px its feet are below where a person's would be, if it is bigger
         self.picture = None
 
     def along(self, points, p):

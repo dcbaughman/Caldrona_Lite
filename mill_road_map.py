@@ -30,8 +30,8 @@ MAP = (
     'BBBBBBBBBBBBBBBB...."""""..wwwwwwwwwww......=..wwwwwwwwwwBBBBBBBBBBBBBBBBBBB',
     'BBBBBo.......BBB...""""""".wpppppppppw......=..whhhhhhhhw.FFFBBBBBBBBBBBBBBB',
     'BBBBB........BBB.."""""""""wpppppppppw......=..whHHhhhhhw.FFFBBBBBBBBBBBBBBB',
-    'BBBBB...nn...BBB.."""""""""wppppppppp.......=...hhhhhHHhw.FFFBBBBBBBBBBBBBBB',
-    'BBBBB...nn...BBB.."""""""""wppppppppp.......=...hhhhhhhhw.~~~BBBBBBBBBBBBBBB',
+    'BBBBB..nnnn..BBB.."""""""""wppppppppp.......=...hhhhhHHhw.FFFBBBBBBBBBBBBBBB',
+    'BBBBB..nnnn..BBB.."""""""""wppppppppp.......=...hhhhhhhhw.~~~BBBBBBBBBBBBBBB',
     'BBBBB........BBB...""""""".wpppppppppw......=..whhhhhhhhw.~~~BBBBBBBBBBBBBBB',
     'BBBBB........BBB.."""""""".wwww..wwwww.======..wwwwwwwwww.~~~BBBBBBBBBBBBBBB',
     'BBBBB........BBB."""""""".............l=..................~~~BBBBBBBBBBBBBBB',
@@ -125,7 +125,7 @@ STAIR_GATE = frozenset((x, max(y for _, y in STAIR)) for x in (31, 32))       # 
 WEST_GATE = next(iter(marks("G")))
 BEACON, CART, WAGON, TOWER = marks("A"), marks("c"), marks("W") | marks("x"), marks("R")
 BEAST = marks("n")
-BY_THE_LIGHT = frozenset({(39, 36), (40, 36), (41, 36)})       # and where he goes to sleep once the beacon burns
+BY_THE_LIGHT = box(39, 36, 42, 36)                             # and where he goes to sleep once the beacon burns
 TRADER = (29, 39)                       # beside the cart, once there is nothing round it
 CHESTS = {next(iter(marks("C"))): ("watch", ("item", "watchmans_compass", 1))}
 
@@ -139,6 +139,8 @@ SIGNS = {(57, 42): "bridge", (30, 35): "beacon", (12, 29): "west", (46, 4): "tow
 AMBUSH = {"cart": box(24, 30, 37, 53), "ram": box(5, 25, 17, 27), "pack": box(29, 4, 33, 23)}
 RETREAT = {"cart": ((41, 42), (21, 36)), "ram": ((14, 30), (14, 22)), "pack": ((26, 21), (36, 19)),
            "wagon": ((20, 44),), "beast": ((9, 16),)}
+# Where he walked, with the stone in his mouth: from the beacon round by the road and up to the hollow. His prints are along it.
+HIS_WAY = ((34, 37), (33, 34), (31, 32), (14, 32), (14, 21), (10, 18), (9, 12))
 SAFE = 4                                # nothing comes this close to the beacon, the way out or the way in
 
 
@@ -155,13 +157,26 @@ def near(tile, spot, reach=SAFE):
     return abs(tile[0] - spot[0]) <= reach and abs(tile[1] - spot[1]) < reach
 
 
-LIT_ROAD = frozenset((x + dx, y + dy) for x, y in ROAD for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+def beside_the_road(reach):
+    """{a tile this close to the road: how far along the road that is}"""
+    return {(x + dx, y + dy): n for far in range(reach, -1, -1) for n, (x, y) in enumerate(ROAD)
+            for dx in range(-far, far + 1) for dy in range(-far, far + 1)}
 
 
-def odds(tile, lit=False):
-    """The chance that something comes out of the grass on this step. lit: the beacon is, and nothing comes near the road."""
-    if (tile in STAIR or tile in BRIDGE or zone(tile) in ("The Hollow", "The Old Watch") or lit and tile in LIT_ROAD
-            or any(near(tile, spot) for spot in (FROM_FIELDS, FROM_TOWN, SHRINE, (35, 37), TRADER))):
+def _stretches():
+    """{a tile on the road or at the edge of it: the number of the lamp it is nearest to, going by the road}"""
+    along = [min(range(len(ROAD)), key=lambda n: abs(ROAD[n][0] - x) + abs(ROAD[n][1] - y)) for x, y in LAMPS]
+    return {tile: min(range(len(LAMPS)), key=lambda lamp: abs(along[lamp] - n)) for tile, n in beside_the_road(1).items()}
+
+
+STRETCH = _stretches()                  # a lamp somebody has filled keeps its own stretch of the road,
+LIT_ROAD = frozenset(beside_the_road(3))               # and the beacon keeps the whole of it, and some of the grass
+
+
+def odds(tile, lamps=(), beacon=False):
+    """The chance that something comes out of the grass on this step. lamps: the ones they have lit. beacon: whether it burns."""
+    if (tile in STAIR or tile in BRIDGE or zone(tile) in ("The Hollow", "The Old Watch") or STRETCH.get(tile) in lamps
+            or beacon and tile in LIT_ROAD or any(near(tile, spot) for spot in (FROM_FIELDS, FROM_TOWN, SHRINE, (35, 37), TRADER))):
         return 0
     return .11 if at(*tile) == '"' else .07
 
@@ -193,6 +208,8 @@ def way_back(kind, tile):
 
 
 # --- what they have done ---------------------------------------------------------------------------------------------------
+# lamps are the ones they have lit by hand. The beacon wakes the rest, and those aren't in it. (In a journey from before
+# 2026-12-28 lighting the beacon put all ten in, and the mill's hundred for it went on the end of paid.)
 GOODS = ("", "found", "returned")
 
 
@@ -213,5 +230,4 @@ def valid_progress(progress):
             and all(isinstance(key, str) for key in (*chests, *read)) and len(set(chests)) == len(chests)
             and set(chests) <= {key for key, _ in CHESTS.values()}
             and (progress["wagon"] or not progress["goods"]) and (progress["cart"] or progress["goods"] != "returned")
-            and (progress["stone"] or not progress["beacon"]) and (progress["beacon"] or not progress["stair"])
-            and (len(lamps) == len(LAMPS) or not progress["beacon"]))
+            and (progress["stone"] or not progress["beacon"]) and (progress["beacon"] or not progress["stair"]))

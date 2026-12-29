@@ -298,7 +298,7 @@ class RoadGrassTests(unittest.TestCase):
         self.visit.go(lamps=[0])
         self.visit.stand(x - 2, y + 1)
         dark = self.light((x + .5) * TILE, (y + 1) * TILE - 2)
-        self.road._light(1, quietly=True)
+        self.road._light(1)
         self.a._update_world()
         self.assertGreater(self.light((x + .5) * TILE, (y + 1) * TILE - 2), dark * 1.05)
         self.assertNotIn(("light", 1), self.road.items)
@@ -307,6 +307,41 @@ class RoadGrassTests(unittest.TestCase):
             self.visit.go(lamps=[0, 1])
             self.assertEqual(self.a.canvas.itemcget(self.road.items["light", 1], "state"), "normal")
             self.assertTrue(self.road.water)
+
+    def test_where_harrow_walked_is_on_the_ground_until_the_beacon_burns(self):
+        near = 490, 400                                     # by the beacon
+        self.visit.go()
+        prints = [name for name, _, _ in self.road.on_the_ground(near) if name.startswith("print-")]
+        self.assertGreater(len(prints), 5)
+        self.assertFalse([key for key in self.road.items if key[0] == "print"])
+        self.visit.go(stone=True, beacon=True)
+        self.assertFalse([name for name, _, _ in self.road.on_the_ground(near) if name.startswith("print-")])
+        with patch.object(self.a, "meadow_wind", Breeze(self.a, 3, (320, 180))):
+            for beacon, state in ((False, "normal"), (True, "hidden")):
+                self.visit.go(stone=beacon, beacon=beacon)
+                self.assertEqual({self.a.canvas.itemcget(self.road.items["print", n], "state") for n in range(len(test_mill_road.mill_road.PRINTS))}, {state})
+
+    def test_the_river_clears_with_the_well(self):
+        grass, deep = self.a.meadow_wind, self.a.windehus.deep
+
+        def water():
+            """How much bluer than red the river is, a dot in every third tile of it."""
+            at = [(x * TILE + 8, y * TILE + 8) for x, y in sorted(mill.marks("~"))[::3]]
+            dots = [grass.layer.meadow.waves[0].get_at(dot) for dot in at]
+            return sum(dot[2] - dot[0] for dot in dots) / len(dots)
+
+        self.visit.go()
+        self.visit.stand(56, 47)
+        self.assertTrue(deep.foul())
+        brown, ground = water(), grass.layer.meadow.waves[0]
+        wet = {(x + dx, y + dy) for x, y in mill.marks("~") for dx in (-1, 0, 1) for dy in (-1, 0, 1)      # and under the bridge
+               if (x + dx) * TILE in range(ground.get_width()) and (y + dy) * TILE in range(ground.get_height())}
+        dots = {tuple(ground.get_at((x * TILE + i, y * TILE + j)))[:3] for x, y in wet for i in range(TILE) for j in range(TILE)}
+        self.assertFalse(dots & set(field_grass.MURK))
+        deep.record("clear")
+        self.assertFalse(deep.foul())
+        self.a._update_world(force=True)
+        self.assertGreater(water(), brown + 12)
 
 
 class TownTests(unittest.TestCase):

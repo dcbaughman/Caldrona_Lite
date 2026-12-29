@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 import pygame
 
 import arms
-from battle import (BattleModel, BattleScene, BRACKEN_RAM, CHAFF_HORNET, HARROW, HarrowBattle, HEDGE_HOWLER, mill_encounter,
+from battle import (BattleModel, BattleScene, BRACKEN_RAM, CHAFF_HORNET, EncounterMeter, HARROW, HarrowBattle, HEDGE_HOWLER, mill_encounter,
                     MILL_COUNTRY, MILLSTONE_RAM, MillBattle, SORREL_WOLF, THISTLE_HORNET, WILD_GRASS)
 import Caldrona_Lite
 from equipment import item_for
@@ -99,17 +99,40 @@ class MillMapTests(unittest.TestCase):
         self.assertEqual(M.TO_FIELDS_EAST + min(x for x, _ in grassland.TOWN_ROAD), min(x for x, _ in M.TO_FIELDS))
 
     def test_nothing_comes_near_a_lit_road(self):
-        self.assertTrue(all(M.odds(tile, True) == 0 for tile in M.ROAD))
-        dark = [M.odds(tile, False) for tile in M.floor(False)]
+        self.assertTrue(all(M.odds(tile, (), True) == 0 for tile in M.ROAD))
+        dark = [M.odds(tile) for tile in M.floor(False)]
         self.assertGreater(max(dark), 0)
+
+    def test_every_lamp_keeps_its_own_stretch_of_the_road(self):
+        """Filling one does something there and then, and all ten do for the road what the beacon does."""
+        risky = {tile for tile in M.ROAD if M.odds(tile)}
+        kept = [{tile for tile in risky if not M.odds(tile, (n,))} for n in range(len(M.LAMPS))]
+        for n, tiles in enumerate(kept):
+            self.assertGreaterEqual(len(tiles), 2, n)
+            self.assertLess(len(tiles), len(risky) / 2, n)
+        self.assertEqual(sum(map(len, kept)), len(risky))                       # each bit of road is one lamp's and no other's
+        self.assertEqual(set().union(*kept), risky)
+        self.assertGreater(M.odds((26, 45), range(10)), 0)                      # out in the long grass it's still the long grass
+
+    def test_the_prints_go_from_the_beacon_to_where_he_is(self):
+        floor = M.floor(True) | M.BEAST
+        for name, x, y in mill_road.PRINTS:
+            self.assertIn((x // 16, y // 16), floor)
+            self.assertTrue((ART / f"{name}.png").is_file(), name)
+        (_, x, y), (_, u, v) = mill_road.PRINTS[0], mill_road.PRINTS[-1]
+        self.assertLess(max(abs(x // 16 - 35), abs(y // 16 - 36)), 3)
+        self.assertIn((u // 16, v // 16 - 1), M.box(6, 8, 11, 12))
+        self.assertGreater(len(mill_road.PRINTS), 30)
 
     def test_what_is_saved_is_checked(self):
         fresh = M.fresh_progress()
         self.assertTrue(M.valid_progress(fresh))
         lamps = list(range(len(M.LAMPS)))
+        # One from when lighting the beacon lit all ten, and one from now, when it doesn't.
         self.assertTrue(M.valid_progress({**fresh, "stone": True, "lamps": lamps, "beacon": True, "stair": True, "paid": 11}))
+        self.assertTrue(M.valid_progress({**fresh, "stone": True, "lamps": [4], "beacon": True, "stair": True, "paid": 1}))
         for wrong in ({"lamps": [0, 0]}, {"lamps": [10]}, {"paid": 1}, {"beacon": True}, {"stair": True}, {"goods": "returned"},
-                      {"goods": "found"}, {"chests": ["none"]}, {"cart": 1}, {"read": "x"}, {"stone": True, "beacon": True}):
+                      {"goods": "found"}, {"chests": ["none"]}, {"cart": 1}, {"read": "x"}, {"stone": True, "beacon": True, "paid": 2}):
             self.assertFalse(M.valid_progress({**fresh, **wrong}), wrong)
         self.assertFalse(M.valid_progress(None))
 
@@ -242,9 +265,11 @@ class MillVisitTests(unittest.TestCase):
     def test_one_who_has_long_been_to_windehus_is_not_told_he_is_on_his_way_there(self):
         a = self.a
         a.cave_story["mill_reunion"] = True
-        with patch.object(self.road, "say") as say:
+        say, said = self.road.say, []
+        with patch.object(self.road, "say", side_effect=lambda *lines, then=None: (said.extend(text for _, text in lines), say(*lines, then=then))):
             self.town.go_down_the_road()
-        said = " ".join(text for _, text in say.call_args.args)
+            self.settle()
+        said = " ".join(said)
         self.assertIn("I told Branto", said)
         self.assertNotIn("bearings", said)
         self.assertNotIn("Follow the road", self.road.objective())
@@ -309,26 +334,133 @@ class MillVisitTests(unittest.TestCase):
     def test_ten_lamps_lit_and_paid_for(self):
         a, road = self.a, self.road
         self.go(cart=True, ram=True, pack=True)
+        said = []
         for n, lamp in enumerate(M.LAMPS):
             self.assertEqual(road.hint(lamp), "LIGHT")
-            self.press(*self.by(lamp))
+            a._play_sfx.reset_mock()
+            said.append(self.press(*self.by(lamp)))
+            self.assertIn(road.notes[n], [call.args[0] for call in a._play_sfx.call_args_list])       # each a note higher than the last
             self.assertIsNone(road.hint(lamp))
             self.assertEqual(len(road.progress["lamps"]), n + 1)
+        self.assertTrue(all(said))
+        self.assertEqual(len(set(said)), 10)                                  # and every one of them has something to say
         self.assertIn("Find the beacon's stone", road.objective())
         self.assertEqual(mill_road.mill_owes(a), (10, False, 250))
         gold = a.gold
         lines = mill_road.mill_pays(a, "Tobin")
         self.assertEqual(a.gold - gold, 250)
         self.assertIn("10 lamps", " ".join(text for _, text in lines))
+        self.assertEqual(a.gear_inventory.get(mill_road.GLASS), 1)
         self.assertEqual(mill_road.mill_owes(a), (0, False, 0))
+        self.assertFalse(mill_road.mill_settles(a))
         road.record("stone")
         road._light_the_beacon()
         self.settle()
         self.assertEqual(mill_road.mill_owes(a), (0, True, 100))
         mill_road.mill_pays(a, "Tobin")
         self.assertEqual(a.gold - gold, 350)
-        self.assertEqual(mill_road.mill_owes(a)[-1], 0)
+        self.assertFalse(mill_road.mill_settles(a))
+        self.assertEqual(a.gear_inventory.get(mill_road.GLASS), 1)
         self.assertTrue(M.valid_progress(road.progress))
+
+    def test_the_beacon_does_not_do_the_lamplighters_job_for_him(self):
+        """It wakes the ones that are dark, blue. The mill pays for the gold ones, and a blue one can still be filled."""
+        a, road = self.a, self.road
+        self.go(cart=True, stone=True, lamps=[4])
+        road._light_the_beacon()
+        self.settle()
+        self.assertEqual(road.progress["lamps"], [4])
+        self.assertEqual({road._flame(n) for n in range(10) if n != 4}, {"lamp-blue"})
+        self.assertEqual(road._flame(4), "lamp")
+        self.assertEqual(mill_road.mill_owes(a), (1, True, 125))
+        self.assertIn("1 of 10", road.objective())
+        lamp = M.LAMPS[5]
+        self.assertEqual(road.hint(lamp), "LIGHT")
+        self.assertIn("gold", self.press(*self.by(lamp)))
+        self.assertEqual(road._flame(5), "lamp")
+        self.assertEqual(mill_road.mill_owes(a), (2, True, 150))
+        self.assertFalse(mill_road.glass_owed(a))
+        for n in set(range(10)) - {4, 5}:
+            self.press(*self.by(M.LAMPS[n]))
+        self.assertTrue(mill_road.glass_owed(a))
+        self.assertNotIn("Road lamps", road.objective())
+
+    def test_nothing_stands_in_the_road_once_the_beacon_burns(self):
+        """They are told that nothing will come near it. The pack at the top of the stair used not to have heard."""
+        self.go(cart=True, stone=True)
+        self.assertEqual(set(self.road.waiting), {"ram", "pack"})
+        self.road._light_the_beacon()
+        self.settle()
+        self.assertFalse(self.road.waiting)
+        for kind in ("ram", "pack"):
+            self.assertFalse(any(self.road.on_step(tile) for tile in M.AMBUSH[kind] & self.road.floor if tile[1] > 11), kind)
+        self.assertEqual(self.a.screen, "game")
+        self.assertFalse([mover for mover in self.road.movers if mover.shown])
+
+    def test_a_party_that_has_been_further_is_let_by(self):
+        a, road = self.a, self.road
+        self.go()
+        a.level = mill_road.STRONG
+        for kind, tile in (("cart", (37, 41)), ("ram", (14, 27)), ("pack", (29, 19))):
+            self.stand(*tile)
+            self.assertTrue(road.on_step(tile), kind)
+            self.settle()
+            self.assertTrue(road.progress[kind], kind)
+            self.assertNotEqual(a.screen, "battle_in")
+            if a.screen == "shop":
+                a.screen = "game"
+        self.press(16, 44, "down")
+        self.press(16, 44, "down")
+        self.assertEqual((a.screen, road.progress["goods"]), ("game", "found"))
+        self.press(9, 11)
+        self.press(9, 11)
+        self.assertEqual((a.screen, road.progress["stone"], a.gear_inventory.get("harrow_tuft")), ("game", True, 1))
+        self.assertLessEqual(set(M.BEAST), road.floor)
+        self.assertTrue(M.valid_progress(road.progress))
+
+    def test_they_can_rest_against_him(self):
+        a = self.a
+        self.go(cart=True, stone=True, beacon=True)
+        a.party[0]["hp"] = a.hp = 1
+        x, y = min(M.BY_THE_LIGHT)
+        self.assertEqual(self.road.hint((x, y)), "REST")
+        self.press(x, y + 1)
+        self.assertEqual(a.screen, "bunk_rest")
+        a.bunk_rest.finish()
+        self.settle()
+        self.assertEqual((a.screen, a.hp), ("game", a.party[0]["max_hp"]))
+
+    def test_the_river_is_as_clean_as_the_well(self):
+        a, road = self.a, self.road
+        self.go()
+        tile = 56, 47
+        self.assertIn(tile, M.ROAD)
+        a.meadow_wind = Mock(living=True)
+        for clear, words in ((False, "old tea"), (True, "every stone")):
+            with patch.object(self.town.deep, "foul", return_value=not clear), patch.object(road, "say") as say:
+                self.assertTrue(road.on_step(tile))
+                self.assertIn(words, " ".join(text for _, text in say.call_args.args))
+                self.assertFalse(road.on_step(tile))
+
+    def test_what_is_worn_out_of_the_first_lamp_keeps_half_of_them_off(self):
+        a = self.a
+        self.go()
+        for worn in (False, True):
+            if worn:
+                a._receive_loot(mill_road.GLASS, 1)
+                a.party[0].setdefault("equipment", {})["accessory"] = mill_road.GLASS
+            a._roll_field_encounter((26, 45))
+            self.assertEqual(a.encounters.step.call_args.kwargs["kept_off"], worn)
+        meter = EncounterMeter(random.Random(3), safe_steps=0)
+        often, half = (sum(meter.step(.2, kept_off=off) for _ in range(4000)) for off in (False, True))
+        self.assertAlmostEqual(half / often, .5, delta=.08)
+
+    def test_the_miller_knows_more_about_the_cold_than_he_says(self):
+        a = self.a
+        for knows, words in ((False, "draughts"), (True, "Red's the warm one")):
+            a.cave_story["call_stone_lead"] = knows
+            self.go(cart=True, stone=True, beacon=True)
+            self.assertIn(words, " ".join(text for _, text in mill_road.mill_pays(a, "Tobin")))
 
     def test_the_miller_pays_when_he_is_next_spoken_to(self):
         a = self.a
@@ -371,7 +503,7 @@ class MillVisitTests(unittest.TestCase):
         self.press(37, 36, "left")
         progress = road.progress
         self.assertTrue(progress["beacon"])
-        self.assertEqual(sorted(progress["lamps"]), list(range(10)))
+        self.assertEqual(progress["lamps"], [4])
         self.assertTrue(M.valid_progress(progress))
         self.assertFalse(set(M.BY_THE_LIGHT) & road.floor)
         self.assertEqual(road.odds(M.ROAD[20]), 0)
@@ -390,13 +522,23 @@ class MillVisitTests(unittest.TestCase):
         self.press(16, 44, "down")
         self.press(16, 44, "down")
         self.assertEqual([foe.name for foe in self.fight("victory").enemies], ["Thistle Hornet"] * 3)
+        looks = lambda key: a.canvas.itemcget(road.items[key], "image")
+        self.assertEqual(looks("wagon"), str(road.scaled("wagon-bare")))       # its wheel comes away with them
         self.settle()
         self.assertEqual(road.progress["goods"], "found")
+        self.assertEqual(looks("cart"), str(road.scaled("cart")))
         self.assertIn("Cobb's Goods", {item.name for item in STORY_ITEMS if item.held(a, a.cave_story)})
         gold = a.gold
         self.press(29, 40)
         self.assertEqual(road.progress["goods"], "returned")
+        self.assertEqual(looks("cart"), str(road.scaled("cart-mended")))
         self.assertEqual(a.gold - gold, mill_road.COBB_PAY)
+        self.assertIs(a.trader, traders.COBB_TO_FRIENDS)                       # his cart is mended, and so are his prices
+        self.assertTrue(all(price < traders.COBB.supplies[name][0] for name, (price, _) in a.trader.supplies.items()))
+        a.screen = "game"
+        self.assertIn("mule", self.press(29, 40))
+        a.screen = "game"
+        self.assertNotIn("mule", self.press(29, 40))
         self.assertLessEqual(set(arms.OFF_THE_WAGON), wares())
         for key in arms.OFF_THE_WAGON:
             self.assertIn(key, arms.PRICES)

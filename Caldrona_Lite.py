@@ -13,6 +13,7 @@ import tkinter.font as tkfont
 import traceback
 from contextlib import suppress
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 
 from animation_lab import AnimationLab, CrescendoLab, EnemyMoveLab, PlayerMoveLab, RegularAbilityLab
@@ -61,11 +62,13 @@ from ore_seams import OreSeams
 from recruits import enlist, own_what_is_worn
 import arms
 import brothers
+import mill_road
 import traders
 from web_art import gate_web
 from dialogue import DialogueBox, DialogueLine
 from astral_scene import AstralScene
 from sync_book import SyncBook, found_stones
+import tabulae
 from stone_warning import StoneWarning
 import emeric
 import riding
@@ -81,7 +84,7 @@ from party_walk import DIRECTIONS, FIGHTERS, PartyTrail, facing, field_order
 from opening_trail import OpeningTrail
 from stats import BASE, PARTY_NAMES, RETRI, TEMUR, member, grow, restore_party, settle
 from consumables import KEY_ITEMS, RARE_SUPPLIES, SUPPLIES, apply_supply, item_gain_text, supply_names
-from equipment import STARTING_GEAR, available_count, gear_sell_price, item_for, stat_value
+from equipment import STARTING_GEAR, available_count, equipped_items, gear_sell_price, item_for, stat_value
 from shops import weapon_shop_ids, weapon_shop_prices
 from battle import (BattleModel, BattleScene, BattleTransition, EncounterMeter,
                     DenMotherBattle, DroverBattle, DrownedColossusBattle, EmberWyvernBattle, HarrowBattle, MAX_HP, MAX_POTIONS, PallbearerBattle, gain_xp,
@@ -369,6 +372,7 @@ class CaldronaLite:
         self.game_menu.story_inventory = lambda: story_items.carried(self)
         self.game_menu.use_story = self._use_story_item
         self.game_menu.use_item = self._use_menu_item
+        self.game_menu.tabulae_waiting = lambda: tabulae.waiting(self)
         self.game_menu.gear_inventory = lambda: self.gear_inventory
         self.game_menu.gear_changed = self._gear_changed
         self.game_menu.random_encounters_enabled = lambda: self.random_encounters
@@ -1037,6 +1041,8 @@ class CaldronaLite:
                     self._leave_cavern()
                 elif action == "sync":
                     self._open_sync_book()
+                elif action == "tabulae":
+                    self._open_tabulae()
                 elif action == "tome":
                     self._open_tome()
             elif not self.game_menu.active:
@@ -1625,6 +1631,8 @@ class CaldronaLite:
                 self._leave_cavern()
             elif action == "sync":
                 self._open_sync_book()
+            elif action == "tabulae":
+                self._open_tabulae()
             elif action == "tome":
                 self._open_tome()
             return
@@ -2129,6 +2137,14 @@ class CaldronaLite:
         self.astral_page = self.sync_book
         self.sync_book.start(self.party, found_stones(self), time.monotonic(),
                              red_named=bool(self.cave_story.get("call_stone_lead")))
+
+    def _open_tabulae(self):
+        """From the menu: every creature met so far."""
+        self._astral_ready()
+        if not hasattr(self, "tabulae"):
+            self.tabulae = tabulae.Tabulae(self, ASSETS)
+        self.astral_page = self.tabulae
+        self.tabulae.start(time.monotonic())
 
     def _astral_ready(self):
         if not hasattr(self, "astral_scene"):
@@ -2828,6 +2844,7 @@ class CaldronaLite:
             for spoils in (model.drops, model.stolen):
                 for key, count in spoils.items():
                     self._receive_loot(key, count)
+        tabulae.write(self, model, outcome)
         self.lower_workings.finish_battle(model, outcome)
         if self.in_town:
             self.windehus.deep.finish_battle(model, outcome)
@@ -2894,6 +2911,7 @@ class CaldronaLite:
                 model = BattleModel(cave_encounter(self.encounters.rng), **battle_args)
             self.den_boss_pending = False
             model.owned_analects = dict(self.analects)
+            tabulae.meet(self, model)
             self.battle.start(model, now, outdoors=self.outdoors and (not self.in_town or self.windehus.road.inside), in_depths=in_depths,
                               backdrop=backdrop)
             self.screen = "battle"
@@ -3603,25 +3621,27 @@ class CaldronaLite:
     def _roll_field_encounter(self, tile):
         if not self.random_encounters or not self.riding.counts():
             return False
+        worn = {item.id for member in self.party if member.get("active", True) for item in equipped_items(member)}
+        step = partial(self.encounters.step, kept_off=mill_road.GLASS in worn)
         if self.in_town:
             if self.windehus.drovers.inside or self.windehus.road.inside:
                 odds = self.windehus.underground.odds(tile)
-                return odds > 0 and self.encounters.step(chance=odds)
+                return odds > 0 and step(chance=odds)
             if self.windehus.tomb.inside:
                 safe_room = self.windehus.tomb.map.room(tile) == "The Keepers' Stair"
-                return not safe_room and self.encounters.step(chance=.10)
+                return not safe_room and step(chance=.10)
             if self.windehus.city.inside:
                 safe_room = self.windehus.city.map.room(tile) in ("The River Landing", "The Keepers' Store")
                 indoors_room = tile[1] >= self.windehus.city.map.STREETS
-                return not safe_room and not indoors_room and self.encounters.step(chance=.09)
+                return not safe_room and not indoors_room and step(chance=.09)
             odds = self.windehus.deep.odds(tile) if self.windehus.deep.inside else 0
-            return odds > 0 and self.encounters.step(chance=odds)
+            return odds > 0 and step(chance=odds)
         if self.outdoors:
             return (self.cordon_open and tile != GATE and not self.grassland_map.sheltered(tile)
-                    and self.encounters.step())
+                    and step())
         if self._in_den():
-            return den_danger(tile) > 0 and self.encounters.step(chance=.16)
-        return not self.in_chamber and self.encounters.step()
+            return den_danger(tile) > 0 and step(chance=.16)
+        return not self.in_chamber and step()
 
     def _tick(self) -> None:
         """A frame, and the next one after it. Should one go wrong the game says so in the console and plays on."""

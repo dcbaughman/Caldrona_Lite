@@ -144,10 +144,26 @@ def _sky():
     return Clouds()
 
 
+# The river is what the spring under Windehus has left over, and it is as clean as the town's well is: this is what each of its
+# blues turns into while the sluices are shut (waterway.py), browner than the Spillway's own murk, being out in the daylight.
+MURK = {(18, 34, 50): (26, 21, 16), (28, 56, 74): (48, 38, 24), (38, 75, 92): (64, 51, 31), (54, 100, 112): (84, 69, 41),
+        (90, 143, 148): (108, 92, 58), (152, 196, 192): (142, 124, 84), (224, 240, 228): (182, 165, 122),
+        # and in the shade of a bridge
+        (21, 27, 47): (26, 21, 29), (27, 39, 60): (38, 30, 33), (32, 49, 70): (46, 37, 37), (41, 63, 80): (57, 46, 42),
+        (60, 86, 100): (70, 59, 52), (94, 114, 123): (88, 76, 65)}
+
+
+def _murky(water):
+    dots = pygame.PixelArray(water)
+    for clear, foul in MURK.items():
+        dots.replace(clear, foul)
+    dots.close()
+
+
 @lru_cache(None)
-def fields(still=False):
+def fields(still=False, foul=False):
     """The Sunrest fields: their meadow, the river, and what field_look.py dresses them in, in the order the game lays them.
-    Its pines are living trees (living_trees.py). still: as they were painted instead, never moving."""
+    Its pines are living trees (living_trees.py). still: as they were painted instead, never moving. foul: so is the river."""
     meadow = _load(ASSETS / "grassland" / "fields.png")
     looks = [_load(path if still or name != "woods" else path.with_name("floor.png")) for name, path, _ in LAYERS]
     strips = [pygame.Rect(left * TILE, top * TILE, (right - left) * TILE, (bottom - top) * TILE)
@@ -166,6 +182,8 @@ def fields(still=False):
             mask = river.water_mask(x, y)
             if mask:
                 water.blit(picture(f"water-{frame}"), (x * TILE, y * TILE), (mask * TILE, (y % 4 * 4 + x % 4) * TILE, TILE, TILE))
+        if foul:
+            _murky(water)
         ground.blit(water, (0, 0))
         for look in looks:
             ground.blit(look, (0, 0))
@@ -175,6 +193,8 @@ def fields(still=False):
             for strip in strips:
                 seen = strip.clip(pygame.Rect((x, y), piece.get_size()))
                 standing.blit(piece, seen, seen.move(-x, -y))
+        if foul:
+            _murky(standing)
         ground.blit(standing, (0, 0))
         waves.append(ground)
         wet = wet or [(water, (0, 0)), (standing, (0, 0))]
@@ -219,12 +239,14 @@ def _glow(name):
     return _load(ASSETS / "mill-road" / f"{name}.png")
 
 
-def _baked(folder, name="ground"):
+def _baked(folder, name="ground", foul=False):
     """A road's ground with each way its stream looks, how long it looks so, and where the stream is."""
     from spillway import FRAME_SECONDS, FRAMES
     ground, waves = _solid(_load(folder / f"{name}.png")), []
     for frame in range(FRAMES):
         water = _load(folder / f"water-{frame}.png")
+        if foul:
+            _murky(water)
         waves.append(ground.copy())
         waves[-1].blit(water, (0, 0))
         if not frame:
@@ -233,9 +255,10 @@ def _baked(folder, name="ground"):
 
 
 @lru_cache(None)
-def road(still=False):
-    """The Mill Road, whose map says where the grass is long. Its pines are living too. still: as they were painted instead."""
-    waves, seconds, taken = _baked(ASSETS / "mill-road", "ground" if still else "floor")
+def road(still=False, foul=False):
+    """The Mill Road, whose map says where the grass is long. Its pines are living too. still: as they were painted instead.
+    foul: the river is."""
+    waves, seconds, taken = _baked(ASSETS / "mill-road", "ground" if still else "floor", foul)
     marks = {(x, y): mark == '"' for y, row in enumerate(mill.MAP) for x, mark in enumerate(row) if mark in '."'}
     country = _meadow(waves, lie_of_the_land(marks, taken), seconds)
     country.lee = lee(mill.marks("T"))
@@ -386,7 +409,8 @@ def png(name):
     return out.getvalue()
 
 
-COUNTRIES = {"fields": lambda: fields(), "road": lambda: road(), "moor": lambda: moor(), "town": lambda: town()}
+COUNTRIES = {"fields": lambda foul=False: fields(foul=True) if foul else fields(), "road": lambda foul=False: road(foul=True) if foul else road(),
+             "moor": lambda foul=False: moor(), "town": lambda foul=False: town()}
 # How hard it blows in each, and how fast a gust goes by. Open country has all of it, and what stands about keeps some off: the
 # woods along a road a little, the walls of a town a good half. (Close to a tree or a wall there is less again: lee.)
 WEATHER = {"fields": (1, 1), "road": (.85, .95), "moor": (1, 1), "town": (.45, .7)}
@@ -407,6 +431,7 @@ class FieldGrass:
         self.adrift = Adrift(self.layer)
         app.canvas.itemconfigure(self.layer.tag, state="hidden")
         self.area = self.camera = None
+        self.foul = False                               # the river
         self.feet = {}                                  # who: x, y, when, how fast across and down
         self.people = []                                # (item, x, y) whoever stands on the ground here, back to front
         self.fresh = False                              # painted since the last animate
@@ -452,6 +477,10 @@ class FieldGrass:
     # --- a frame --------------------------------------------------------------------------------------------------------------
     def render(self, camera):
         c, layer, area = self.app.canvas, self.layer, self.where()
+        if area and self.foul != (foul := self.app.windehus.deep.foul()):
+            self.foul, self.area = foul, None
+            for country in (fields, road):              # nobody will see the other one again on this journey
+                country.cache_clear()
         if area != self.area:
             self.area = area
             self.feet.clear()
@@ -460,7 +489,7 @@ class FieldGrass:
             c.itemconfigure(layer.tag, state="normal" if area else "hidden")
             c.itemconfigure(layer.tag + "_front", state="hidden")
             if area:
-                layer.turn(COUNTRIES[area]())
+                layer.turn(COUNTRIES[area](self.foul))
                 layer.meadow.wind.pace = WEATHER[area][1]
         if not area:
             return
@@ -471,7 +500,7 @@ class FieldGrass:
     def _lights(self):
         """What shines on the ground of the roads: (picture, left, top)."""
         if self.area == "road":
-            for name, x, y in self.app.windehus.road.glow.values():
+            for name, x, y in self.app.windehus.road.on_the_ground(self.camera):
                 picture = _glow(name)
                 yield picture, round(x - picture.get_width() / 2), round(y - picture.get_height() / 2)
         elif self.area == "moor":

@@ -817,7 +817,7 @@
       "flavor": "A kiln-fired crook.",
       "class": "Limotex",
       "icon": "limotex/kilnwright_crook.png",
-      "dest_sha256": "7f3aa426649e080eb833a03ce45e149cc099330d51c5c04889b66314e5bdc73d"
+      "dest_sha256": "5ebf8ca5d92abdea50565f916b38c7de58c74acb642816cbd407117a44a31abf"
     },
     {
       "id": "mirestone_staff",

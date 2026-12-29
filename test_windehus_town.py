@@ -48,9 +48,13 @@ class WindehusTownTests(unittest.TestCase):
         self.step("up")
         self.assertTrue(self.a.windehus.road.inside)
         self.assertEqual(self.a._world_tile(), mill_road_map.FROM_FIELDS)
-        for _ in range(20):
+        for _ in range(60):                          # the view goes up the road and back, and then they talk
             if self.a.dialogue.active:
                 self.a._activate()
+            elif self.a.screen == "level_scene":
+                self.a._scene_host().hurry_scene()
+                self.case.tick()
+        self.assertEqual((self.a.screen, self.a.dialogue.active), ("game", False))
         self.place(mill_road_map.FROM_TOWN[0], 1, "up")
         self.a._area_step_latch = False              # they have let go of the stick since
         self.step("up")

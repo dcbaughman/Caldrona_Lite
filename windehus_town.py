@@ -826,7 +826,7 @@ class WindehusTown:
             self._thank_for_the_water()
         elif self._owed_talk():
             self._talk_upriver()
-        elif self.app.cave_story.get("mill_reunion") and mill_road.mill_owes(a)[-1]:
+        elif self.app.cave_story.get("mill_reunion") and mill_road.mill_settles(a):
             a.dialogue.show([DialogueLine(*line) for line in mill_road.mill_pays(a, FATHER) if line[0] != "Temur" or self._with_temur()])
             a._update_world()
         elif self._owed_water():

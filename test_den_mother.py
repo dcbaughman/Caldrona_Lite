@@ -341,7 +341,7 @@ class DenLairTests(unittest.TestCase):
             with patch.object(a.encounters, "step", return_value=True) as roll:
                 self.case.tick()
                 a._finish_field_step()
-                roll.assert_called_once_with(chance=.16)
+                roll.assert_called_once_with(chance=.16, kept_off=False)
             a._update_battle_transition(time.monotonic() + 2)
             self.assertNotIsInstance(a.battle.model, DenMotherBattle)
             self.assertTrue(set(a.battle.model.enemies).issubset(DEPTHS_ENEMIES))

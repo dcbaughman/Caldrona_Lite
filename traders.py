@@ -9,7 +9,7 @@ loot.py, and Fenn himself stands in towpath.py.
 Toadstones occur in both regions and count toward both bazaars. Merren also trades spare gear.
 Cobb on the Mill Road and Pell in Windehus only sell supplies.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from consumables import KEY_ITEMS, SECOND_STAGE, SUPPLIES
 from loot import BAZAAR, BAZAAR_MATERIALS, MERREN_BUYS, MERREN_TOADSTONE_PRICE, SALVAGE
@@ -36,4 +36,6 @@ FENN = Trader("Fenn", "FENN'S SALVAGE", {name: SUPPLIES[name] for name in (*SECO
               {name: price for name, price in BAZAAR_MATERIALS.items() if name not in MERREN_BUYS}, SALVAGE,
               elsewhere="Silk and shale? Merren's the one for that.")
 COBB = Trader("Cobb", "COBB'S OTHER CART", {name: SUPPLIES[name] for name in ("Potion", "Ether", "Remedy", "Ember Feather")}, {}, {})
+# Once they have brought back what he lost: a fifth off everything.
+COBB_TO_FRIENDS = replace(COBB, title="COBB'S CART", supplies={name: (price * 4 // 5, what) for name, (price, what) in COBB.supplies.items()})
 PELL = Trader("Pell", "WINDEHUS GOODS", {**BASIC_STOCK, **KEY_ITEMS}, {}, {})

@@ -24,6 +24,8 @@ The story states live in [roost.py](../roost.py) and [drovers_road.py](../drover
 - The party menu now identifies Retri as a lamplighter and Temur as a trainee inscriptionist. Theo's term *journeyman* still refers to someone who has set out on the Journey.
 - The mill, Old Waterway, Tobin's reading, east trail, Hushwood, Odra's flute and the keepers' verse form the current main thread. Vetch knows about the red freight. Tobin distinguishes Granina from the portable glass that carries its echo. Seren's part in making it comes later.
 
+- **Tabulae** (2026-12-28, [tabulae.py](../tabulae.py)) isn't in the story bible. It hangs on something that is: Temur is a trainee inscriptionist who logs tablets and wants to know the truth of things. Its lines keep to what the game has already shown. Who cut the seal, who was behind Vetch, and what knocks behind Velakanta's great door are left open in it.
+
 ## Differences to keep in view
 
 | Earlier outline | Current game and open decisions |
@@ -36,7 +38,7 @@ The story states live in [roost.py](../roost.py) and [drovers_road.py](../drover
 
 ## Next playable chunk — Sunrest
 
-**Built on 2026-12-27 as the Mill Road** ([mill_road.py](../mill_road.py), [mill_road_map.py](../mill_road_map.py)), between the fields and Windehus. The fields are as they were. It has the trader, the dead beacon, a watchtower, a lost wagon, ten road lamps that Retri was sent to light, and a beast asleep round the beacon's stone. All of it but three set fights can be walked past. The trader (Cobb), the beast (Harrow) and the six animals are recolors until there are pictures for them. The README describes it. The notes below are what it was built from; the first crossings still have to be timed by somebody playing it.
+**Built on 2026-12-27 as the Mill Road** ([mill_road.py](../mill_road.py), [mill_road_map.py](../mill_road_map.py)), between the fields and Windehus. The fields are as they were. It has the trader, the dead beacon, a watchtower, a lost wagon, ten road lamps that Retri was sent to light, and a beast asleep round the beacon's stone. All of it but three set fights can be walked past. The trader (Cobb), the beast (Harrow) and the six animals are recolors until there are pictures for them. The README describes it. On 2026-12-28 it was gone over again for sense: what was wrong and what it does now is in [Quest-logic.md](Quest-logic.md), with the story details that were made up for it and that the user confirmed the same day. The notes below are what it was built from; the first crossings still have to be timed by somebody playing it.
 
 The marked route in [grassland.py](../grassland.py) takes 56 steps from (32, 3) to the town transition at (7, 2), including the final attempted step. The field is 64 by 40 tiles. [battle.py](../battle.py) draws one or two enemies from the same three species across the route. The Cinder Hornet, Ashmane Wolf and Torshield Ram are levels 3–5. The Waterway targets a party around level 12.
 

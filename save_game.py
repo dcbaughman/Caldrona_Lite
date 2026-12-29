@@ -17,6 +17,7 @@ import tomb_map
 import city_map
 import drovers_map
 import mill_road_map
+import tabulae
 import river_key
 import roost
 import hushwood
@@ -186,6 +187,8 @@ def validate(state):
             raise SaveError("Invalid Drovers' Road progress.")
         if 'mill_road' in story and not mill_road_map.valid_progress(story['mill_road']):
             raise SaveError('Invalid Mill Road progress.')
+        if 'tabulae' in story and not tabulae.valid_progress(story['tabulae']):
+            raise SaveError('Invalid Tabulae.')
         if 'waterway' in story and not waterway_map.valid_progress(story['waterway']):
             raise SaveError('Invalid Old Waterway progress.')
         workings = story.get('workings')
