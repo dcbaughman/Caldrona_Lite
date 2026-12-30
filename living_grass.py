@@ -354,6 +354,7 @@ class Meadow:
         self.banks, self.shown = [], []
         self.patches = {}
         self.sky = None                                 # Clouds, if there are any
+        self.high_wall = None                             # scenery above row zero, aligned with the ground
         self.grove = None                               # and trees (living_trees.py)
         self.walkers = []                               # (x, y, vx, vy): feet, in dots, and how fast they go
         w, h = PATCH
@@ -747,6 +748,9 @@ class Layer:
         wide, high = meadow.ground.get_size()
         if left < 0 or top < 0 or left + self.sheet.get_width() > wide or top + self.sheet.get_height() > high:
             self.sheet.fill(PAST)                       # a view that shakes can look over the edge of the map
+        if top < 0 and meadow.high_wall:
+            art, x = meadow.high_wall
+            self.sheet.blit(art, (x - left, -art.get_height() - top))
         self.sheet.blits([(patch.picture, (patch.key[0] * w - left, patch.key[1] * h - top)) for patch in self.seen], False)
         if meadow.grove:
             meadow.grove.paint(self.sheet, left, top, now)

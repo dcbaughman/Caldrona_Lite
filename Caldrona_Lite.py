@@ -2691,11 +2691,7 @@ class CaldronaLite:
     def _grassland_intro(self):
         self.grass_intro_seen = self.grass_intro_active = True
         self.grass_camera = self._camera()
-        self._place_player(self.grass_camera)
-        if any(p['name'] == 'Temur' for p in self.party):
-            cx, cy = self.grass_camera
-            self.canvas.coords(self.grass_temur_item, (33.5*TILE-cx)*SCALE, (4.5*TILE-cy)*SCALE)
-            self.canvas.itemconfigure(self.grass_temur_item, state="normal")
+        self._update_world()
         self.potions += 1
         if any(p['name'] == 'Temur' for p in self.party):
             lines = [DialogueLine("Merren", "Wait -- you weren't alone? So I did see someone go in!"),
@@ -3019,6 +3015,13 @@ class CaldronaLite:
         elif self.in_town and self.windehus.drovers.inside:
             x, y = self.windehus.drovers.focus(x, y)
         cx, cy = self._center_camera(x, y)
+        if self.outdoors and not self.in_town:
+            # Look up the mountain near the mine. Ease back to the field by the gate
+            # and before the camera can see beyond either side of the cliff.
+            distance = abs(x - (GRASS_ENTRY[0] + .5) * TILE)
+            weight = min(1, max(0, (8 * TILE - distance) / (5 * TILE)))
+            rise = max(0, (9 * TILE - y) / 4)
+            cy += (min(cy, y - VIEW_H / 2 - rise) - cy) * weight ** 2 * (3 - 2 * weight)
         if not self.outdoors and not self.in_chamber:
             # Frame the whole north wall in the entry room, then blend back to follow.
             edge_distance = max(abs(x / TILE - (ENTRY[0] + .5)) - 3, (y - self.cavern_map.spawn[1]) / TILE, 0)
@@ -3299,6 +3302,9 @@ class CaldronaLite:
         self.canvas.coords(self.merren_item, ((self.merren_tile[0]+0.5)*TILE-cx)*SCALE, ((self.merren_tile[1]+0.5)*TILE-cy)*SCALE)
         self.canvas.coords(self.merren_stall, ((self.merren_tile[0]+1.5)*TILE-cx)*SCALE, ((self.merren_tile[1]+0.5)*TILE-cy)*SCALE)
         in_fields = self.outdoors and not self.in_town
+        if in_fields and self.grass_intro_active and any(p["name"] == "Temur" for p in self.party):
+            self.canvas.coords(self.grass_temur_item, (33.5*TILE-cx)*SCALE, (4.5*TILE-cy)*SCALE)
+            self.canvas.itemconfigure(self.grass_temur_item, state="normal")
         for item in (self.merren_item, self.merren_stall):
             self.canvas.itemconfigure(item, state="normal" if in_fields else "hidden")
         for stone in self.stones.values():
@@ -3307,7 +3313,8 @@ class CaldronaLite:
                     else den_location(self._world_tile()) if in_den
                     else self.lower_workings.location() if self.lower_workings.here()
                     else "Astral Hollow" if self.in_chamber else "Side Drift" if in_drift(self._world_tile()) else "Sunrest Excavation")
-        self.canvas.itemconfigure(self.location_label, text=location)
+        revealing_mountain = self.grass_intro_active and not self.grass_intro_seen
+        self.canvas.itemconfigure(self.location_label, text="" if revealing_mountain else location)
         searching = self.temur_story == "searching" and not self.outdoors and not in_den
         objective = ("Find Temur" if searching else
                      towpath.upriver_objective(self.cave_story) if self.outdoors and self.cave_story.get("call_stone_lead") else "")
@@ -3319,7 +3326,7 @@ class CaldronaLite:
             objective = "Return to Larvel" if self.lower_workings.stage == "rescued" else (
                 "Old Workings cleared" if self.lower_workings.stage == "complete" else "Optional rescue  ·  Recommended level 20")
         objective = "\n".join(filter(None, (objective, self.roost.errand())))
-        self.canvas.itemconfigure(self.cave_objective, text="" if self.shalehorn_intro else objective)
+        self.canvas.itemconfigure(self.cave_objective, text="" if self.shalehorn_intro or revealing_mountain else objective)
         self._draw_den(camera)
         self.cordon.render(camera)
         self._draw_field_chests(camera)
@@ -3458,12 +3465,16 @@ class CaldronaLite:
         self._area_step_latch = True
         self.encounters.reset()
         self.chunk_cache.clear()
+        first_light = outdoors and not self.grass_intro_seen
+        if first_light:
+            self.grass_intro_active = True
+            self.stage.camera = (self.x - VIEW_W / 2, -78)
         self._update_world(force=True)
         self._start_area_music()
         if not outdoors:
             self.mine_story.rescue_temur()
-        if outdoors and not self.grass_intro_seen:
-            self._grassland_intro()
+        if first_light:
+            self.stage.look((self.world_camera[0], -TILE), self._grassland_intro, seconds=2.25)
 
     def _place_player(self, camera: tuple[float, float]) -> None:
         cx, cy = camera

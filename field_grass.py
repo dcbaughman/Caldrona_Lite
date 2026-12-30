@@ -20,7 +20,7 @@ import tkinter as tk
 import drovers_map as drovers
 from field_look import LAYERS
 from grass_wind import MeadowWind
-from grassland import GrasslandInstance, ROAD, TOWN_ROAD
+from grassland import ENTRANCE, GrasslandInstance, ROAD, TOWN_ROAD
 import mill_road_map as mill
 import river
 import windehus
@@ -39,6 +39,8 @@ except ImportError:                                     # pygame is only there f
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 TILE = 16
+HIGH_WALL = ASSETS / "mountain" / "heights.png"
+MOUTH_X = (ENTRANCE[0] + .5) * TILE
 FOOT = 7                                                # from the middle of somebody's picture to the soles of their feet
 SHORT, LONG = 2.6, 6.2                                  # how high grass stands, in dots. A person is 16
 FAR = 24                                                # further than this between two frames, and they haven't walked it
@@ -52,6 +54,22 @@ def meadow_wind(app, scale, view):
 class Breeze(MeadowWind):
     """The grass as it was: a tuft here and there that stirs, over ground pictures the game builds itself."""
     living = False
+    high_wall = None
+
+    def render(self, camera):
+        super().render(camera)
+        cx, cy = camera
+        canvas = self.app.canvas
+        if self.area == "fields" and cy < 0:
+            if self.high_wall is None:
+                art = tk.PhotoImage(master=canvas, file=str(HIGH_WALL))
+                self.heights = canvas.on_grid(art.zoom(self.scale))
+                self.high_wall = canvas.create_image(0, 0, image=self.heights, anchor="s")
+                canvas.tag_lower(self.high_wall)
+            canvas.coords(self.high_wall, (MOUTH_X - cx) * self.scale, -cy * self.scale)
+            canvas.itemconfigure(self.high_wall, state="normal")
+        elif self.high_wall is not None:
+            canvas.itemconfigure(self.high_wall, state="hidden")
 
     def covers(self):
         return False
@@ -166,6 +184,14 @@ def fields(still=False, foul=False):
     Its pines are living trees (living_trees.py). still: as they were painted instead, never moving. foul: so is the river."""
     meadow = _load(ASSETS / "grassland" / "fields.png")
     looks = [_load(path if still or name != "woods" else path.with_name("floor.png")) for name, path, _ in LAYERS]
+    wall = _load(HIGH_WALL if still else HIGH_WALL.with_name("bluffs.png"))
+    west = int(MOUTH_X) - wall.get_width() // 2
+    if not still:
+        # The living pines stand on both sides of the upper map edge. Lay down
+        # the rock behind them before the game draws their windblown branches.
+        height = wall.get_height() - (ENTRANCE[1] + 1) * TILE
+        looks[0].blit(wall, (west + 32, -height), (32, 0, wall.get_width() - 64, wall.get_height()))
+        wall = wall.subsurface((0, 0, wall.get_width(), height))
     strips = [pygame.Rect(left * TILE, top * TILE, (right - left) * TILE, (bottom - top) * TILE)
               for left, top, right, bottom in river.strips()]
     art = {}
@@ -200,15 +226,17 @@ def fields(still=False, foul=False):
         wet = wet or [(water, (0, 0)), (standing, (0, 0))]
     taken = _covered(meadow.get_size(), *wet, *((look, (0, 0)) for look in looks))
     country = _meadow(waves, lie_of_the_land(field_marks(taken), taken, 5.8), river.FRAME_SECONDS)
+    country.high_wall = wall, west
     country.lee = lee(WOODS)
     if not still:
-        country.grove = _grove(ASSETS / "woods", meadow.get_size(), WOODS)
+        rock = [(y, int(MOUTH_X) + x, *tree) for y, x, *tree in _trees(HIGH_WALL.with_name("pines.txt"))]
+        country.grove = _grove(ASSETS / "woods", meadow.get_size(), WOODS, extra=rock)
     return country
 
 
-def _grove(folder, size, wood, pines=None):
+def _grove(folder, size, wood, pines=None, extra=()):
     """The living trees of a country this big, whose painter keeps its pictures in this folder. wood: the tiles they stand on."""
-    return Grove(_trees(folder / "pines.txt"), _wind(), pines or _pines(), gloom(size, wood))
+    return Grove([*_trees(folder / "pines.txt"), *extra], _wind(), pines or _pines(), gloom(size, wood))
 
 
 def _trees(path):

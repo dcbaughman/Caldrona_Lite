@@ -9,7 +9,7 @@ strips alike. Back to front:
 from pathlib import Path
 import tkinter as tk
 
-from grassland import RIDGE, TOWN_ROAD
+from grassland import ENTRANCE, RIDGE, TOWN_ROAD
 from old_city import PAVED
 from river import RIVER
 from woods import BLOCKED as WOODS_BLOCKED, TRACK_WEST, TRAIL
@@ -26,7 +26,7 @@ def _around(tiles, reach=1):
 
 MOUNTAIN = frozenset(({(x, y) for x in range(FIELD[0]) for y in range(3)} | set(RIDGE)) - set(TOWN_ROAD) - set(RIVER))
 LAYERS = (
-    ("mountain", ASSETS / "mountain" / "cover.png", _around(MOUNTAIN, 1)),
+    ("mountain", ASSETS / "mountain" / "cover.png", _around(MOUNTAIN, 1) | _around([ENTRANCE], 3)),
     ("old city", ASSETS / "old_city" / "ground.png", _around(PAVED, 1)),
     ("woods", ASSETS / "woods" / "cover.png", _around(WOODS_BLOCKED, 1) | TRAIL | TRACK_WEST),
 )

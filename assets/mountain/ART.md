@@ -2,7 +2,13 @@
 
 `prepare_mountain.py` gives the cliffs along the top of the field and the ridge running down from
 them (`grassland.RIDGE`) their height, as one see-through picture laid over the field wherever it is
-built. Run it again after changing the ridge.
+built. Run it again after changing the ridge or the artwork in `sunrest_heights.py`.
+
+- `heights.png` extends the cliff seven tiles above the field for the first camera pan.
+  The animated renderer uses `bluffs.png` for the bare rock across the map boundary and
+  adds the trees from `pines.txt` to the field grove. Their positions are relative to the
+  mine centerline and row zero. The static renderer uses the finished painting instead.
+  Both leave the playable map unchanged.
 
 - `cover.png` is the whole field at native size (1024 x 640). Every column of rock that meets the
   grass ends in a cliff face two tiles tall: tilted layers of rock, each lit along its top, split by

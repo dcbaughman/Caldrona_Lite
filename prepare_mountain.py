@@ -1,7 +1,7 @@
 """Give the mountain over the Sunrest fields its height: the cliffs along the top of the field and the
 ridge that runs down from them (grassland.RIDGE), drawn as one see-through picture laid over the field.
 
-    python prepare_mountain.py              writes assets/mountain/cover.png
+    python prepare_mountain.py              writes assets/mountain/{cover,heights}.png
 
 Seen from above and to the south, like everything in the field:
     - the bottom two tiles of every column of rock that meets the grass are a cliff face: layered
@@ -200,29 +200,16 @@ def draw():
                     if right_open and u > 12:
                         colour = T.mix(colour, SHADE, .3 if u < 15 else .5)  # the east edge, in shade
                 cover.set_at((x, y), colour)
-    cave_mouth(cover)
     shadows(cover)
+    cave_mouth(cover)
     return cover
 
 
 def cave_mouth(cover):
-    """The way into the excavation: a dark mouth in the cliff, propped with timbers like a mine."""
-    tx, ty = ENTRANCE
-    ox, oy = tx * TILE, ty * TILE
-    for v in range(-6, TILE):
-        for u in range(1, 15):
-            d = hypot((u + .5 - 8) / 6.4, max(0, 7 - (v + .5)) / 9.5)
-            if v >= 1 and d <= 1:
-                depth = 1 - (v / TILE) * .5
-                cover.set_at((ox + u, oy + v), T.mix((14, 12, 18), (34, 30, 38), (1 - depth) * .6))
-    for v in range(1, TILE):                                     # the two posts
-        for u in (2, 3, 12, 13):
-            cover.set_at((ox + u, oy + v), T.ramp(TIMBER, 2.6 if u in (2, 12) else 1.2))
-    for u in range(1, 15):                                       # and the lintel across them
-        for v in (1, 2):
-            cover.set_at((ox + u, oy + v), T.ramp(TIMBER, 3 if v == 1 else 1.4))
-    for u, v in ((5, 3), (9, 3), (7, 3)):                         # a few nails and a dark gap under it
-        cover.set_at((ox + u, oy + v), T.ramp(TIMBER, .4))
+    """The Mill Road reuses draw() with this Sunrest-specific pass switched off."""
+    from sunrest_heights import paint, settle
+    face, _, _ = paint()
+    settle(cover, face, ENTRANCE[0] * TILE + TILE // 2)
 
 
 def shadows(cover):
@@ -244,7 +231,14 @@ def shadows(cover):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    from sunrest_heights import paint, RISE
     pygame.image.save(draw(), str(OUT / "cover.png"))
+    face, bare, trees = paint()
+    pygame.image.save(bare, str(OUT / "bluffs.png"))
+    with (OUT / "pines.txt").open("w", encoding="utf8") as out:
+        for tree in trees:
+            print(*tree, file=out)
+    pygame.image.save(face.subsurface((0, 0, face.get_width(), RISE)), str(OUT / "heights.png"))
 
 
 if __name__ == "__main__":
