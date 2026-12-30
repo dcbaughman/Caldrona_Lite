@@ -18,7 +18,7 @@ import prepare_town_tiles
 import prepare_woods
 from river import RIVER
 import windehus
-from woods import BLOCKED, WOODS
+from woods import BLOCKED, FIELD_SIZE, WOODS
 
 ROOT = Path(__file__).resolve().parent
 TILE = 16
@@ -35,7 +35,8 @@ class LivingTreesTests(unittest.TestCase):
         pool = prepare_woods.pine_pool()
         painted = [(foot, left, *key) for foot, left, key in prepare_woods.clear_the_road(prepare_woods.place_pines(pool), pool)]
         self.assertEqual(field_grass._trees(ROOT / "assets" / "woods" / "pines.txt"), painted)
-        self.assertEqual(len(self.grove.trees), len(painted))
+        cliff = field_grass._trees(ROOT / "assets" / "mountain" / "pines.txt")      # and the ones over the mouth of the cave
+        self.assertEqual(len(self.grove.trees), len(painted) + len(cliff))
 
     def test_what_is_under_them_is_the_same_wood(self):
         cover, floor = (pygame.image.load(str(ROOT / "assets" / "woods" / f"{name}.png")) for name in ("cover", "floor"))
@@ -126,8 +127,8 @@ class LivingTreesTests(unittest.TestCase):
     def test_only_the_wood_is_different(self):
         """Out in the open the ground is dot for dot what it was with the painted pines."""
         was, now = field_grass.fields(still=True), self.country
-        for y in range(0, 640, 5):
-            for x in range(0, 1024, 7):
+        for y in range(0, FIELD_SIZE[1] * TILE, 5):
+            for x in range(0, FIELD_SIZE[0] * TILE, 7):
                 if (x // TILE, y // TILE) not in WOODS | BLOCKED | RIVER and y >= 48:
                     self.assertEqual(was.ground.get_at((x, y)), now.ground.get_at((x, y)), (x, y))
 
@@ -161,15 +162,27 @@ class LivingTreesTests(unittest.TestCase):
     def test_none_of_them_stands_or_leans_far_out_over_open_ground(self):
         """People are drawn in front of the wood, so a bough may reach a little way over the grass, but not a tree."""
         grove, far = self.grove, 0
+        cliff = {(foot, int(field_grass.MOUTH_X) + left) for foot, left, *_ in field_grass._trees(ROOT / "assets" / "mountain" / "pines.txt")}
         for foot, left, _, _, _, _, parts in grove.trees:
             tx, ty = int(left + MIDDLE) // TILE, (foot - 4) // TILE
-            if 0 <= tx < 64 and ty < 40:
+            if 0 <= tx < FIELD_SIZE[0] and ty < FIELD_SIZE[1] and (foot, left) not in cliff:
                 self.assertTrue((tx, ty) in WOODS or (tx, ty) in RIVER, (tx, ty))
             for _, _, x, _, give, _ in parts:
                 far = max(far, give * 1.6)
         self.assertLess(far, 9)
         self.assertGreater(far, 3)
         self.assertTrue(WOODS <= BLOCKED)
+
+    def test_east_pines_stay_behind_the_fence_in_wind(self):
+        from woods import TRAIL_FENCE, STOCKADE_ORIGIN, BROKEN_RAIL
+        left = (TRAIL_FENCE[0] - 1) * TILE
+        top = STOCKADE_ORIGIN[1] * TILE
+        # Accumulate a range of wind poses, including the branches nearest the gate.
+        sheet = pygame.Surface((64, BROKEN_RAIL[1]*TILE - top), pygame.SRCALPHA)
+        for beat in range(100):
+            self.grove.paint(sheet, left, top, beat * .47)
+        self.assertTrue(sheet.get_bounding_rect().width)
+        self.assertGreaterEqual(sheet.get_bounding_rect().left, TILE)
 
     def test_a_gust_goes_through_the_wood_in_time(self):
         grove, wind = self.grove, self.grove.wind

@@ -20,6 +20,10 @@ import mill_road_map
 import tabulae
 import river_key
 import roost
+import glasshouse_map
+import lake_map
+import lamp_road_map
+import headwaters_map
 import hushwood
 import ore_seams
 import townsfolk
@@ -75,6 +79,17 @@ def capture(app):
     # And the Hushwood, past the towpath's end.
     if getattr(app, 'in_town', False) and town is not None and getattr(town, 'hushwood', None) is not None and town.hushwood.inside:
         state['below'] = 'hushwood'
+    # And the climb past it, to the Headwaters.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'headwaters', None) is not None and town.headwaters.inside:
+        state['below'] = 'headwaters'
+    # And the Glasshouse, at the top of it.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'glasshouse', None) is not None and town.glasshouse.inside:
+        state['below'] = 'glasshouse'
+    # And the lamp road, past it.
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'lamp_road', None) is not None and town.lamp_road.inside:
+        state['below'] = 'lamp_road'
+    if getattr(app, 'in_town', False) and town is not None and getattr(town, 'lake', None) is not None and town.lake.inside:
+        state['below'] = 'lake'
     # And the sunken city, under the tomb.
     if getattr(app, 'in_town', False) and town is not None and getattr(town, 'city', None) is not None and town.city.inside:
         state['below'] = 'city'
@@ -101,7 +116,7 @@ def validate(state):
     for key in ('x','y'):
         if type(state[key]) not in (int,float) or not math.isfinite(state[key]) or not 0 <= state[key] < 10000:
             raise SaveError('Invalid save position.')
-    if 'below' in state and (state['below'] not in ('waterway', 'towpath', 'tomb', 'hushwood', 'city', 'drovers', 'mill_road') or not state['outdoors']):
+    if 'below' in state and (state['below'] not in ('waterway', 'towpath', 'tomb', 'hushwood', 'headwaters', 'glasshouse', 'lamp_road', 'lake', 'city', 'drovers', 'mill_road') or not state['outdoors']):
         raise SaveError('Invalid save position.')
     if state['direction'] not in ('up','down','left','right') or state['temur_story'] not in ('waiting','joined','declined','searching'):
         raise SaveError('Invalid journey state.')
@@ -181,6 +196,14 @@ def validate(state):
             raise SaveError('Invalid sunken city progress.')
         if 'hushwood' in story and not hushwood.valid_progress(story['hushwood']):
             raise SaveError('Invalid Hushwood progress.')
+        if 'headwaters' in story and not headwaters_map.valid_progress(story['headwaters']):
+            raise SaveError('Invalid Headwaters progress.')
+        if 'glasshouse' in story and not glasshouse_map.valid_progress(story['glasshouse']):
+            raise SaveError('Invalid Glasshouse progress.')
+        if 'lake' in story and not lake_map.valid_progress(story['lake']):
+            raise SaveError('This save has invalid story progress.')
+        if 'lamp_road' in story and not lamp_road_map.valid_progress(story['lamp_road']):
+            raise SaveError('Invalid lamp road progress.')
         if 'roost' in story and not roost.valid_progress(story['roost']):
             raise SaveError('Invalid Roost progress.')
         if 'drovers' in story and not drovers_map.valid_progress(story['drovers']):

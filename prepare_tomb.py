@@ -11,6 +11,8 @@ limestone gone grey in the dark, lit by the keepers' blue lamps; daylight comes 
     pillar.png, sarcophagus.png, tablet.png
     socket-<n>.png      the seal puzzle's close-up of a door with n sockets
     glyph-<word>.png    a word as the puzzle shows it in a socket, and -lit once it answers
+    door-<n>.png        the keepers' door: its slab shut (0), and drawing back (1-4)
+prepare_tomb_door.py paints whatever else that door wants: the dark, the light coming up, and what binds it.
 """
 from math import atan2, cos, exp, hypot, pi, sin
 from pathlib import Path
@@ -64,12 +66,15 @@ def smooth(x, y, cell, seed):
 
 
 # --- what is where ----------------------------------------------------------------------------
-def solid_grid(open_seals):
-    """The map's codes, with the seals' gaps open or shut."""
+def solid_grid(open_seals, walk=True):
+    """The map's codes, with the seals' gaps open or shut. walk: whether the hall south of the porch is there at all."""
     rows = [list(row) for row in M.GRID]
     for key in M.SEALS:
         for x, y in M.seal_tiles(key):
             rows[y][x] = M.FLOOR if open_seals else M.ROCK
+    if not walk:
+        for y in range(M.WALK_TOP, M.DOOR[1]):
+            rows[y] = [M.ROCK] * M.WIDTH
     return rows
 
 
@@ -127,7 +132,8 @@ def lamp_spot(tile):
 
 
 LAMPS = [lamp_spot(t) for t in M.LAMPS]
-DAYLIGHT = ((29 * TILE + 16, 72 * TILE + 6, 54, 1.35),)          # up the stair from the towpath
+FOOT = (M.WAY_OUT[0][1] + 1) * TILE
+DAYLIGHT = ((30 * TILE, FOOT + 6, 50, 1.1), (30 * TILE, FOOT - 5 * TILE, 108, .34))     # up the stair from the towpath, and into the room over it
 CELL = 4
 
 
@@ -138,6 +144,10 @@ def _light_at(x, y):
         near = dx * dx + dy * dy
         if near < 5:
             blue += .9 * exp(-near * 1.4)
+    for tx, ty in M.BOWLS:
+        near = ((x - tx * TILE - 8) / 40) ** 2 + ((y - ty * TILE - 10) / 30) ** 2
+        if near < 5:
+            blue += .62 * exp(-near * 1.4)
     day = 0.0
     for dx, dy, r, power in DAYLIGHT:
         far = ((x - dx) ** 2 + ((y - dy) * .55) ** 2) / (r * r)
@@ -252,11 +262,116 @@ def inlay(x, y):
     return None
 
 
+def circuit():
+    """The groove cut in the porch's floor, from its ring round by every lamp: {(x, y): how far along it from the ring, px}."""
+    cx, cy = 30 * TILE, 59 * TILE
+    left, right = (tx * TILE + 8 for tx in (M.BOWLS[0][0], M.BOWLS[1][0]))
+    top, foot = 54 * TILE + 5, M.BOWLS[2][1] * TILE + 6
+    out = {}
+    for y in range(top, cy - 23):                               # north from the ring, and along under the wall
+        out[cx, y] = cy - 23 - y
+    for x in range(left, right + 1):
+        out[x, top] = cy - 23 - top + abs(x - cx)
+    for side, edge in ((-1, left), (1, right)):                 # and out to either side, past the stands
+        for x in range(cx + side * 31, edge, side):
+            out[x, cy] = abs(x - cx) - 31
+        for y in range(top, foot + 1):
+            out[edge, y] = min(abs(edge - cx) - 31 + abs(y - cy), out.get((edge, y), 999), cy - 23 - top + abs(edge - cx) + y - top)
+    return out
+
+
+CIRCUIT = circuit()
+
+
+def walk_line():
+    """The groove up the middle of the bearer's walk, from the door round both its turns to the ring in the porch:
+    {(x, y): how far along it from the door, px}."""
+    out, far = {}, 0
+    for (x0, y0), (x1, y1) in zip(M.WALK_LINE, M.WALK_LINE[1:]):
+        dx, dy = (x1 > x0) - (x1 < x0), (y1 > y0) - (y1 < y0)
+        for k in range(abs(x1 - x0) + abs(y1 - y0)):
+            out[x0 + dx * k, y0 + dy * k] = far
+            far += 1
+    return out
+
+
+WALK = walk_line()
+
+
+def walked(x, y):
+    """The bearer's walk: narrow flags laid across it, and two tracks worn in them either side of the groove, where the same feet
+    had always gone."""
+    tone = flag(x, y, 12, 14) - .3
+    near = min((abs(x + .5 - x0) if x0 == x1 else abs(y + .5 - y0) for (x0, y0), (x1, y1) in zip(M.WALK_LINE, M.WALK_LINE[1:])
+                if min(x0, x1) - 12 <= x <= max(x0, x1) + 12 and min(y0, y1) - 12 <= y <= max(y0, y1) + 12), default=99)
+    track = max(0.0, 1 - abs(near - 7.5) / 3.4)
+    if (x, y) in WALK:
+        return 3.2
+    tone += (7.3 - tone) * track * .7 + track * .2
+    return tone + ((x - 1, y) in WALK or (x, y - 1) in WALK) * 1.1
+
+
+def plinth(x, y):
+    """The low block in the alcove, and the four places worn in it by somebody who stood there a very long time."""
+    u, v = x - M.BEARER[0][0] * TILE, y - M.BEARER[0][1] * TILE
+    if not (2 <= u < 30 and 3 <= v < 16):
+        return walked(x, y) - 1.4
+    if v >= 13:
+        return 3.4 - (v - 13) * .5
+    for cx, cy in ((7, 6), (25, 6), (6, 10), (26, 10)):
+        d = hypot((u + .5 - cx) / 3.6, (v + .5 - cy) / 1.9)
+        if d < 1:
+            return 4.9 + d * 1.6
+    return 8.7 + (v == 3 or u == 2) * .9 - (u == 29) * 1.6 - (v == 12) * .6 + (noise(x, y, 36) - .5) * .5
+
+
 def steps(x, y):
-    """The stair down to the towpath: treads every 8 px, worn in the middle."""
+    """The stair down to the ledge: treads every 8 px, worn in the middle."""
     v = (y - 64 * TILE) % 8
     mid = 1 - abs(x - 30 * TILE) / 16
     return (7.6 + mid * .6 if v < 5 else 5.0 if v < 7 else 3.4) + (noise(x // 4, y // 8, 31) - .5) * .7
+
+
+def waiting_room(x, y):
+    """The mourners' room: plain flags, worn smooth up the middle by everybody who ever came in, as far as the line. The line is
+    a strip of slate, and the floor just short of it is worn down in a row of places, where they all stood."""
+    line = M.LINE * TILE + 9
+    if 0 <= y - line < 5 and 25 * TILE <= x < 35 * TILE:
+        v = y - line
+        end = x < 25 * TILE + 1 or x >= 35 * TILE - 1
+        return 8.8 if v == 0 else 8.2 if v == 4 or end else 3.4 + (noise(x // 5, v, 32) - .5) * .8
+    for n, cx in enumerate((26, 27.7, 29.3, 30.7, 32.3, 34)):
+        d = hypot((x + .5 - cx * TILE) / (8 + n % 2 * 2), (y + .5 - (line + 12 + n * 5 % 3)) / 4.5)
+        if d < 1:
+            return 6.5 + d * 1.3 + (noise(x, y, 35) - .5) * .4
+    tone = flag(x, y, 10, 20)
+    worn = max(0.0, 1 - abs(x + .5 - 30 * TILE) / 30) * (y > line)
+    return tone + (8.0 + (smooth(x, y, 7, 33) - .5) * .5 - tone) * worn * .75
+
+
+def paint_benches(s, lm):
+    """The two benches along the walls, seen from above: a slab each, worn into hollows, on three blocks."""
+    for side, tx in ((1, 21), (-1, 38)):
+        top, foot = M.BENCHES[0][1] * TILE + 3, (M.BENCHES[3][1] + 1) * TILE - 9
+        wall = tx * TILE if side > 0 else (tx + 1) * TILE - 1
+        for y in range(top, foot + 7):
+            for k in range(12):
+                x = wall + side * k
+                if y < foot:
+                    seat = (y - top) / (foot - top) * 3 % 1
+                    tone = 9.0 - (k > 10) * 1.4 + (noise(x, y, 34) - .5) * .5
+                    dip_ = hypot((seat - .5) * 2.3, (k - 5.5) / 4.4)
+                    if dip_ < 1:
+                        tone -= 1.5 * (1 - dip_ * .6) - (seat > .5) * dip_ * .8
+                    tone += (y == top) * .8
+                elif k < 11:
+                    tone = 5.6 - (y - foot) * .35 - (y == foot) * 1.8
+                else:
+                    continue
+                s.set_at((x, y), lit(tone, x, y, lm))
+            for k in range(12, 16):                                  # what it throws on the floor
+                x = wall + side * k
+                s.set_at((x, y), mix(s.get_at((x, y))[:3], VOID, .42 - (k - 12) * .1))
 
 
 def chips(x, y, seed, density):
@@ -274,6 +389,12 @@ def floor_tone(x, y, grid):
         return 3.0 - (y % TILE) * .18
     if name == "The Keepers' Stair":
         return steps(x, y)
+    if name == "The Mourners' Room":
+        return waiting_room(x, y)
+    if name == "The Keepers' Door":
+        return walked(x, y) if y >= M.DOOR[1] * TILE + 96 - 2 * TILE or (x, y) in WALK else flag(x, y, 2) + .5 * (1 - abs(x + .5 - 30 * TILE) / 16)
+    if name == "The Bearer's Walk":
+        return plinth(x, y) if (tx, ty) in M.BEARER else walked(x, y)
     if name == "Odra's Vault":
         hit = inlay(x, y)
         if hit:
@@ -313,7 +434,9 @@ def floor_tone(x, y, grid):
             return 5.0
         if d < 24:
             return 7.9 + (smooth(x, y, 7, 23) - .5) * .4 - (d < 5) * 1.2 + (d < 2.5) * 2.4
-        return flag(x, y, 2)
+        if (x, y) in CIRCUIT or (x, y) in WALK:
+            return 3.6
+        return flag(x, y, 2) + ((x - 1, y) in CIRCUIT or (x, y - 1) in CIRCUIT) * 1.0
     return flag(x, y, 9)
 
 
@@ -393,6 +516,39 @@ def mural_art(key, w, h):
         for ex in (w // 2 - 5, w // 2 + 3):
             for i in range(3):
                 paint[ex + i, 12] = LIME[2]                     # its eyes, shut
+    elif key == "bearer":                                       # stooped, going in at the door with somebody on its back
+        pygame.draw.rect(m, (255, 255, 255), (w - 8, 1, 8, h - 2))
+        for y in range(4, h - 1):
+            for x in range(w - 6, w - 1):
+                paint[x, y] = LIME[1]
+        for i in range(2):
+            figure(m, 2 + i * 4, 10, 8)
+        shape = ("....bbbbbb...",                               # b: who it is carrying. x: the bearer
+                 "...bbbbbbbb..",
+                 "....bbbbbbxx.",
+                 ".....xxxxxxxx",
+                 "....xxxxxxxxx",
+                 "....xxxxxxxx.",
+                 "...xxxxxxx...",
+                 "...xxxxxx....",
+                 "...xxx.xxx...",
+                 "...xx...xx...",
+                 "..xxx...xxx..")
+        for y, row in enumerate(shape):
+            for x, c in enumerate(row):
+                if c != ".":
+                    m.set_at((8 + x, y + h - 12), (255, 255, 255))
+                    paint[8 + x, y + h - 12] = LIME[10 if c == "b" else 7 if y < 5 else 6]
+        for x in (12, 15):
+            paint[x, h - 11] = LIME[6]                          # the cloth, tied
+        paint[19, h - 9] = SUN[5]
+    elif key == "wait":                                         # two lines of the old hand
+        for row in range(2):
+            for i in range(5 - row):
+                word = ("vela", "dorma", "shala", "nul", "kanta")[(i + row * 2) % 5]
+                for x, y in PLW.carve_mask(word, .055, (2 + i * 5 + row * 2 - 30 * .055, 1 + row * 9), (w, h)):
+                    if y < 9 + row * 9:
+                        paint[x, y] = LIME[3]
     elif key == "carry":
         for i in range(3):
             x = 6 + i * 10
@@ -612,9 +768,20 @@ def paint_seal(s, key, lm, seals=M.SEALS):
         s.set_at((x0 + 15, y), mix(s.get_at((x0 + 15, y))[:3], GLOW[3], .45))
 
 
+def wall_letters():
+    """[(x, y)] of the word that lies across the porch's south wall while it is shut, three times over, in map px. The old hand is
+    written down a stone, so along a wall it lies on its side."""
+    _, units = PLW.word_strokes(M.DOOR_WORD)
+    scale, tall = min(.16, 27 / units), 12
+    word = PLW.carve_mask(M.DOOR_WORD, scale, (tall / 2 - 30 * scale, 1), (tall, 30))
+    top, long = min(y for _, y in word), max(y for _, y in word) - min(y for _, y in word) + 1
+    middle, foot = (M.DOOR[0] + 1) * TILE, M.WALK_TOP * TILE + 4
+    return [{(round(middle + n * (long + 3) - long / 2) + y - top, foot + tall - 1 - x) for x, y in word} for n in (-1, 0, 1)]
+
+
 # --- the whole tomb -------------------------------------------------------------------------------------
-def paint(open_seals, lm):
-    grid = solid_grid(open_seals)
+def paint(open_seals, lm, walk=True):
+    grid = solid_grid(open_seals, walk)
     face = faces(grid)
     dist = wall_distance(grid, face)
     s = pygame.Surface((W, H))
@@ -668,6 +835,9 @@ def shadows(s):
         oval(x * TILE + 10, (y + 1) * TILE - 1, 9, 3.2)
     for x, y in M.STELES:
         oval(x * TILE + 10, (y + 1) * TILE - 1, 9, 3)
+    for x, y in M.BOWLS:
+        oval(x * TILE + 9, (y + 1) * TILE - 1, 7, 2.6)
+    oval(M.DOOR_SHRINE[0] * TILE + 9, (M.DOOR_SHRINE[1] + 1) * TILE - 1, 9, 3)
     (x, y), _ = M.SARCOPHAGUS
     oval(x * TILE + 18, (y + 1) * TILE, 19, 4)
     (x, y), _ = M.TABLET
@@ -684,6 +854,8 @@ def details(s, lm):
     paint_river_door(s, lm)
     paint_shelves(s, lm)
     paint_sconces(s, lm)
+    paint_sconces(s, lm, [lamp_spot(tile) for tile in M.DOOR_LAMPS])
+    paint_benches(s, lm)
     rng = random.Random(5)
     for cx, cy, n in ((56 * TILE, 26 * TILE, 9), (46 * TILE + 6, 21 * TILE, 6), (15 * TILE, 32 * TILE, 5)):
         for _ in range(n):                                      # fallen stones in the corners
@@ -929,6 +1101,29 @@ def seal_frames(key, shut, open_, seals=M.SEALS):
     return frames
 
 
+def wall_frames(walled, open_):
+    """The porch's south wall over the mouth of the walk: shut (0), then drawing apart (1-4) with the hall coming up behind it.
+    walled: the tomb painted as though there were no hall there."""
+    x0, y0, x1, y1 = M.WALL_BOX
+    left, foot = M.DOOR[0] * TILE, (M.WALK_TOP + 4) * TILE
+    seam = left + TILE
+    frames = []
+    for f in range(5):
+        s = pygame.Surface((x1 - x0, y1 - y0))
+        back = round(f / 5 * TILE)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                off = abs(x + .5 - seam)
+                here = mix(walled.get_at((x, y))[:3], open_.get_at((x, y))[:3], f / 5)
+                if left <= x < left + 2 * TILE and y < foot and off > back:       # the leaf itself moves
+                    here = walled.get_at((x - back if x >= seam else x + back, y))[:3]
+                    if f and off < back + 2:                    # and shows its edge
+                        here = mix(here, LIME[8 if off < back + 1 else 4], .75 * max(0, 1 - (y - y0) / 26))
+                s.set_at((x - x0, y - y0), here)
+        frames.append(s)
+    return frames
+
+
 def main(folder=OUT):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -945,6 +1140,8 @@ def main(folder=OUT):
     for key in M.SEALS:
         paint_seal(shut, key, lm)
     print("shut", flush=True)
+    for f, frame in enumerate(wall_frames(paint(True, lm, walk=False)[0], open_)):
+        pygame.image.save(frame, str(folder / f"wall-{f}.png"))
     pygame.image.save(open_, str(folder / "ground.png"))
     for key in M.SEALS:
         for f, frame in enumerate(seal_frames(key, shut, open_)):

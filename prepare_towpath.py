@@ -122,7 +122,7 @@ def off_road(x, y):
     towpath, and opens out where there is somewhere to go: the port, the landing, the keepers' steps."""
     middle = 5 * TILE + 9 + wave(x, 1.0, 2.2)
     off = abs(y + .5 - middle) - 12.5
-    steps_ = sorted(M.DOOR)
+    steps_ = sorted(tile for tile in M.marks("^") if tile[1] == M.STEPS_FOOT[1])
     for x0, x1, down in ((M.PORT[0] * TILE - 6, M.PORT[1] * TILE + 6, True), (72 * TILE - 4, 79 * TILE + 4, True),
                          (steps_[0][0] * TILE - 2, (steps_[-1][0] + 1) * TILE + 2, False)):
         if (y > middle) == down:
@@ -451,7 +451,7 @@ def ground_pixel(x, y):
         return far_bank(x, y)
     if m == "f":
         return riverbed(x, y) if y // TILE == 19 else far_bank(x, y)
-    return bluff_top(x, y)                                       # B; and b, C, ^, drawn over below
+    return bluff_top(x, y)                                       # B; and b, C, ^ and u, drawn over below
 
 
 def paint_flat():
@@ -466,18 +466,18 @@ def paint_flat():
 
 # --- the bluffs -----------------------------------------------------------------------------------
 def paint_bluffs(g):
-    """The bluff's face over every b tile, the headland's top and face, and the keepers' door."""
+    """The bluff's face over every b tile, the headland's top and face, and the two ways up it."""
     for tx in range(COLS):
         for ty in range(ROWS):
             m = at(tx, ty)
-            if m not in "bCD^":
+            if m not in "bC^u":
                 continue
             # The face runs down the last FACE rows of rock in this column above open ground.
             run_end = ty
-            while run_end + 1 < ROWS and at(tx, run_end + 1) in "bCD^":
+            while run_end + 1 < ROWS and at(tx, run_end + 1) in "bC^u":
                 run_end += 1
             run_start = ty
-            while run_start > 0 and at(tx, run_start - 1) in "bCBD^":
+            while run_start > 0 and at(tx, run_start - 1) in "bCB^u":
                 run_start -= 1
             face_rows = 2 if m == "C" else 3
             face_top = max(run_start, run_end - face_rows + 1)
@@ -487,14 +487,15 @@ def paint_bluffs(g):
                     top_px = PM.lip(x, face_top * TILE)
                     if y >= top_px:                                  # the mountain's own cliff, a tile taller
                         colour = PM.face_colour(x, y, face_top * TILE, (run_end + 1) * TILE)
-                        if not at(tx - 1, ty) in "bCD^BT" and u < 2:
+                        if not at(tx - 1, ty) in "bC^uBT" and u < 2:
                             colour = mix(colour, PM.ROCK[6], .45)    # lit on its west end
                     elif y >= top_px - 1:
                         colour = ramp(PM.ROCK, 5.4)                  # the lit lip
                     else:
                         colour = bluff_top(x, y)
                     g.set_at((x, y), colour)
-    portal(g)
+    fenns_steps(g)
+    keepers_steps(lambda x, y, colour: g.set_at((x, y), colour) if 0 <= y else None)
 
 
 # The keepers' pale limestone, the same stone as the tomb inside (prepare_tomb.LIME).
@@ -503,45 +504,59 @@ KEEP = ((16, 16, 23), (37, 37, 47), (67, 66, 78), (107, 104, 114), (139, 134, 14
 DEEP = ((6, 6, 10), (12, 14, 22), (20, 30, 48), (36, 64, 104), (80, 140, 196))
 
 
-def portal(g):
-    """The keepers' door cut in the bluff's face: an arch of pale dressed stone over a dark way in,
-    blue lamplight far inside, two glyphs on its keystone, and steps up to it from the towpath."""
-    tiles = sorted(M.DOOR)
-    x0, x1 = min(t[0] for t in tiles) * TILE, (max(t[0] for t in tiles) + 1) * TILE
-    top, sill = min(t[1] for t in tiles) * TILE + 2, (max(t[1] for t in tiles) + 1) * TILE
-    cx, spring = (x0 + x1) / 2, top + 13
-    r_in, r_out = 10.0, 15.0
-    for y in range(top - 1, sill):
+def keepers_steps(put):
+    """The keepers' steps, up from the road through a cut in the bluff to the ledge over it: broad treads of their own pale
+    stone, worn hollow, the raw slate coming in over their ends; down in the shade of the cut at the foot and out in the light
+    by the top. put(x, y, colour) puts a pixel where whoever is painting has room for it: the lower steps are in the ground
+    here, and the rest of them in prepare_tomb_front.py's picture of what is above."""
+    tiles = [tile for tile in M.marks("^") if tile[1] >= -2]
+    x0, x1 = min(x for x, _ in tiles) * TILE, (max(x for x, _ in tiles) + 1) * TILE
+    top, foot = min(y for _, y in tiles) * TILE, (max(y for _, y in tiles) + 1) * TILE
+    for y in range(top, foot):
+        step, v = divmod(foot - 1 - y, 8)                           # v counts up from the foot of each step: its riser, then its tread
+        deep = (y - top) / (foot - top)                             # how far down in the cut
         for x in range(x0, x1):
-            u = x + .5 - cx
-            d = hypot(u, y + .5 - spring) if y < spring else abs(u)
-            if d < r_in:                                            # the way in, dark, a glow far down it
-                down = (y - top) / (sill - top)
-                tone = .4 + down * 1.6 - abs(u) / r_in * .6 + (noise(x, y, 181) - .5) * .4
-                colour = ramp(DEEP, tone)
-                if y > sill - 7 and abs(u) < 5:
-                    colour = mix(colour, DEEP[3], (y - (sill - 7)) / 7 * .6)
-                g.set_at((x, y), colour)
-            elif d < r_out:                                         # the arch's dressed stones
-                if y < spring:
-                    a = atan2(y + .5 - spring, u)
-                    joint = abs(((a + pi) / pi * 7) % 1 - .5) > .44
-                else:
-                    joint = (y - spring) % 7 == 6
-                lit_side = (u < 0) * 1.0 + (y < spring) * .6
-                tone = 4.4 + lit_side + (noise(x // 3, y // 3, 182) - .5) * .7 - (d > r_out - 1.2) * 1.6 - (d < r_in + 1) * .8
-                g.set_at((x, y), ramp(KEEP, tone - joint * 2.2))
-    for x, y in ((cx - 2, top + 1), (cx - 2, top + 2), (cx - 1, top + 3), (cx + 1, top + 1), (cx + 2, top + 2),
-                 (cx + 1, top + 3), (cx + 1, top + 4)):
-        g.set_at((int(x), int(y)), DEEP[3])                         # two glyphs cut on the keystone
-    for y in range(sill, sill + TILE):                              # the steps up to it
-        v = (y - sill) % 6
-        for x in range(x0 + 2, x1 - 2):
-            u = x + .5 - cx
-            wear = 1 - min(1, abs(u) / 13)
-            tone = (5.0 + wear * .8 if v < 3 else 3.6 if v < 5 else 1.6) - (abs(u) > 13) * 1.6
-            tone += (noise(x // 4, (y - sill) // 6, 183) - .5) * .6
-            g.set_at((x, y), ramp(KEEP, tone))
+            west, east = x - x0 - 2.2 - wave(y, 6.1, 1.6) - noise(y // 5, 1, 184) * 1.6, x1 - 1 - x - 1.6 - wave(y, 2.6, 1.6) - noise(y // 5, 2, 184) * 1.6
+            if min(west, east) < 0:                                 # the sides of the cut
+                tone = (1.5 if west < 0 else 5.0 - deep * 1.2) + (noise(x, y // 3, 190) - .5) * 1.2
+                colour = ramp(PM.ROCK, tone)
+                if noise(x // 2, y // 3, 188) > .72:
+                    colour = ramp(MOSS, 1.2 + noise(x, y, 189) * 1.8)
+                put(x, y, colour)
+                continue
+            wear = 1 - min(1, abs(x + .5 - (x0 + x1) / 2) / 13)
+            stone = (x - x0 + (step % 2) * 9 + int(noise(step, 5, 182) * 7)) // 17, step        # each is two or three stones long
+            joint = (x - x0 + (step % 2) * 9 + int(noise(step, 5, 182) * 7)) % 17 == 0
+            if v < 3:
+                tone = (2.5, 3.0, 3.4)[v] - (joint and v > 0) * .8
+            else:
+                tone = (4.5, 4.6, 4.7, 5.0, 5.8)[v - 3] + wear * (.45 if v < 7 else -.5) - joint * .9
+            tone += (noise(*stone, 183) - .5) * .9 + (noise(x // 2, y, 186) - .5) * .35
+            if noise(x // 7, step, 187) > .9 and v in (6, 7):
+                tone -= 1.6                                         # a chipped edge
+            shade_ = .30 * deep + max(0.0, .42 - west * .036) * (.4 + .6 * deep)      # the west wall's shadow lies along them
+            colour = mix(mix(ramp(KEEP, tone), PM.ROCK[4], .16), SHADE, min(.62, shade_))
+            if min(west, east) < 3.5 and noise(x // 2, y // 2, 188) > .74 and v < 6:
+                colour = mix(colour, ramp(MOSS, 1.5 + noise(x, y, 189) * 1.5), .75)
+            put(x, y, colour)
+
+
+def fenns_steps(g):
+    """Fenn's own way up the bluff, behind his bench: rough steps hacked out of the slate, a groove worn in either side of them by a
+    cart's wheels."""
+    x0, foot = min(x for x, _ in M.marks("u")) * TILE, 4 * TILE
+    for y in range(0, foot):
+        step, v = divmod(foot - 1 - y, 7)
+        for x in range(x0, x0 + TILE):
+            west, east = x - x0 - 1.4 - noise(y // 4, 1, 191) * 1.8, x0 + 15 - x - 1.0 - noise(y // 4, 2, 191) * 1.8
+            if min(west, east) < 0:
+                tone = (1.4 if west < 0 else 4.9) + (noise(x, y // 3, 192) - .5) * 1.2
+                g.set_at((x, y), ramp(MOSS, 1.5 + noise(x, y, 193) * 1.5) if noise(x // 2, y // 3, 194) > .8 else ramp(PM.ROCK, tone))
+                continue
+            chipped = int(noise(x // 5, step, 195) * 2.2)
+            tone = (2.0, 2.6)[v] if v < 2 else 6.0 if v == 6 - chipped else 4.9 if v < 6 - chipped else 2.3
+            tone += (noise(x // 4, step, 196) - .5) * .8 - (x - x0 in (4, 11)) * 1.0
+            g.set_at((x, y), mix(ramp(PM.ROCK, tone), SHADE, max(0.0, .3 - west * .04) + .12 * y / foot))
 
 
 # --- the woods ------------------------------------------------------------------------------------
@@ -729,6 +744,11 @@ def place_trees(pool, alders, ground):
     return sorted(placed, key=lambda p: (p[0], p[1]))
 
 
+def planted():
+    """Every tree on the map, back to front."""
+    return place_trees(PW.pine_pool(), [alder(seed) for seed in range(5)], tree_ground())
+
+
 def draw_trees(g, far, placed, dry):
     for foot_px, px, tree in placed:
         tree = tree.copy()
@@ -907,10 +927,7 @@ def paint_ground():
     paint_bluffs(g)
     far = woods_depth()
     roof(g, far, dry)
-    ground = tree_ground()
-    pool = PW.pine_pool()
-    alders = [alder(seed) for seed in range(5)]
-    draw_trees(g, far, place_trees(pool, alders, ground), dry)
+    draw_trees(g, far, planted(), dry)
     woods_shade(g)
     boulders(g, dry)
     lock(g, dry)

@@ -1,7 +1,7 @@
 """The woods round the Sunrest fields. Wherever the field ends and the cliffs or the river don't, a
 pine wood stands, so the party never walks into a wall it cannot see.
 
-The field's edges are drawn below as text, one character a tile, the whole field (64 x 40) from
+The field's edges are drawn below as text, one character a tile, the whole field from
 its top-left:
     T  woods: pines too thick to pass
     =  the old trail east, a faint track off the road the party can walk
@@ -26,21 +26,21 @@ WOODS_MAP = (
     "................................................................",
     "................................................................",
     "................................................................",
-    "TTT.................................................TTTTTTTTTTTT",
-    "TTT.................................................TTTTTTTTTTTT",
-    "TTT.................................................TTTTTTTTTTTT",
-    "TTT..................................................TTTTTTTTTTT",
-    "TTT..................................................TTTTTTTTTTT",
-    "TTT...................................................TTTTTTTTTT",
-    "TTT...................................................TTTTTTTTTT",
+    "TTT....................................................TTTTTTTTT",
+    "TTT....................................................TTTTTTTTT",
+    "TTT....................................................TTTTTTTTT",
+    "TTT....................................................TTTTTTTTT",
+    "TTT....................................................TTTTTTTTT",
+    "TTT....................................................TTTTTTTTT",
+    "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TT.....................................................TTTTTTTTT",
-    "TT....................................................TTTTTTTTTT",
-    "TT....................................................TTTTTTTTTT",
-    "TTP...................................................TTTTTTTTTT",
+    "TT.....................................................TTTTTTTTT",
+    "TT.....................................................TTTTTTTTT",
+    "TTP....................................................TTTTTTTTT",
     ",,G::::..........................======================F--------",
     "TTP..............................S.....................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
@@ -49,20 +49,32 @@ WOODS_MAP = (
     "TTT....................................................TTTTTTTTT",
     "TTT....................................................TTTTTTTTT",
     "TTTT...................................................TTTTTTTTT",
-    "TTTT..................................................TTTTTTTTTT",
-    "TTTT..................................................TTTTTTTTTT",
-    "TTTT.................................................TTTTTTTTTTT",
-    "TTTT.................................................TTTTTTTTTTT",
-    "TTTT................................................TTTTTTTTTTTT",
-    "TTTT................................................TTTTTTTTTTTT",
-    "TTTT..............................................TTTTTTTTTTTTTT",
-    "TTTTT.....................................TTTTTTTTTTTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTT....TTT......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTT...................................................TTTTTTTTT",
+    "TTTT...................................................TTTTTTTTT",
+    "TTTT...................................................TTTTTTTTT",
+    "TTTT...................................................TTTTTTTTT",
+    "TTTT...................................................TTTTTTTTT",
+    "TTTT...................................................TTTTTTTTT",
+    "TTTT...................................................TTTTTTTTT",
+    "TTTTT..................................................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTT....TTT................................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTT..............................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTT..............................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTT..............................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTT..............................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTT..............................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTT...............................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTT................................TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT.....T.................TTT.......TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTT.............TTTTTT......TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTT.......TTTTTTTTTT.....TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTT..TTTTTTTTTTTTTT...TTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 )
 
 
@@ -81,11 +93,16 @@ def one(tiles):
     return next(iter(tiles), None)
 
 
+FIELD_SIZE = len(WOODS_MAP[0]), len(WOODS_MAP)
 _MARKS = read(WOODS_MAP)
 WOODS = _MARKS.get("T", frozenset())
 TRAIL = _MARKS.get("=", frozenset())
 TRAIL_UNDER_TREES = _MARKS.get("-", frozenset())
 TRAIL_FENCE = one(_MARKS.get("F", ()))
+# Fixed rails beside Hans's movable panel. Face the broken bay from the meadow to its north.
+STOCKADE_ORIGIN = (TRAIL_FENCE[0] - 3, 3) if TRAIL_FENCE else None
+BROKEN_RAIL = min(((x, y) for x, y in WOODS if x == TRAIL_FENCE[0] - 1 and y > TRAIL_FENCE[1]),
+                  default=None) if TRAIL_FENCE else None
 WAYSTONE = one(_MARKS.get("S", ()))
 TRACK_WEST = _MARKS.get(":", frozenset())
 WEST_UNDER_TREES = _MARKS.get(",", frozenset())

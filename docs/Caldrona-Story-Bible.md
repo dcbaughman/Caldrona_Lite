@@ -46,11 +46,59 @@ Shalehorn is first warning, not necessarily the principal blue guardian. Ondaste
 - Malrec, Apostate (working): former apprentice; independent rival seeking to become a spirit, potentially uneasy temporary alliance. Distinguish his personal ascension from Architect's goal of centralizing nature.
 - Antagonists disagree, betray or revise loyalties; do not reduce them to disposable bosses.
 
+## Granina's lantern | Approved story decision
+
+At the sanctuary, generations of visitors have laid a hand on the smooth red stone beneath an ancient lantern, hoping Granina would answer. People have changed the wick and lit the lamp many times. Anyone can make the flame burn. **Only Granina can choose to answer.**
+
+Retri notices the wick needs changing. He braces one hand against the stone to reach the lantern. A heartbeat meets his palm. A second beat travels through the mountain. Granina has been trying to reach him and deliberately chooses him now. Retri finishes the repair.
+
+**Why Granina calls now.** The Concordance is moving to bring the guardian spirits under human control. Granina is the only guardian we know of who recognizes the threat and is actively trying to warn humanity. Leave open what the other guardians know and whether they can answer. Granina knows what is being done to the covenants. The player still has to discover who is doing it.
+
+**Granina's first words to Retri.** Save the full voice for the instant his hand touches the stone.
+
+> **Granina**  For a thousand years, we have kept our promise.
+>
+> **Granina**  Why have you forsaken yours?
+>
+> **Retri**  ...What promise?
+>
+> *A long silence.*
+>
+> **Granina**  Then even the memory of it is lost.
+
+Granina speaks for the guardians when saying “we.” Retri is the one human within reach. His honest confusion tells Granina how much has been forgotten. Let the question of what humanity promised carry beyond the lake. Give the player a chance to see why Granina trusts Retri on the road. The encounter happens for every class, with no hidden score or special item.
+
+**Proposed turn in the speech.** Granina asks what Retri would have the mountain say if someone commanded it to split the earth beneath his home. Retri answers “No.” Granina replies, “That is the word they are cutting out of us.” This gives the crew a reason to fear for home before they know who is responsible. See [the full speech and the crew's response](Headwaters-plan.md#the-word-they-are-cutting-out--scene-draft).
+
+### Ena and Malrec | Proposed staging for the Headwaters
+
+Keep one question in front of the player. **How do I get my sister to hear me?** Place the lantern at the top of the lamp road, just outside the five stones at First Spring. The red stone under the lantern belongs to the sanctuary. Seren's portable Call Stone remains with Averil.
+
+1. **Ena hears the call first.** She went up the ridge on an ordinary round to tend the upper lamps. Asleep in the watch shelter, she heard a deep rhythm through the floorboards and followed it in a dream. At the lake she has been holding up one end of the song alone. When she asks Retri about the lamp through the glass, those are her own words. Save her account of that night for after she wakes.
+2. **Retri earns Granina's trust on the road.** He can see Ena's green lamp getting farther away. Still, he stops for each sleeper. When Tobin wanders toward the edge, Retri sends Temur ahead to keep Ena in sight and brings Tobin to safety. The player has already done the work of a keeper before learning there is a trial.
+3. **Malrec tries to help.** Introduce the Architect's gifted pupil helping at the last crossing. He has kept a path clear for the sleepers. He knows the old rite and asks Granina to let him take the sleeping girl's place. He gets silence. Later, his first instinct is to steady the lantern for Retri. Give him a moment of genuine generosity before envy enters the picture.
+4. **The stone answers.** Across the water, Ena is searching the dark for her brother's light. Retri needs a light she can see. Give the player the familiar lamp interaction. The music fades. Two deep beats ripple across the lake. Everyone feels them. Only Retri hears the exchange above. In the silence afterward, Ena calls his name. He finishes changing the wick.
+
+5. **Ena answers for herself.** The sanctuary lamp catches. Across the water Ena turns toward it, still asleep. Keep the five-note encounter and Averil's fifth voice. When the mountain settles, the player raises Retri's own lantern. Ena flashes green twice, wakes and stops answering the glass. Seren can safely break it. At dawn Ena chooses to keep the lake lamp and lends Retri her green one to carry home to Branto.
+6. **Malrec takes away a different lesson.** As the mountain settles, Granina leaves Retri with one last request. “Tell the boy who offered to take her place that I heard him.” Later, Malrec catches Retri alone.
+
+> **Malrec**  Did it hear me when I offered to take her place?
+>
+> **Retri**  Aye. It heard you.
+>
+> **Malrec**  Then it could have answered.
+
+Malrec's grievance starts with the thought that a girl's life depended on a guardian's discretion. He begins looking for a way to force an answer. His later defeat can turn that fear into an obsession with becoming a spirit himself. Keep the Architect central in this game. Reserve an organized third faction for a possible sequel.
+
+**Reveal later.** Granina can warn Retri that someone is changing the words. Leave the culprit, the extraction method and the connection to Shalehorn open at the lake. The official story about a geological disturbance at home must still sound plausible.
+
+See [the Headwaters plan](Headwaters-plan.md) for the lamp road, the lake encounter and the return home.
+
 ## Seven narrative arcs (working outline)
 1. Awakening: delivery, cave, Shalehorn, rescue Temur, first attunement. Show suspicious damaged inscription and leave an unresolved clue. Keep action-first; hometown foreshadowed by family note, inherited tool, optional gift from Windahus, brief conversation or short triggered memory.
-2. Fractured Balance: expanded Sunrest, Windahus water crisis, father, Old Waterway, white stone if pacing supports it, Temur song/thorns. Establish daily benefits of guardian spirits; legend of Ondastera's whale. Encounter helpful imperial Crownwarden afterward.
+2. Fractured Balance: Sunrest, Windehus water crisis, Temur's father, Old Waterway, the song and the thorn. Follow Ena's light to the Headwaters. Granina chooses Retri at the sanctuary lantern. Ena wakes at First Spring and chooses to stay. Encounter a helpful imperial Crownwarden on the way home.
 3. Fall of Home (~25–30%): Retri returns to destroyed hometown; family dead. Approach with familiar landmarks, silence, extinguished lamps. Official explanation: natural disturbance damaged seal and guardian ran amok. Concordance secretly attempted extraction and lost control (preferred genuine accident, subsequent cover-up). Imperial relief is real; propagandists blame spirits. Temur recognizes familiar altered inscription, survivor remembers researchers. Keep cause uncertain until later. Retri struggles with revenge; Temur seeks truth.
-4. Greater World: other distinct stone-shaped cultures, companions and optional discoveries. Learn competing philosophies and benefits/limits of spirits. Question initial beliefs, discover hints of the third faction.
+4. Greater World: other distinct stone-shaped cultures, companions and optional discoveries. Learn competing philosophies and the benefits and limits of spirits. Let Malrec's doubts develop through his own actions.
 5. Imperial Capital: reach Caldrona, see genuinely flourishing society, discover darker price. Concordance's experiment kills blue whale guardian; circulation falters. Machinery restores water to capital but fails wider cycle. Expose the conspiracy gradually; don't reveal everything early.
 6. Reckoning (rebirth around 80%): exposed riverbeds reveal lost ruins and a route to First Spring, the birthplace of guardian. Decipher inscriptions, traverse partly drained sanctuary, find small dormant spirit. Restore broken covenants, protect it; optional temporary party companion with water puzzles/support skills. At First Spring it assumes guardian role, transforms and renews flow. Original whale stays dead. Previously visited areas visibly recover. Retri once lost family to corrupted spirit; now saves other families by nurturing a spirit.
 7. Final Journey: Architect refuses lesson of renewal; ancient mechanism beneath Caldrona threatens multiple covenants. Final dungeon beneath capital. Boss phases proposed: Architect (human, rewrites combat conditions); Ascendant (multiple stone principles); Unwritten (incomplete guardian, broken inscriptions/constellations/architecture). Retri refuses to claim central power, restores balance. Epilogue: survivors/settlers rebuild hometown, Temur restores inscription, Retri lights first lamp on rebuilt road. Ordinary heroism, full-circle ending. Keep room for sequel without making main story unresolved.

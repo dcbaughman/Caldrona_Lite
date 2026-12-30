@@ -12,8 +12,8 @@ that follows them, so Retri and Temur walk it. West to east, which is upriver:
     the thorns       black thorn grown right across the path in a night, between two old boundary stones
 With Seren along, the thorns listen, and somebody answers; then back at the glade it gets dark
 (thorn_song.py has the words). Once Temur has Odra's flute and the five notes for it, he plays them to
-the thorn (asking()), it goes back into the ground, and the path is open for good: a few steps on, and
-as far as this goes until the Headwaters are made. No monsters come this far yet.
+the thorn (asking()), it goes back into the ground, and the path is open for good: on up beside the
+river, to the Headwaters (headwaters.py). No monsters come this far.
 
 MAP draws it one character a tile, WIDTH x HEIGHT, from the top-left:
     T  trees            ,  the path           <  the way back to the towpath
@@ -93,7 +93,8 @@ LOG = tuple(sorted(marks("l")))
 POST = one("O")
 SKIFF = tuple(sorted(marks("K")))
 THORNS = marks("x")
-BEYOND = marks("d")                         # the path past it, with nowhere to go yet
+BEYOND = marks("d")                         # the path past it
+WAY_UP = tuple(sorted(t for t in BEYOND if t[0] == WIDTH - 1))      # and stepping onto these goes on up it, to the Headwaters
 SEREN_AT = (POST[0] - 1, POST[1])           # where she stands, by the post, till she joins
 REST_AT = min(x for x, _ in marks("g"))     # the first step onto the glade's moss
 MEET_AT = 58                                # into the ward-post's clearing
@@ -150,8 +151,13 @@ def valid_progress(p):
 def recruit(app):
     """Seren joins: at the party's level, bound to nothing any more, in the High Order's mantle with a starglass rod."""
     seren = enlist(app.party, NAME, SEREN, {"weapon": "starglass_rod", "armor": "order_mantle"})
+    before = len(app.party)
     app._recruit(seren)
     own_what_is_worn(app.party, app.gear_inventory)
+    if len(app.party) > before:
+        play = getattr(app, "_play_ui_sfx", None)
+        if play is not None:
+            play("party-join", volume=.7)
     return seren
 
 
@@ -228,7 +234,7 @@ class Hushwood(Underground):
             self._threshold()
 
     def exit_at(self, tile):
-        return tile == WAY_BACK
+        return tile == WAY_BACK or self.thorn_open and tile in WAY_UP
 
     def arrive(self, x, y, direction):
         self.floor = floor() | (THORNS | BEYOND if self.thorn_open else frozenset())
@@ -318,7 +324,7 @@ class Hushwood(Underground):
         if tile[0] >= HEARD_FROM and self.can_ask():
             self.asking()
             return True
-        if tile[0] == WIDTH - 1 and self.thorn_open:
+        if tile[0] >= WIDTH - 3 and self.thorn_open and not self.story.get("headwaters_seen"):
             self.look_up_the_river()
             return True
         if (tile in GLADE and tile[0] <= BY_THE_LOG and self.story.get("thorns_answered")
@@ -642,13 +648,9 @@ class Hushwood(Underground):
         self.say(*thorn_song.ANSWERED, then=lambda: (a._start_area_music(), a.stage.release()))
 
     def look_up_the_river(self):
-        """As far as the path goes, for now: a look at the rest of it, and back a few steps."""
-        a, first = self.app, not self.story.get("headwaters_seen")
+        """The last of the trees, and the rest of the way."""
         self.story["headwaters_seen"] = True
-        row = a._world_tile()[1]
-        leader = a._field_party()[0]["name"]
-        self.say(*(thorn_song.FIRST_LOOK if first else thorn_song.LOOK_AGAIN), thorn_song.TO_COME,
-                 then=lambda: a.stage.walk({leader: ((WIDTH - 5, row), "left")}, a.stage.release))
+        self.say(*thorn_song.FIRST_LOOK)
 
     # Back by the log: whose breath is in the glass. Then night, and the ridge.
     def by_the_log(self):

@@ -11,8 +11,8 @@ from unittest.mock import Mock, patch
 import pygame
 
 import arms
-from battle import (BattleModel, BattleScene, BRACKEN_RAM, CHAFF_HORNET, EncounterMeter, HARROW, HarrowBattle, HEDGE_HOWLER, mill_encounter,
-                    MILL_COUNTRY, MILLSTONE_RAM, MillBattle, SORREL_WOLF, THISTLE_HORNET, WILD_GRASS)
+from battle import (BattleModel, BattleScene, BRACKEN_BOAR, BURR_CROW, DITCH_BADGER, EncounterMeter, HARROW, HarrowBattle, HAY_GOLEM, mill_encounter,
+                    MILL_COUNTRY, MillBattle, SCARECROW_STALK, WILD_GRASS, WINNOWING_OWL)
 import Caldrona_Lite
 from equipment import item_for
 import grassland
@@ -283,7 +283,7 @@ class MillVisitTests(unittest.TestCase):
         self.meet("cart", (37, 41))
         model = self.fight("fled")
         self.assertIsInstance(model, MillBattle)
-        self.assertEqual([foe.name for foe in model.enemies], ["Sorrel Wolf", "Thistle Hornet"])
+        self.assertEqual([foe.name for foe in model.enemies], ["Ditch Badger", "Burr Crow"])
         self.settle()
         self.assertFalse(road.progress["cart"])
         self.assertEqual(a._world_tile(), M.RETREAT["cart"][0])
@@ -322,7 +322,7 @@ class MillVisitTests(unittest.TestCase):
 
     def test_the_ram_and_the_pack_want_moving(self):
         road = self.road
-        for kind, tile, foes in (("ram", (14, 27), ["Millstone Ram"]), ("pack", (29, 19), ["Hedge Howler", "Chaff Hornet", "Sorrel Wolf"])):
+        for kind, tile, foes in (("ram", (14, 27), ["Hay-Golem"]), ("pack", (29, 19), ["Scarecrow Stalk", "Winnowing Owl", "Ditch Badger"])):
             self.go(cart=True)
             self.meet(kind, tile)
             self.assertEqual([foe.name for foe in self.fight("victory").enemies], foes)
@@ -521,7 +521,7 @@ class MillVisitTests(unittest.TestCase):
         self.assertFalse(wares() & set(arms.OFF_THE_WAGON))
         self.press(16, 44, "down")
         self.press(16, 44, "down")
-        self.assertEqual([foe.name for foe in self.fight("victory").enemies], ["Thistle Hornet"] * 3)
+        self.assertEqual([foe.name for foe in self.fight("victory").enemies], ["Burr Crow"] * 3)
         looks = lambda key: a.canvas.itemcget(road.items[key], "image")
         self.assertEqual(looks("wagon"), str(road.scaled("wagon-bare")))       # its wheel comes away with them
         self.settle()
@@ -678,7 +678,7 @@ class MillBattleTests(unittest.TestCase):
         return model.message
 
     def test_a_ram_says_who_it_is_after_and_waits_for_them(self):
-        m = self.foes(BRACKEN_RAM)
+        m = self.foes(BRACKEN_BOAR)
         m.enemy_turns[0] = 1
         self.assertIs(m.next_enemy_skill(0), m.HEAD_DOWN)
         m._reply(0)
@@ -695,7 +695,7 @@ class MillBattleTests(unittest.TestCase):
     def test_a_charge_met_with_a_guard_leaves_it_seeing_stars(self):
         hurt = {}
         for guard in (False, True):
-            m = self.foes(MILLSTONE_RAM)
+            m = self.foes(HAY_GOLEM)
             m.aims[0] = [0, True]
             if guard:
                 m.guarded.add(0)
@@ -719,7 +719,7 @@ class MillBattleTests(unittest.TestCase):
         self.assertFalse(m.dazed)
 
     def test_a_wolf_runs_down_whoever_is_worst_hurt(self):
-        m = self.foes(SORREL_WOLF, party=[hero(), hero("Temur", 40)])
+        m = self.foes(DITCH_BADGER, party=[hero(), hero("Temur", 40)])
         with patch.object(m, "next_enemy_skill", return_value=m.RUN_DOWN):
             self.assertIn("Temur", m.enemy_intent(0))
             self.turn(m)
@@ -727,22 +727,22 @@ class MillBattleTests(unittest.TestCase):
         self.assertLess(m.party[1]["hp"], 40)
 
     def test_a_howler_calls_one_friend_once(self):
-        m = self.foes(HEDGE_HOWLER, CHAFF_HORNET)
+        m = self.foes(SCARECROW_STALK, WINNOWING_OWL)
         self.assertEqual(m.health[2], 0)
         gold = m.gold_reward
         m.enemy_turns[0] = 1
         self.assertIs(m.next_enemy_skill(0), m.HOWL)
         m._reply(0)
-        self.assertEqual(m.health[2], SORREL_WOLF.hp)
-        self.assertEqual(m.gold_reward - gold, SORREL_WOLF.gold)
+        self.assertEqual(m.health[2], DITCH_BADGER.hp)
+        self.assertEqual(m.gold_reward - gold, DITCH_BADGER.gold)
         self.assertFalse(m.can_howl)
         m.health[2] = 0
         self.assertFalse(m.can_howl)
-        alone = self.foes(HEDGE_HOWLER, party=[hero()])
+        alone = self.foes(SCARECROW_STALK, party=[hero()])
         self.assertFalse(alone.can_howl)                                       # not on somebody by himself
 
     def test_it_is_won_whether_or_not_anybody_answered(self):
-        m = self.foes(HEDGE_HOWLER)
+        m = self.foes(SCARECROW_STALK)
         m.health[0] = 0
         m._check_outcome()
         self.assertEqual(m.outcome, "victory")

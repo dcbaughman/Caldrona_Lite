@@ -236,7 +236,7 @@ class DroversVisitTests(unittest.TestCase):
         for foe in (BURR, TICK, DROVER):                                       # and in the order of turns
             self.assertIn(foe.name, speakers)
             self.assertIsNotNone(a.battle._foe_face(foe.name))
-        self.assertIsNone(a.battle._foe_face("Cairn Ram"))
+        self.assertIsNone(a.battle._foe_face("Marker Golem"))
 
     def test_the_sleepers_can_be_looked_at_and_nobody_is_there_after(self):
         a, road = self.a, self.road

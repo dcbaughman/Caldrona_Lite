@@ -15,7 +15,8 @@ import tkinter as tk
 import brothers
 from dialogue import DialogueLine
 from field_actors import STEP_BEATS, walk_frame
-from woods import TRAIL_FENCE, TRAIL_INSIDE
+import lamp_road_map
+from woods import STOCKADE_ORIGIN, TRAIL_FENCE, TRAIL_INSIDE
 
 TILE = 16
 OPEN_AT = (-13, -15)                 # px from the fence's tile to where it leans once dragged aside
@@ -65,7 +66,9 @@ class Sentry:
         self.faces = {direction: poses[0] for direction, poses in frames.items()}
         self.item = app.canvas.create_image(0, 0, image=self.faces["down"], state="hidden", tags=("sentry",))
         self.fences = {name: tk.PhotoImage(master=app.root, file=str(FENCE_ART / f"{name}.png")).zoom(scale)
-                       for name in ("trail-fence", "trail-fence-open")}
+                       for name in ("trail-fence", "trail-fence-open", "trail-stockade")}
+        self.wings = app.canvas.create_image(0, 0, image=self.fences["trail-stockade"], anchor="nw",
+                                             state="hidden", tags=("trail_fence",))
         self.fence = app.canvas.create_image(0, 0, image=self.fences["trail-fence"], anchor="nw", state="hidden",
                                              tags=("trail_fence",))
         start = 1 if (int(app.x // TILE), int(app.y // TILE)) == BEAT[0] else 0
@@ -85,8 +88,13 @@ class Sentry:
         a = self.app
         return a.outdoors and not getattr(a, "in_town", False)
 
+    @property
+    def away(self):
+        """He walked up the lamp road in his sleep, with half the town (lamp_road.py)."""
+        return NAME in lamp_road_map.away(self.app.cave_story)
+
     def blocks(self, tile):
-        return self.here() and tile in (self.tile, self.next)
+        return self.here() and not self.away and tile in (self.tile, self.next)
 
     @property
     def open(self):
@@ -180,8 +188,9 @@ class Sentry:
         if not self.here():
             c.itemconfigure(self.item, state="hidden")
             c.itemconfigure(self.fence, state="hidden")
+            c.itemconfigure(self.wings, state="hidden")
             return
-        if NAME in self.app.stage.extras:                    # he is on the stage, opening it
+        if NAME in self.app.stage.extras or self.away:       # he is on the stage, opening it; or up the lamp road
             c.itemconfigure(self.item, state="hidden")
             self._place_fence(camera)
             return
@@ -196,6 +205,10 @@ class Sentry:
         c = self.app.canvas
         if TRAIL_FENCE:
             fx, fy = TRAIL_FENCE
+            sx, sy = STOCKADE_ORIGIN
+            c.coords(self.wings, (sx*TILE - camera[0]) * self.scale, (sy*TILE - camera[1]) * self.scale)
+            c.itemconfigure(self.wings, state="normal")
+            c.tag_lower(self.wings, "world_party")
             dx, dy = OPEN_AT if self.open else (OPEN_AT[0] * self.drag, OPEN_AT[1] * self.drag) if self.drag else (0, 0)
             c.coords(self.fence, (fx * TILE + dx - camera[0]) * self.scale, (fy * TILE + dy - camera[1]) * self.scale)
             c.itemconfigure(self.fence, state="normal",

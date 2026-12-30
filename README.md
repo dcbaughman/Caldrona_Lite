@@ -206,7 +206,8 @@ and the city's foes and chests give up as well. Neither has a row in an Items li
 until the party has had one (`consumables.supply_names`). Each trader has a Bazaar
 that opens as things are sold to him. `traders.py` holds the two of them, `loot.py` their lists (`MERREN_BUYS`,
 `BAZAAR`, `SALVAGE`), and `test_traders.py` checks that everything has one buyer.
-No monsters come this far yet. `towpath.py` holds the map and what happens there;
+While the party has business in the Keepers' Tomb he takes his bench up to its front room on a handcart, by his own steps
+and the path along the bluff, once the party has gone by on the road (`FENN_UP_FROM`); a slate at the port says so. No monsters come this far yet. `towpath.py` holds the map and what happens there;
 `prepare_towpath.py` paints it, and `prepare_boats.py` the boats (`assets/towpath/ART.md`).
 
 ### The Hushwood
@@ -243,10 +244,35 @@ The thorn is the main story's lock, and there are two halves to the key:
 The objective line says which is next (`way_on` in `thorn_song.py`). A party that has been to either
 place before it first meets the thorn gets other scenes there, and less walking back. With both, after
 the night by the log, Temur plays the thorn its song: a light under the roots, the old stones, leaves,
-small blue lights, and the whole of it goes back into the ground. The way stays open. It runs a few steps
-on, and the Headwaters beyond are still to be made. `odras_flute.py` says who has what, and
+small blue lights, and the whole of it goes back into the ground. The way stays open, and goes
+on to the Headwaters. `odras_flute.py` says who has what, and
 `prepare_flute.py` draws the flute and makes the notes. A journey saved after beating the Pallbearer is
 given the flute when it is next loaded.
+
+### The Headwaters
+
+Upriver from the thorn: the landing, three falls that breathe, the Glasshouse, the lamp road by night, and the lake at the head of the river, which is as far as it goes for now
+([the plan](docs/Headwaters-plan.md)). `headwaters.py` runs the visit, `headwaters_map.py` holds the map and what can be
+saved about it, and `headwaters_words.py` everything anybody says. The river's breath is one clock (`BREATH`), and every
+strip of water, each crossing and the roar of it look it up. `old_crossing.py` is the ferryman's other way over, off the
+towpath's pier. `prepare_headwaters.py` paints the place, a while at a time, with the brushes in `headwaters_art/`;
+`prepare_headwaters_foes.py` paints its creatures, icons and small things in a few seconds. Put a
+`headwaters.mp3` in `assets/audio` and it plays there; until then it is the Spillway's.
+
+Inside the Glasshouse is a map of its own. `glasshouse.py` runs it, `glasshouse_map.py` holds the rooms and what can be saved about
+them, `glasshouse_words.py` everything anybody says, and `glasshouse_work.py` the two things done close up, the bench and the
+furnace. `prepare_glasshouse.py` paints all of it in a few seconds. The porter's art is a stand-in: put `porter.png` in
+`assets/field-cast` and in `assets/portraits/cast` and it is used instead of `porter-stand-in.png`.
+
+Once the party has slept there, the way out of the door is the lamp road: the yard again, and three terraces over it, by night.
+`lamp_road.py` runs it, `lamp_road_map.py` holds the map, the lamps, the eight sleepers and what can be saved, and `lamp_road_words.py`
+everything anybody says. `lamp_road_map.away()` is who is up there instead of at home. `prepare_lamp_road.py` paints it from the same
+brushes in a few seconds (the moving water takes a minute the first time). `assets/lamp_road/morning` is the same road the day after.
+
+Up the last stair is the lake. `lake.py` runs it, `lake_map.py` holds the map, how far things have got and who stands where, and `lake_words.py`
+everything anybody says. `lake.View` is the whole of it seen from further back. The fight is `battle.GraninaBattle`. `prepare_lake.py` paints all of it
+in about a minute (`map`, `views` or `battle` for a part). Averil, Ena and Malrec are stand-ins: put a field sheet called
+`averil.png`, `ena.png` or `malrec.png` in `assets/field-cast` (and a portrait in `assets/portraits/cast`) and it is used instead; then `prepare_lake.py views` makes the small one.
 
 ### The mine's look
 
@@ -414,8 +440,24 @@ The fourth rests; Formation, in the menu, changes who fights.
 
 ### The Keepers' Tomb
 
-Up the steps from the towpath, the keepers of the Selvar song are buried in
-the bluff. Teaching stones by the walls each teach one glyph: take a rubbing
+The keepers of the Selvar song are buried in the mountain over the towpath. A long flight of steps goes
+up from the road through a cut in the bluff, out of sight, to a ledge with the tomb's front carved in
+the rock at the back of it. Fenn has his own way there: rough steps behind the crane, a path along the
+top of the bluff, and his handcart parked at the end of it when he has gone up. Inside, a stair comes up
+into the mourners' room, where nothing attacks: a shrine to save at, and Fenn with his bench. The keepers' door past them stands open on the dark. The first time, Seren
+feels what is waiting in there (or, without her, the flame in Fenn's lantern leans in at it).
+Going in is a choice. Past the door is the bearer's walk, about forty steps of it with two turns and no
+light at all: Retri strikes one and something pinches it out, so they feel their way up the wall,
+beg somebody's pardon in an alcove, and count more feet than they have. They can turn round and walk
+back out until they reach the porch. There they hear something in the dark, one lamp catches and goes
+out, then all of them light, and behind them the porch's own wall closes over the end of the hall. From
+then on there is no way back and nothing of the hall or the front room to be seen: only wall, with one
+word across it in gold. It opens again when the Pallbearer is beaten, or before that for anybody who has
+read what Odra said on her niche in the gallery and says it to the wall. The alcove is empty when they
+go back to look. `keepers_door.py` runs all of this, and
+`prepare_tomb_door.py` makes its pictures and sounds.
+
+Teaching stones by the walls each teach one glyph: take a rubbing
 and Retri can read it. The way on is shut by four seals, each a slab with a
 row of empty sockets. Turn the sockets through the glyphs you know and press
 the seal; every glyph that is right lights blue, and when they all do it
@@ -427,7 +469,7 @@ singers' ring, the niche of the keeper whose name was cut away (Veskar), and
 the Red Night in four panels. In the vault, Odra's testament says what
 Granina is, and what cutting the song does. Six chests hold new gear (the
 Keeper's Band, the Chisel Charm, the Lullaby Veil and Odra's Chime). The
-Servants of the Buried Sun walk it, everywhere but the stair down, at level 25
+Servants of the Buried Sun walk it, everywhere past the keepers' door, at level 25
 and up (`TOMB_ENEMIES` in `battle.py`). `tomb_map.py` holds the map, the seals and every word
 on the walls; `tomb.py` runs the visit, `seal.py` the puzzle, and
 `prepare_tomb.py` paints it (`assets/tomb/ART.md`).

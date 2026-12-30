@@ -38,7 +38,7 @@ class ListTests(unittest.TestCase):
         gives = {name for name, profile in PROFILES.items()
                  if set(SECOND_STAGE) & {*(item for item, _ in profile.drops), *profile.steal, *profile.fixed}}
         self.assertEqual(gives, {"Cinder Scarab", "Votive", "Gravehand", "Chime Wraith", "Kiln-Drowned", "Sluice Eel",
-                                 "Cairn Ram", "Galemane Wolf", "Ragwort"})
+                                 "Marker Golem", "Crag Lynx", "Ragwort", "Blind Mason", "Hushed Chorister", "Spate Hound"})
 
     def test_the_items_menu_says_who_to_take_it_to(self):
         self.assertIn("Sell to Merren for 4 gold", loot_inspect("Spider Silk"))

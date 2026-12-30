@@ -6,7 +6,8 @@ Sources (saved in conversation artifacts):
   - gravehand_sprite_1798319410091.jpg         (#FF00FF chroma key)
   - sepulcher_hound_sprite_1798319400675.jpg   (#FF00FF chroma key)
   - media_1798319342170_c5f4bb93.jpg           (right column: 1:1 matching Pallbearer Closed & Open)
-  - keepers_tomb_battle_backdrop_1798319404561.jpg  (cropped to 960x320, pulsing solar seams)
+
+The hall itself is drawn in tomb_battle_art.py and needs no external images.
 
 Outputs into assets/battle/ (native pixels, shown at 2x in battle):
   - cinder-scarab.png, cinder-scarab-stride.png
@@ -409,129 +410,10 @@ def build_pallbearer():
 
 
 def build_backdrop():
-    """Rebuild tomb-glow-0..2.png with exact waterway/depths battle perspective:
-    top y=0..126 = Buried Sun colonnade & sunburst arch; bottom y=126..320 = wide open flagstone floor!
-    """
-    from math import sin
-    src = pygame.image.load(str(ART / "keepers_tomb_battle_backdrop_1798319404561.jpg"))
-    sw, sh = src.get_size()
-    target_w, target_h = 960, 320
-    horizon_y = 126
-
-    # Crop upper temple wall + full glowing sunburst arch + dark colonnade (NO low foreground crags!)
-    wall_crop = pygame.Surface((sw, int(sh * 0.62)))
-    wall_crop.blit(src, (0, 0), pygame.Rect(0, int(sh * 0.02), sw, int(sh * 0.62)))
-    wall = pygame.transform.scale(wall_crop, (target_w, horizon_y))
-
-    # Build wide, clean, perspective-receding blue-slate flagstone floor across y=126..320
-    # (Matches waterway-glow & depths-cavern so BOTH enemies AND party stand 100% flat & grounded!)
-    def _hash2(ix, iy):
-        n = (ix * 374761393 + iy * 668265263) & 0xFFFFFFFF
-        n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
-        return ((n ^ (n >> 16)) & 0xFF) / 255.0
-
-    # Precompute clean base pixels
-    base = pygame.Surface((target_w, target_h))
-    base.blit(wall, (0, 0))
-    # Subtle dark grounding curb across y=124..128 separating wall & floor
-    pygame.draw.rect(base, (16, 20, 28), (0, horizon_y - 2, target_w, 5))
-    pygame.draw.line(base, (58, 76, 86), (0, horizon_y + 2), (target_w, horizon_y + 2), 1)
-
-    bayer4 = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
-    # Subtle, jagged branching stone-joint ember fissures (no wiggly orange sine worms!)
-    fissure_hot = set()
-    fissure_rim = set()
-
-    def _carve_crack(x0, y0, dx_bias, steps, step_len, seed, width=1):
-        cx, cy = float(x0), float(y0)
-        for s in range(steps):
-            j = (_hash2(s, seed) - 0.5) * 18.0 + dx_bias
-            nx = max(20.0, min(target_w - 20.0, cx + j))
-            ny = min(target_h - 4.0, cy + step_len)
-            sub = max(1, int(max(abs(nx - cx), abs(ny - cy)) / 2))
-            for k in range(sub + 1):
-                t = k / sub
-                px = int(round((cx + (nx - cx) * t) / 2)) * 2
-                py = int(round((cy + (ny - cy) * t) / 2)) * 2
-                if horizon_y + 2 <= py < target_h:
-                    fade = 1.0 - (s / max(1, steps)) * 0.45
-                    if fade > 0.3:
-                        for ox in range(-width + 1, width):
-                            fissure_hot.add((px + ox * 2, py))
-                        fissure_rim.add((px - 2, py))
-                        fissure_rim.add((px + 2, py))
-                        fissure_rim.add((px, py - 2))
-                        fissure_rim.add((px, py + 2))
-            cx, cy = nx, ny
-
-    # One broken central molten seam down from the sunburst doorway + 2 short side floor fractures
-    _carve_crack(480, horizon_y + 3, 0.0, 14, 10, 17, width=1)
-    _carve_crack(478, horizon_y + 44, -22.0, 6, 8, 29, width=1)
-    _carve_crack(484, horizon_y + 82, 24.0, 5, 7, 43, width=1)
-    _carve_crack(186, horizon_y + 36, -16.0, 7, 6, 61, width=1)
-    _carve_crack(794, horizon_y + 52, 18.0, 6, 7, 79, width=1)
-
-    # 2x2 pixel clusters so floor reads crisp & unified with Retri/Temur 32x32 retro art!
-    for y in range(horizon_y + 2, target_h, 2):
-        v = (y - horizon_y) / max(1, target_h - horizon_y)
-        row_depth = int((v ** 0.62) * 9.0)
-        in_row_seam = abs(((v ** 0.62) * 9.0) % 1.0) < 0.068
-        tile_w_persp = 44.0 + 106.0 * v
-        by = bayer4[(y // 2) & 3]
-        for x in range(0, target_w, 2):
-            u = (x - 480.0) / tile_w_persp
-            if row_depth % 2 == 1:
-                u += 0.5
-            col_idx = int(u) if u >= 0 else int(u) - 1
-            in_col_seam = abs(u - round(u)) < 0.048
-            seam = in_row_seam or in_col_seam
-            bv = (by[(x // 2) & 3] + 0.5) / 16.0 - 0.5
-            tile_var = (_hash2(col_idx, row_depth) - 0.5) * 14.0
-            mottle = (_hash2(x // 10, y // 6) - 0.5) * 8.0
-            vignette = 1.0 - min(0.45, ((x - 480.0) / 560.0) ** 2 * 0.48)
-            sun_glow = max(0.0, 1.0 - abs(x - 480.0) / (190.0 + v * 200.0)) * (1.0 - v * 0.35) * 0.34
-            if seam:
-                # Occasional faint ember glow trapped deep in floor joints near the center doorway!
-                if abs(x - 480) < 160 and v < 0.55 and _hash2(x // 6, y // 6) > 0.72:
-                    r, g, b = 128, 62, 22
-                else:
-                    r, g, b = 16, 22, 30
-            else:
-                base_r = (36 + 18 * v + tile_var + mottle) * vignette + 52 * sun_glow + bv * 5
-                base_g = (52 + 22 * v + tile_var * 1.1 + mottle) * vignette + 28 * sun_glow + bv * 5
-                base_b = (68 + 22 * v + tile_var * 1.1 + mottle) * vignette + 8 * sun_glow + bv * 5
-                r = max(16, min(255, int(round(base_r / 6) * 6)))
-                g = max(22, min(255, int(round(base_g / 6) * 6)))
-                b = max(28, min(255, int(round(base_b / 6) * 6)))
-            if (x, y) in fissure_hot:
-                r, g, b = 216, 108, 28
-            elif (x, y) in fissure_rim and not seam:
-                r = min(255, r + 26)
-                g = min(255, g + 12)
-            pygame.draw.rect(base, (r, g, b), (x, y, 2, 2))
-
-    # Faint side base trim where outer pillars anchor cleanly at the far left & right margins (never blocking units!)
-    for px0 in (0, target_w - 64):
-        pygame.draw.rect(base, (26, 46, 54), (px0, horizon_y - 2, 64, 18))
-        pygame.draw.rect(base, (158, 118, 42), (px0, horizon_y + 10, 64, 4))
-        pygame.draw.rect(base, (16, 22, 30), (px0, horizon_y + 14, 64, 4))
-
-    # Pulse ONLY the orange-amber solar fissures & sunburst archway across frames 0..2
-    pulses = (0.86, 1.04, 1.24)
-    for idx, mul in enumerate(pulses):
-        frame = base.copy()
-        px = pygame.PixelArray(frame)
-        for y in range(target_h):
-            for x in range(target_w):
-                c = frame.unmap_rgb(px[x, y])
-                r, g, b = c.r, c.g, c.b
-                if r > 120 and (r - b) > 55 and g > 38:
-                    nr = min(255, int(r * mul))
-                    ng = min(255, int(g * (0.94 + (mul - 1.0) * 1.15)))
-                    nb = min(255, int(b + max(0.0, (mul - 1.0) * 84)))
-                    px[x, y] = (nr, ng, nb)
-        del px
-        save_png(frame, f"tomb-glow-{idx}.png")
+    """Paint the Sun Hall using the dungeon's palette and the battle pixel grid."""
+    from tomb_battle_art import backdrop
+    for phase in range(3):
+        save_png(backdrop(phase), f"tomb-glow-{phase}.png")
 
 
 def build_preview():

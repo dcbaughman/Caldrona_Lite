@@ -133,6 +133,7 @@ class Underground:
         self.drawn = None              # the camera everything was last placed for
         (self.width, self.height), self.floor, self.boxes, self.lamps = size, floor, tuple(strips), lamps
         self.painted = self.height     # how many rows there are pictures of; a level can keep the view to fewer
+        self.top = 0                   # its first row; one that goes on up past where its map was begun counts on below nothing
 
     def walkable(self, px, py):
         return (int(px // TILE), int(py // TILE)) in self.floor
@@ -168,7 +169,12 @@ class Underground:
                             "-compositingrule", "overlay")
             photo.tk.call(photo, "copy", art, "-to", (left - x0*TILE) * s, (top - y0*TILE) * s,
                           "-zoom", s, "-compositingrule", "set")
+        if y0 < 0:
+            self._cut_above(photo, x0, y0, x1, min(y1, 0))
         return self.app.canvas.on_grid(photo)
+
+    def _cut_above(self, photo, x0, y0, x1, y1):
+        """Lay what there is over the map's first row on this picture of these tiles, for a level that has anything there."""
 
     def chunk(self, key, tiles):
         x, y = key[0] * tiles, key[1] * tiles

@@ -272,22 +272,23 @@ class AskingTests(FluteCase):
         self.assertTrue(wood.thorn_open)
         self.read()
 
-    def test_the_way_stays_open_and_goes_as_far_as_it_goes(self):
+    def test_the_way_stays_open_and_goes_on_up_the_river(self):
         a, wood = self.a, self.wood
         self.in_the_wood(86, 8, **FLUTE, **SONG, **AFTER_NIGHT, thorn_open=True)
         self.assertFalse(wood.thorn_rows)
         self.assertTrue(all(wood.walkable((x + .5) * 16, (y + .5) * 16) for x, y in H.THORNS | H.BEYOND if 7 <= y <= 9))
         self.assertFalse(wood.can_ask() or wood.on_step((H.HEARD_FROM, 8)))
-        self.place((89, 8), "right")
-        self.assertTrue(wood.on_step((89, 8)))
+        self.place((87, 8), "right")
+        self.assertTrue(wood.on_step((87, 8)))
         said = str(self.everything())
         self.assertIn("The Headwaters", said)
+        self.assertIn("breathing", said)
         self.until(lambda: a.screen == "game")
-        self.assertLess(a._world_tile()[0], 89)
-        self.place((89, 8), "right")
-        wood.on_step((89, 8))
-        self.assertNotIn("breathing", str(self.everything()))
+        self.place((87, 8), "right")
+        self.assertFalse(wood.on_step((87, 8)))                             # they only say it once
         self.assertSaves()
+        self.assertTrue(all(wood.exit_at(tile) for tile in H.WAY_UP))
+        self.assertFalse(wood.exit_at((88, 8)))
 
     def test_shut_nobody_gets_past_it(self):
         self.in_the_wood(**AFTER_NIGHT)

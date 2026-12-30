@@ -40,7 +40,7 @@ class SaveMenu:
                 place='Sunrest Grasslands' if state['outdoors'] else 'Astral Hollow' if state['in_chamber'] else 'Sunrest Excavation'
                 tile = (int(state['x'] // 16), int(state['y'] // 16))
                 if state.get('below'):
-                    place = {'towpath': 'The Towpath', 'tomb': "Keepers' Tomb", 'hushwood': 'The Hushwood',
+                    place = {'towpath': 'The Towpath', 'tomb': "Keepers' Tomb", 'hushwood': 'The Hushwood', 'headwaters': 'The Headwaters', 'glasshouse': 'The Glasshouse', 'lamp_road': 'The Lamp Road', 'lake': 'The Head of the River',
                              'city': 'Velakanta', 'drovers': "The Drovers' Road", 'mill_road': 'The Mill Road'}.get(state['below'], 'Old Waterway')
                 elif not state['outdoors'] and tile in DEN_FLOOR:
                     place = den_location(tile)
@@ -59,6 +59,11 @@ class SaveMenu:
             text(480,443,self.feedback or ('Choose a file to save your journey.' if self.mode=='save' else 'Choose a saved journey.'),18,'#b1f0dd',width=650)
             text(480,480,'UP / DOWN SELECT  ·  ENTER / CROSS CONFIRM  ·  ESC / CIRCLE BACK',16,'#a9bacb')
 
+    def _sfx(self, name):
+        play = getattr(self.app, '_play_ui_sfx', None)
+        if play is not None:
+            play(name)
+
     def navigate(self,direction,now):
         if direction not in ('up','down','left','right'):
             self.held=None;return
@@ -66,6 +71,7 @@ class SaveMenu:
         self.held=direction;self.repeat_at=now+.22
         if self.confirming:self.overwrite=not self.overwrite
         else:self.selection=(self.selection+(-1 if direction in ('up','left') else 1))%4;self.feedback=''
+        self._sfx('ui-move')
         self.draw()
 
     def activate(self):
@@ -73,30 +79,39 @@ class SaveMenu:
         if self.mode=='load':
             try:
                 data=read_slot(self.app.save_directory,slot)
-                if data is None:self.feedback='This file is empty.'
-                else:self.app._load_journey(data['state']);return
-            except (SaveError,OSError) as exc:self.feedback=str(exc)
+                if data is None:
+                    self.feedback='This file is empty.'
+                    self._sfx('ui-denied')
+                else:
+                    self._sfx('ui-confirm')
+                    self.app._load_journey(data['state']);return
+            except (SaveError,OSError) as exc:
+                self.feedback=str(exc)
+                self._sfx('ui-denied')
         else:
             if not self.confirming and slot_path(self.app.save_directory,slot).exists():
-                self.confirming=True;self.overwrite=False;self.draw();return
+                self.confirming=True;self.overwrite=False;self._sfx('ui-confirm');self.draw();return
             if self.confirming and not self.overwrite:
-                self.confirming=False;self.draw();return
+                self.confirming=False;self._sfx('ui-cancel');self.draw();return
             state = capture(self.app)
-            restore_party(state['party'])
+            restore_party(state['party'], clear_ailments=True)
             state['hp'] = state['party'][0]['hp']
             try:
                 write_slot(self.app.save_directory, slot, state)
             except (OSError, SaveError):
                 self.feedback = 'Could not save. Your previous file has been kept.'
+                self._sfx('ui-denied')
             else:
-                restore_party(self.app.party)
+                restore_party(self.app.party, clear_ailments=True)
                 self.app.hp = state['hp']
                 self.feedback = f'Journey saved to FILE {slot}. Party restored.'
+                self._sfx('save-chime')
                 self.refresh()
             self.confirming=False
         self.draw()
 
     def back(self):
+        self._sfx('ui-cancel')
         if self.confirming:
             self.confirming=False;self.draw();return
         self.app.canvas.delete(self.TAG)

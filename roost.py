@@ -24,6 +24,7 @@ import tkinter as tk
 import brothers
 from dialogue import DialogueLine
 import drovers_map
+import lamp_road_map
 from item_slots import draw_item_slot
 from roost_board import LineBoard
 from roost_desk import Desk
@@ -245,6 +246,14 @@ def wont_come(app):
         return "She's in the yard by The Roost. Nobody gallops through Windehus." if town.room is None else "Not indoors."
     if app.in_town and town.hushwood.inside:
         return "You blow the whistle, and the trees keep it. She won't come past the stones."
+    if app.in_town and town.headwaters.inside:
+        return "You blow the whistle, and the falls take it off you. She wouldn't care for the stairs, either."
+    if app.in_town and town.lamp_road.inside:
+        return "Not here. You'd only wake her, and she'd come."
+    if app.in_town and town.lake.inside:
+        return "You get the whistle as far as your mouth. It doesn't seem the place."
+    if app.in_town and town.glasshouse.inside:
+        return "Not in the house. He has only just done the floor."
     return "The whistle goes a long way down, and comes back by itself."
 
 
@@ -404,7 +413,11 @@ class Roost:
         a = self.app
         self.story["stage"] = "robbed"
         self._hold_up(LANTERN)
-        a._play_sfx(a.windehus.gates.turn_sound, volume=.4)
+        play = getattr(a, "_play_ui_sfx", None)
+        if play is not None:
+            play("relic-found", volume=.65)
+        else:
+            a._play_sfx(a.windehus.gates.turn_sound, volume=.4)
         self.say(("", LANTERN_LINE), then=self._first_lamp)
 
     def _first_lamp(self):
@@ -466,7 +479,9 @@ class Roost:
     # --- Nessa -------------------------------------------------------------------------------------------------------------------
     def folk(self, people, where):
         """The townspeople of a place, with Nessa where she is these days: by the pen till she opens the book again,
-        and behind her counter from then on."""
+        and behind her counter from then on. Whoever has walked up the lamp road in their sleep isn't in it."""
+        away = lamp_road_map.away(self.app.cave_story)
+        people = [person for person in people if person.name not in away]
         behind = licensed(self.app)
         out = [person for person in people if person.key != "shepherd" or not behind and not self.leading]
         if where == "roost" and (behind or self.opening):

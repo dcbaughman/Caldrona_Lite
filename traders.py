@@ -7,7 +7,7 @@ to either opens their Bazaar, a piece at a time. The page they share is Caldrona
 loot.py, and Fenn himself stands in towpath.py.
 
 Toadstones occur in both regions and count toward both bazaars. Merren also trades spare gear.
-Cobb on the Mill Road and Pell in Windehus only sell supplies.
+Cobb on the Mill Road and Pell in Windehus only sell supplies. The porter of the Glasshouse has those, and what nobody ever came for.
 """
 from dataclasses import dataclass, replace
 
@@ -25,6 +25,7 @@ class Trader:
     haggles: bool = False       # whether Rando can talk the prices down
     trades_gear: bool = False
     elsewhere: str = ""         # said over the counter when the party has something only the other one buys
+    shelf: str = "BAZAAR"       # what the page of gear is called
 
 
 BASIC_STOCK = {name: offer for name, offer in SUPPLIES.items() if name not in SECOND_STAGE}
@@ -38,4 +39,8 @@ FENN = Trader("Fenn", "FENN'S SALVAGE", {name: SUPPLIES[name] for name in (*SECO
 COBB = Trader("Cobb", "COBB'S OTHER CART", {name: SUPPLIES[name] for name in ("Potion", "Ether", "Remedy", "Ember Feather")}, {}, {})
 # Once they have brought back what he lost: a fifth off everything.
 COBB_TO_FRIENDS = replace(COBB, title="COBB'S CART", supplies={name: (price * 4 // 5, what) for name, (price, what) in COBB.supplies.items()})
+# What was sent up to the Glasshouse for people who had left it. There is one of each, and nothing has to be sold to him first.
+UNCLAIMED = {"glassblowers_apron": (420, {}), "lamp_road_coat": (560, {}), "chapter_robe": (620, {}), "answering_bead": (380, {})}
+THE_PORTER = Trader("The porter", "UNCLAIMED PARCELS", {name: SUPPLIES[name] for name in (*SECOND_STAGE, "Ether", "Ember Feather", "Remedy")},
+                    {}, UNCLAIMED, shelf="UNCLAIMED")
 PELL = Trader("Pell", "WINDEHUS GOODS", {**BASIC_STOCK, **KEY_ITEMS}, {}, {})

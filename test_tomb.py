@@ -5,23 +5,30 @@ glyph a seal wants is taught by a stone the party can reach before that seal, an
 written on a wall it can reach too. The pictures cover the map and keep the floor lit and the rock
 black. In the game: the stair goes in and out, a rubbing teaches a glyph, a shut seal blocks the
 way, the puzzle lights what is right and opens on the answer, the vault ends the visit, the chests
-pay out once, nothing attacks, and a journey saved at the shrine picks up there."""
+pay out once, nothing attacks, and a journey saved at the shrine picks up there.
+
+The way in (keepers_door.py): Fenn and a shrine in a room nothing attacks in, the warning, the dark, the lamps catching one
+after another, and the door shutting; and the ways out again."""
 from pathlib import Path
+import time
 import unittest
 from unittest.mock import Mock, patch
 
 import pygame
 
 import Caldrona_Lite as game
+import keepers_door
 import prepare_tomb
+import prepare_tomb_door
 import river_key
 import test_battle_ui
 import tomb_map as M
 import towpath
+import traders
 from equipment import CATALOG
 from research import initialize_research
 from save_game import SaveError, capture, validate
-from stats import TEMUR, member
+from stats import SEREN, TEMUR, member
 from test_river import reach
 
 TILE = 16
@@ -90,6 +97,65 @@ class TombMapTests(unittest.TestCase):
         self.assertIn("NEVER CUT THE SONG", " ".join(M.MURALS["law"][1]))
         self.assertEqual([M.WORDS[w] for w in M.SEALS["singers"][2]], ["never", "cut", "song"])
 
+    def test_the_front_room_has_its_shrine_its_trader_and_one_way_on(self):
+        walk = M.floor()
+        front = {tile for tile in walk if M.room(tile) in M.SAFE}
+        for tile in (M.DOOR_SHRINE, M.FENN, *M.FENNS_BENCH):
+            self.assertTrue(any(spot in front for spot in beside(tile)), tile)
+        self.assertIn((29, M.WALK_TOP - 1), reach(M.ARRIVAL, walk))
+        self.assertEqual(reach(M.ARRIVAL, walk - M.WALL_SHUT) & {tile for tile in walk if tile[1] < M.WALK_TOP}, set())
+        for spots in (M.WARNED_AT, M.WOKEN_AT, M.GROPE_FROM):    # a place for each of the four who can be along
+            self.assertEqual(len(set(spots)), 4)
+            self.assertTrue(set(spots) <= walk - M.WALL_SHUT, spots)
+        self.assertEqual({lamp for group in M.WAKING for lamp in group}, {lamp for lamp in (*M.LAMPS, *M.BOWLS) if M.room(lamp) == "The Porch"})
+
+    def test_the_walk_is_long_and_dark_and_the_door_is_nowhere_in_sight_from_the_porch(self):
+        walk, sill, porch = M.floor(), (29, M.DOOR[1] + 5), (29, M.WALK_TOP - 1)
+        far, seen, edge = 0, {sill}, {sill}
+        while porch not in seen:                                 # how many steps it is from the sill, by the shortest way
+            edge = {spot for tile in edge for spot in beside(tile) if spot in walk and spot[1] < M.DOOR[1] + 6} - seen
+            seen, far = seen | edge, far + 1
+        self.assertGreaterEqual(far, 30)
+        for x, y in M.WOKEN_AT:                                  # half the view is under six tiles, either way from them
+            self.assertGreater(M.DOOR[1] - y, 6 * 2)
+        self.assertGreater(M.DOOR[1] * TILE, M.WOKEN_VIEW[1] + 180)
+        hall = [tile for tile in walk if M.WALK_TOP <= tile[1] < M.DOOR[1]]
+        self.assertEqual({M.room(tile) for tile in hall}, {"The Bearer's Walk"})
+        for column in {x for x, _ in hall}:                      # and nobody looks straight down it from one end to the other
+            self.assertLess(sum(x == column for x, _ in hall), M.DOOR[1] - M.WALK_TOP)
+        for tile in (*M.BEARER, *M.FLARES.values()):
+            self.assertTrue(any(spot in walk for spot in beside(tile)), tile)
+        self.assertGreater(M.GROPE_BACK, max(y for _, y in M.GROPE_FROM))
+        self.assertGreater(min(y for _, y in M.GROPE_FROM), M.CROOK)
+
+    def test_once_the_wall_has_shut_there_is_nothing_of_the_way_in_to_be_seen(self):
+        walk = ground(M.SEALS)
+        inside = reach((29, M.WALK_TOP - 1), walk - M.WALL_SHUT)
+        self.assertFalse({tile for tile in inside if tile[1] >= M.WALK_TOP})
+        left, top, right, bottom = M.WALL_BOX
+        for x, y in inside:                                      # whatever of the hall is in view from there is under the wall
+            for tx, ty in walk:
+                if ty >= M.WALK_TOP and abs(tx - x) * TILE <= 176 and (ty - 1 - y) * TILE <= 98:
+                    self.assertTrue(left <= tx * TILE and (tx + 1) * TILE <= right and top <= ty * TILE and (ty + 1) * TILE <= bottom, ((x, y), (tx, ty)))
+        wall = pygame.image.load(str(ART / "wall-0.png"))        # and the wall is rock, with no light on it past its own edge
+        self.assertLess(max(sum(wall.get_at((x, y))[:3]) for x in range(wall.get_width()) for y in range(TILE, wall.get_height())), 60)
+
+    def test_a_tile_saved_on_before_the_walk_was_dug_has_moved_with_its_room(self):
+        before = {k: v for k, v in M.fresh_progress().items() if k != "walked"}
+        self.assertEqual(M.moved((23, 69), before), (23, 95))    # by the shrine in the front room
+        self.assertEqual(M.room((23, 95)), "The Mourners' Room")
+        self.assertEqual(M.moved((29, 58), before), (29, 58))    # the porch is where it was
+        self.assertEqual(M.moved((23, 95), M.fresh_progress()), (23, 95))
+        self.assertTrue(M.valid_progress(before))
+        self.assertEqual(M.upgraded(before), M.fresh_progress())
+
+    def test_progress_from_before_the_front_room_is_brought_up_to_date(self):
+        old = {k: v for k, v in M.fresh_progress().items() if k not in M.DOOR_FLAGS}
+        self.assertTrue(M.valid_progress(old))
+        self.assertEqual(M.upgraded(old), M.fresh_progress())
+        self.assertFalse(M.valid_progress(dict(M.fresh_progress(), shut=True)))         # nobody shuts it before they've woken it
+        self.assertFalse(M.valid_progress(dict(M.fresh_progress(), warned="yes")))
+
     def test_the_only_way_out_is_down_the_stair(self):
         walk = ground(M.SEALS)
         self.assertFalse({t for t in walk if t[0] in (0, M.WIDTH - 1) or t[1] in (0, M.HEIGHT - 1)})
@@ -125,6 +191,33 @@ class TombLookTests(unittest.TestCase):
             self.assertEqual(pygame.image.load(str(ART / f"glyph-{word}.png")).get_size(), (M.SOCKET_W, M.SOCKET_H))
         for n in {len(seal[2]) for seal in M.SEALS.values()}:
             self.assertTrue((ART / f"socket-{n}.png").exists())
+
+    def test_the_doors_pictures_are_there_and_fit(self):
+        def size(name):
+            return pygame.image.load(str(ART / f"{name}.png")).get_size()
+        for n in range(6):
+            self.assertEqual(size(f"dark-{n}"), prepare_tomb_door.VIEW)
+        for name, frames, (x0, y0, x1, y1) in (("wall", 5, M.WALL_BOX), ("bind", 7, M.BIND_BOX), ("circuit", 4, M.CIRCUIT_BOX), ("gold", 6, M.GOLD_BOX)):
+            for n in range(frames):
+                self.assertEqual(size(f"{name}-{n}"), (x1 - x0, y1 - y0), name)
+        for name, (w, h) in (*((f"pool-{n}", M.POOL) for n in range(3)), *((f"flare-{where}-{n}", M.FLARE) for where in M.FLARES for n in range(3))):
+            picture = pygame.image.load(str(ART / f"{name}.png"))
+            self.assertEqual(picture.get_size(), (w, h), name)
+            edge = [(x, y) for x in range(w) for y in (0, 1, h - 2, h - 1)] + [(x, y) for y in range(h) for x in (0, 1, w - 2, w - 1)]
+            self.assertTrue(all(picture.get_at(spot)[3] == 255 for spot in edge), name)      # it meets the dark all the way round
+        for name in ("gloom", "bowl", "fenn-lantern", "fenn-glow", "stands"):
+            self.assertTrue(all(size(name)), name)
+        self.assertTrue((ART.parent / "towpath" / "fenns-slate.png").exists())
+        for name in ("strike.wav", "pinched.wav", "bump.wav", "feet.wav", "spirit.mp3", "gutter.wav", "catch.wav", "wakes.wav", "wall.wav",
+                     "binds.wav", "door.wav"):
+            self.assertTrue((ART.parent / "audio" / f"tomb-{name}").exists(), name)
+
+    def test_there_is_less_dark_with_every_lamp(self):
+        def light(n):
+            dark = pygame.image.load(str(ART / f"dark-{n}.png"))
+            return sum(255 - dark.get_at((x, y))[3] for x in range(0, 320, 8) for y in range(0, 180, 8))
+        seen = [light(n) for n in range(6)]
+        self.assertEqual(seen, sorted(set(seen)))
 
     def test_the_floor_is_lit_and_the_rock_past_the_walls_is_black(self):
         walk = ground(M.SEALS)
@@ -193,11 +286,20 @@ class TombFieldTests(unittest.TestCase):
         return " ".join(said).replace("\n", " ")
 
     def go_in(self):
-        """Along the towpath, up the steps and in at the door."""
+        """Along the towpath, up the steps and in at the door, with the lamps lit on some other day."""
+        self.a.cave_story["tomb"] = dict(M.fresh_progress(), warned=True, woken=True, walked=True)
+        self.walk_up()
+
+    def walk_up(self):
         self.town.go_east()
         self.place(towpath.FROM_TOMB, "up")
-        self.step("up")
-        self.step("up")
+        self.up_the_steps()
+
+    def up_the_steps(self):
+        """From the ledge, in at the door."""
+        for _ in range(5):
+            if not self.tomb.inside:
+                self.step("up")
         self.assertTrue(self.tomb.inside)
 
     def face(self, tile):
@@ -248,8 +350,7 @@ class TombFieldTests(unittest.TestCase):
     def test_up_the_steps_from_the_towpath_and_back_down(self):
         a = self.a
         self.go_in()
-        self.assertEqual((a._world_tile(), a.direction), (M.ARRIVAL, "up"))
-        self.assertIn("Keepers' lamps", self.read())
+        self.assertEqual((a._world_tile(), a.direction, a.dialogue.active), (M.ARRIVAL, "up", False))
         self.assertTrue(self.tomb.progress["entered"])
         self.assertEqual(self.town.location(), "Keepers' Tomb \u00b7 The Keepers' Stair")
         self.assertEqual(self.town.objective(), "Open the keepers' seals (0 of 4)")
@@ -258,10 +359,351 @@ class TombFieldTests(unittest.TestCase):
         self.step("down")
         self.assertTrue(self.town.east.inside and not self.tomb.inside)
         self.assertEqual((a._world_tile(), a.direction), (towpath.FROM_TOMB, "down"))
-        self.step("up")
-        self.step("up")
-        self.assertTrue(self.tomb.inside)
+        self.up_the_steps()
         self.assertFalse(a.dialogue.active)                     # only the first time
+
+    # --- the mourners' room, and the door ------------------------------------------------------------------------------
+    def play(self, until, press=True, limit=30):
+        """Watch, pressing the button at whatever is said and to hurry whatever is shown. What was said."""
+        a, said, stop = self.a, [], time.monotonic() + limit
+        while not until():
+            self.assertLess(time.monotonic(), stop, f"stuck on {a.screen}")
+            if a.dialogue.active:
+                said.append(self.read())
+            elif press and a.screen == "level_scene":
+                a._activate()
+            self.case.tick()
+        return " ".join(said)
+
+    def settled(self):
+        return self.a.screen == "game" and not self.a.dialogue.active and self.a.stage.camera is None
+
+    def to_the_sill(self):
+        """In from the towpath, through the warning, and on into the dark door."""
+        self.walk_up()
+        warned = self.play(self.settled)
+        self.place((29, M.DOOR[1] + 6), "up")
+        self.step("up")
+        return warned, self.play(lambda: self.a.screen == "level_choice")
+
+    def groping(self):
+        return self.tomb.door.groping and self.settled()
+
+    def up_the_walk(self):
+        """In at the door, and all the way up to the porch in the dark. What was said."""
+        self.a._activate()
+        said = [self.play(self.groping)]
+        for tile in ((30, M.CROOK + 1), (33, M.FEET + 1), (33, M.SECOND + 1)):
+            self.place(tile, "up")
+            self.step("up")
+            said.append(self.play(self.groping))
+        self.place((29, M.WALK_TOP), "up")
+        self.step("up")
+        return " ".join(said)
+
+    def test_the_warning_the_dark_the_lamps_and_the_door(self):
+        a = self.a
+        a.party.append(member("Seren", SEREN))
+        warned, sill = self.to_the_sill()
+        for words in ("Customers, or Dregs", "mourners' room", "Stay behind the line", "stronger than anything we've met", "You heard"):
+            self.assertIn(words, warned)
+        self.assertTrue(a.cave_story["fenn_met"] and self.tomb.progress["warned"])
+        self.assertIn("black as a flue", sill)
+        self.assertEqual(self.town.objective(), "Go in by the keepers' door")
+        self.assertNotEqual(a._area_music(), game.TOMB_MUSIC)    # only what comes up the stair
+        door, canvas = self.tomb.door, a.canvas
+        self.assertEqual(canvas.itemcget(door.items["night"], "state"), "normal")
+        self.assertTrue(all(canvas.itemcget(item, "state") == "hidden" for item in door.lamps.values()))
+        a._back()                                                # not yet
+        self.play(self.settled)
+        self.assertEqual((a._world_tile()[1], self.tomb.progress["woken"]), (M.LINE + 1, False))
+        self.place((30, M.DOOR[1] + 6), "up")
+        self.step("up")
+        self.assertEqual((a.screen, a.dialogue.active), ("level_choice", False))         # it is only said once
+        hall = self.up_the_walk()                                # in
+        for words in ("You're the lamplighter", "a finger and thumb do", "It doesn't want a light in here", "I've got him by the hand", "Let go of the coffin",
+                      "Did it answer?", "Six. Why?", "I counted ten", "Other wall"):
+            self.assertIn(words, hall)
+        self.assertFalse(self.tomb.progress["walked"])
+        self.assertEqual(canvas.itemcget(door.items["stands"], "image"), str(self.tomb.scaled("stands")))
+        self.assertNotEqual(a._area_music(), game.TOMB_MUSIC)
+        dark = self.play(lambda: bool(door.burning) or door.awake())
+        for words in ("run out of wall", "Was that you?"):
+            self.assertIn(words, dark)
+        self.assertIn("tomb-spirit.mp3", [Path(call.args[0]).name for call in a._play_sfx.call_args_list])
+        lit = self.play(self.settled)
+        for words in ("Nobody lit those", "We've been seen", "That's where we came in", "Thank you, Temur", "one word, over and over", "no ward of ours"):
+            self.assertIn(words, lit)
+        progress = self.tomb.progress
+        self.assertTrue(progress["woken"] and progress["shut"] and progress["walked"])
+        self.assertTrue(M.valid_progress(progress))
+        self.assertEqual(M.room(a._world_tile()), "The Porch")   # they never go near it, and can't see it from here
+        self.assertGreater(M.DOOR[1] * TILE, a._camera()[1] + 180)
+        self.assertTrue(all(canvas.itemcget(door.items[name], "state") == "hidden" for name in keepers_door.NIGHTS))
+        self.assertEqual([canvas.itemcget(door.items[name], "image") for name in ("pool", "stands", "gold")], [""] * 3)
+        for tile, item in door.lamps.items():                    # all lit, but for those in the hall, which isn't there
+            self.assertEqual(canvas.itemcget(item, "state"), "hidden" if M.WALK_TOP <= tile[1] < M.DOOR[1] else "normal", tile)
+        self.assertEqual(canvas.itemcget(door.items["wall"], "image"), str(self.tomb.scaled("wall-0")))
+        self.assertEqual(self.town.objective(), "Open the keepers' seals (0 of 4)")
+        self.assertEqual(a._area_music(), game.TOMB_MUSIC)
+        self.place((29, M.WALK_TOP - 1), "down")
+        self.step("down")
+        self.assertEqual(a._world_tile(), (29, M.WALK_TOP - 1))  # and it is shut
+        door.open_up()
+        door.sync()
+        self.assertEqual(canvas.itemcget(door.items["wall"], "image"), "")
+        self.assertTrue(all(canvas.itemcget(item, "state") == "normal" for item in door.lamps.values()))
+        self.place((29, M.BEARER[0][1] + 1), "up")               # and he isn't there any more
+        self.step("up")
+        self.assertEqual((a._world_tile(), self.tomb.hint(a._facing_tile())), ((29, M.BEARER[0][1] + 1), "INSPECT"))
+        a._activate()
+        said = self.read()
+        self.assertTrue("four places worn" in said and "Then where's he gone?" in said)
+        a._activate()
+        self.assertNotIn("where's he gone", self.read())
+
+    def test_they_can_turn_round_in_the_dark_and_walk_back_out(self):
+        self.to_the_sill()
+        a, door = self.a, self.tomb.door
+        a._activate()
+        self.play(self.groping)
+        self.assertEqual(self.town.objective(), "Feel your way up the hall")
+        states = [a.canvas.itemcget(door.items[name], "state") for name in keepers_door.NIGHTS]
+        self.assertEqual(states, ["normal"] * 4)                 # dark on every side of what they can see
+        self.place((30, M.GROPE_BACK - 1), "down")
+        self.step("down")
+        self.assertIn("That's the way out", self.play(self.settled))
+        self.assertEqual((M.room(a._world_tile()), door.groping, door.pool), ("The Mourners' Room", False, None))
+        self.assertFalse(self.tomb.progress["woken"] or self.tomb.progress["walked"])
+        self.place((29, M.DOOR[1] + 6), "up")                    # and in again: nobody tries another match
+        self.step("up")
+        a._activate()
+        self.assertEqual(self.play(self.groping), "")
+        self.assertEqual(self.town.objective(), "Feel your way up the hall")
+
+    def test_walking_into_the_wall_in_the_dark_hurts(self):
+        self.to_the_sill()
+        a, door = self.a, self.tomb.door
+        a._activate()
+        self.play(self.groping)
+        self.place((30, 83), "right")
+        a.held_direction = "right"
+        door._feel(time.monotonic())
+        self.assertEqual((a.canvas.itemcget(door.items["bump"], "text"), a.canvas.itemcget(door.items["bump"], "state")), (keepers_door.BUMPS[0], "normal"))
+        door._feel(time.monotonic())                             # and not twice at once
+        self.assertEqual(door.bumped[1], 1)
+        door._feel(time.monotonic() + keepers_door.BUMP_SHOWS + .05)
+        self.assertEqual(a.canvas.itemcget(door.items["bump"], "state"), "hidden")
+
+    def test_retri_can_go_up_it_alone(self):
+        a = self.a
+        a.party[:] = [person for person in a.party if person["name"] == "Retri"]
+        self.to_the_sill()
+        said = self.up_the_walk()
+        said += self.play(self.settled)
+        self.assertNotIn("Temur", said)
+        for words in ("Hello?", "sorry to a coffin", "That was six", "out of wall"):
+            self.assertIn(words, said)
+        self.assertTrue(self.tomb.progress["shut"])
+
+    def test_a_party_that_was_in_before_the_walk_was_dug_comes_up_it_the_next_time(self):
+        a = self.a
+        before = {k: v for k, v in dict(M.fresh_progress(), entered=True, warned=True, woken=True, shut=True, fenn=True, words=["vela"], seals=["porch"]).items()
+                  if k != "walked"}
+        a.cave_story["tomb"] = before
+        self.town.resume_tomb((27, 46), "left")                  # where it saved, with the lamps lit and the door shut
+        self.assertTrue(self.tomb.door.awake() and self.tomb.door.shut())
+        self.tomb.leave()
+        _, sill = self.to_the_sill()
+        self.assertIn("black as a flue", sill)
+        self.assertIn("Let go of the coffin", self.up_the_walk())
+        self.play(self.settled)
+        self.assertTrue(self.tomb.progress["walked"] and self.tomb.progress["shut"])
+        self.assertEqual(self.tomb.progress["seals"], ["porch"])
+        self.tomb.leave()                                        # and only that once
+        self.walk_up()
+        self.assertTrue(self.tomb.door.awake())
+
+    def test_a_journey_saved_in_the_front_room_before_the_walk_was_dug_picks_up_there(self):
+        a = self.a
+        self.go_in()
+        self.place((23, 95), "up")
+        state = capture(a)
+        state["y"] -= M.MOVED * TILE                             # as it was written then
+        state["cave_story"]["tomb"] = {k: v for k, v in dict(M.fresh_progress(), entered=True, warned=True, fenn=True).items() if k != "walked"}
+        a._load_journey(validate(state))
+        self.assertTrue(a.windehus.tomb.inside)
+        self.assertEqual((a._world_tile(), a.windehus.tomb.progress["woken"]), ((23, 95), False))
+        validate(capture(a))
+
+    def test_the_lamps_catch_one_lot_after_another(self):
+        self.to_the_sill()
+        a, door = self.a, self.tomb.door
+        self.up_the_walk()
+        self.play(lambda: not door.groping and a.dialogue.active)
+        self.read()
+        self.play(lambda: a.dialogue.active)
+        self.read()                                              # "nobody move", and from here on nobody hurries it
+        seen, stop = [], time.monotonic() + 20
+        while not door.awake():
+            self.assertLess(time.monotonic(), stop)
+            if not seen or seen[-1] != (len(door.burning), door.veil):
+                seen.append((len(door.burning), door.veil))
+            self.case.tick()
+        counts = [sum(len(group) for group in M.WAKING[:n]) for n in range(1, 6)]
+        self.assertEqual(seen[-5:], [(count, n + 1) for n, count in enumerate(counts)])
+        self.assertIn((0, None), seen)                           # and the first of them went out again before that
+
+    def test_without_seren_it_is_the_flame_that_knows(self):
+        warned, _ = self.to_the_sill()
+        self.assertIn("leans over, toward the dark door", warned)
+        self.assertIn("A draught, or a bigger fire", warned)
+        said = self.up_the_walk() + self.play(self.settled)
+        self.assertNotIn("Seren", warned + said)
+        self.assertIn("Four. Why?", said)
+        self.assertIn("I counted eight", said)
+
+    def test_the_front_room_when_the_dregs_have_yet_to_go(self):
+        self.a.cave_story["towpath_dregs_fled"] = False
+        self.town._go_under(self.tomb.enter, town=False)
+        warned = self.play(self.settled)
+        self.assertFalse(self.tomb.progress["fenn"])
+        self.assertNotIn("Fenn", warned)
+        self.assertIn(M.FENN, {t for t in self.tomb.floor if not self.tomb.door.blocks(t)})
+
+    def test_fenn_and_a_shrine_in_the_front_room(self):
+        a = self.a
+        self.walk_up()
+        self.play(self.settled)
+        self.face(M.FENN)
+        self.assertEqual(self.tomb.hint(M.FENN), "TALK")
+        a._activate()
+        self.assertIn("Still open", self.read())
+        self.assertEqual((a.screen, a.trader), ("shop", traders.FENN))
+        a._back()
+        self.assertEqual(a.screen, "game")
+        self.step("up")
+        self.assertNotEqual(a._world_tile(), M.FENN)
+        self.face(M.FENNS_BENCH[0])
+        a._activate()
+        self.assertIn("brass scale", self.read())
+        self.face(M.DOOR_SHRINE)
+        a._activate()
+        self.assertEqual((a.screen, a.save_scene.mode), ("save_slots", "save"))
+        a.screen = "game"
+        self.place(M.ARRIVAL, "down")
+        self.place((M.WAY_OUT[0][0], M.WAY_OUT[0][1] - 1), "down")
+        self.step("down")
+        east = self.town.east                                    # he has left word at the port
+        self.assertTrue(east.inside and east.fenn_is_up())
+        self.assertNotIn("fenn", a.dialogue_actors)
+        slate = towpath.BENCH[0]
+        self.assertEqual(east.fenns_tiles(), {slate})
+        self.place((slate[0], slate[1] + 1), "up")
+        self.assertEqual(east.hint(a._facing_tile()), "READ")
+        a._activate()
+        self.assertIn("KEEPERS' DOOR", self.read())
+        self.assertEqual(a.screen, "game")
+
+    def test_the_door_opens_to_anybody_who_asks_it_the_right_way(self):
+        a = self.a
+        self.go_in()
+        a.cave_story["tomb"].update(shut=True, seals=["porch"], read=["sill"])
+        self.tomb.sync()
+        self.assertFalse(self.tomb.walkable(29.5 * TILE, (M.WALK_TOP + .5) * TILE))
+        self.place((29, M.WALK_TOP - 1), "down")
+        self.assertEqual(self.tomb.hint(a._facing_tile()), "READ")
+        a._activate()
+        self.assertIn("one word, over and over. The stone", self.read())
+        self.rub("vela")
+        self.place((29, M.WALK_TOP - 1), "down")
+        a._activate()
+        self.assertIn("It isn't a threat", self.read())
+        odra = next(tile for tile, (name, _) in M.NICHES.items() if name == "Odra")
+        self.place(odra, "up")
+        a._activate()
+        self.assertIn("WE KEEP THE SONG", self.read())
+        self.place((30, M.WALK_TOP - 1), "down")
+        self.assertEqual(self.tomb.hint(a._facing_tile()), "ASK")
+        a._activate()
+        self.assertIn("You asked it", self.play(self.settled))
+        self.assertFalse(self.tomb.progress["shut"])
+        for _ in range(4):
+            self.step("down")
+        self.assertEqual(M.room(a._world_tile()), "The Bearer's Walk")
+        a.cave_story["fenn_met"] = True
+        self.face(M.FENN)
+        a._activate()
+        self.assertIn("It wanted work", self.read())
+
+    def test_fenn_goes_home_when_the_pallbearer_has_been_beaten(self):
+        a = self.a
+        self.go_in()
+        a.cave_story["fenn_met"] = True
+        a.cave_story["tomb"].update(shut=True)
+        a.cave_story["pallbearer_defeated"] = True
+        self.tomb.boss_just_beaten = True
+        self.tomb.after_battle()
+        self.assertIn("The way out is open", self.read())
+        self.assertFalse(self.tomb.progress["shut"])
+        self.face(M.FENN)
+        a._activate()
+        self.assertIn("who gran meant", self.read())
+        a._back()
+        self.place((M.WAY_OUT[0][0], M.WAY_OUT[0][1] - 1), "down")
+        self.step("down")
+        self.assertFalse(self.town.east.fenn_is_up())
+        self.assertIn("fenn", a.dialogue_actors)
+        self.up_the_steps()
+        self.assertFalse(self.tomb.progress["fenn"])
+
+    def test_nobody_is_shut_out_who_went_round_by_the_low_road(self):
+        self.go_in()
+        self.tomb.leave()
+        self.a.cave_story["tomb"]["shut"] = True
+        self.walk_up()
+        self.assertFalse(self.tomb.progress["shut"])
+
+    def test_a_journey_from_before_the_front_room_was_built(self):
+        a = self.a
+        a.cave_story["tomb"] = dict({k: v for k, v in M.fresh_progress().items() if k not in M.DOOR_FLAGS},
+                                    entered=True, words=["vela", "kanta"], seals=["porch"])
+        warned, _ = self.to_the_sill()                           # they see it all the same
+        self.assertIn("Customers, or Dregs", warned)
+        self.up_the_walk()
+        self.assertIn("I know that one. VELA", self.play(self.settled))
+        self.assertTrue(self.tomb.progress["shut"])
+        validate(capture(a))
+
+    def test_a_journey_with_the_pallbearer_beaten_finds_the_lamps_lit(self):
+        a = self.a
+        a.cave_story["tomb"] = dict({k: v for k, v in M.fresh_progress().items() if k not in M.DOOR_FLAGS},
+                                    entered=True, done=True, words=list(M.WORDS), seals=list(M.SEAL_ORDER))
+        a.cave_story["pallbearer_defeated"] = True
+        self.walk_up()
+        self.assertEqual((a.screen, a.dialogue.active, self.tomb.door.awake()), ("game", False, True))
+        self.assertFalse(self.tomb.progress["fenn"])
+
+    def test_picked_up_past_the_door_the_lamps_are_lit(self):
+        a = self.a
+        a.cave_story["tomb"] = dict({k: v for k, v in M.fresh_progress().items() if k not in M.DOOR_FLAGS},
+                                    entered=True, words=["vela", "kanta"], seals=["porch"])
+        self.town.resume_tomb((M.SHRINE[0], M.SHRINE[1] + 1), "up")
+        self.assertTrue(self.tomb.inside and self.tomb.progress["woken"])
+        self.assertFalse(self.tomb.progress["shut"])
+        validate(capture(a))
+
+    def test_a_journey_saved_behind_the_shut_door_picks_up_behind_it(self):
+        a = self.a
+        self.go_in()
+        a.cave_story["tomb"]["shut"] = True
+        self.tomb.sync()
+        self.place((29, M.WALK_TOP - 1), "down")
+        a._load_journey(validate(capture(a)))
+        tomb = a.windehus.tomb
+        self.assertTrue(tomb.inside and tomb.progress["shut"])
+        self.assertEqual(a.canvas.itemcget(tomb.door.items["wall"], "image"), str(tomb.scaled("wall-0")))
+        self.assertEqual(tomb.hint(a._facing_tile()), "READ")
 
     def test_tomb_encounters_trigger_past_the_stair(self):
         a = self.a
@@ -269,9 +711,11 @@ class TombFieldTests(unittest.TestCase):
         a.encounters.step = Mock(return_value=True)
         self.go_in()
         self.read()
-        self.assertFalse(a._roll_field_encounter(M.ARRIVAL))   # The Keepers' Stair is safe
-        for _ in range(5):
-            self.step("up")
+        for tile in (M.ARRIVAL, (29, 98), (29, M.DOOR[1] + 2), (33, 74)):    # nothing comes out as far as the walk
+            self.assertIn(M.room(tile), M.SAFE)
+            self.assertFalse(a._roll_field_encounter(tile))
+        self.place((29, M.WALK_TOP), "up")
+        self.step("up")
         self.assertEqual(M.room(a._world_tile()), "The Porch")
         self.assertTrue(a._roll_field_encounter(a._world_tile()))
 

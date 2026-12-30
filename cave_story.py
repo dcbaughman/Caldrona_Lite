@@ -552,8 +552,14 @@ class CaveStory:
   a = self.app
   rescue = a.cave_story["trail_search"] and a.boss_cleared
   a.temur_story = "joined"
-  a.stage.join("Temur", a.temur_tile, "right" if a.temur_tile[0] < a._world_tile()[0] else "left",
-               lambda: a._recruit(member("Temur", TEMUR)))
+  def _add_temur():
+   before = len(a.party)
+   a._recruit(member("Temur", TEMUR))
+   if len(a.party) > before:
+    play = getattr(a, "_play_ui_sfx", None)
+    if play is not None:
+     play("party-join", volume=.7)
+  a.stage.join("Temur", a.temur_tile, "right" if a.temur_tile[0] < a._world_tile()[0] else "left", _add_temur)
   a.dialogue.show([
    DialogueLine("Retri", "Together this time. Let's take a look at that blue stone." if rescue
                 else "I'm Retri. Let's find a way out."),

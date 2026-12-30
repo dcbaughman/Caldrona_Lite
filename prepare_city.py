@@ -541,7 +541,8 @@ def stone(tone, x, y, glow=.16):
 
 def rail(left, right, row, lm):
     """A balustrade along the edge of a drop, seen from inside: it stands on the last row before it."""
-    w, h = (right + 1 - left) * TILE, 12
+    # The party can stand on this row. Keep the cap below their faces.
+    w, h = (right + 1 - left) * TILE, 7
     s = surface(w, h)
     for x in range(w):
         X = left * TILE + x
@@ -550,12 +551,12 @@ def rail(left, right, row, lm):
             Y = row * TILE + TILE - h + y
             if post_:
                 tone = 10.0 if y == 0 else 8.4 - (x % 48 == 4) * 3 - (y == 1) * .6
-            elif y < 3:
-                tone = (9.8, 8.2, 4.6)[y]
-            elif y >= h - 2:
-                tone = 7.4 if y == h - 2 else 4.4
+            elif y < 2:
+                tone = (9.8, 5.2)[y]
+            elif y == h - 1:
+                tone = 6.8
             elif x % 6 in (1, 2, 3):
-                tone = (8.4, 7.4, 5.0)[x % 6 - 1] - (y == 3) * 1.4
+                tone = (8.4, 7.4, 5.0)[x % 6 - 1] - (y == 2) * 1.4
             else:
                 continue
             s.set_at((x, y), T.lit(tone, X, Y, lm, glow=.36))

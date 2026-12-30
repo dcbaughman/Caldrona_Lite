@@ -54,6 +54,10 @@ _SILT_PAL = ("#1c241e", "#4e5638", "#8e8858", "#d8d6a8")
 _VENOM_CYAN = ("#103436", "#2a8c7e", "#76f2d4", "#f0fffb")
 _STEEL_TIDE = ("#1e2e40", "#527898", "#a8e6ff", "#ffffff")
 _RED_NIGHT = ("#3a0a10", "#b82422", "#ff7c36", "#fff4cc")
+# And the climb to the Headwaters: river stone, a lamp with nothing in it, and the river in flood.
+_RIVER_PAL = ("#24303e", "#5a6c7a", "#a8b8b4", "#eef4ea")
+_EMBERLESS = ("#1a1626", "#46405c", "#8a86a4", "#e8582e")
+_SPATE_PAL = ("#123c62", "#2e7aa0", "#8ed0d6", "#f4fcf6")
 
 
 # ── Small pixel helpers (crisp 2px grid aligned, zero smooth anti-aliasing) ──
@@ -160,6 +164,23 @@ def _buried_flame(a):
         a.bg.sprite(offset(dst, 0, -6), mini_ash_plume(a.canvas, a.textures, "ash", stage=st))
         a.sprite(dst, mini_ember_wave(a.canvas, a.textures, stage=st))
         a.pixel_burst(dst, a.r, 82, 18, gravity=-6, seed=107)
+
+
+def _cold_lamp(a):
+    """A lamp with nothing in it, held up: the light goes the other way."""
+    src, dst = offset(a.caster, 26, -8), a.targets[0]
+    if not a.landed:
+        _solar_disc(a, src, 6 + 16 * a.w, "#1a1626", "#2c2744", "#0c0a14")
+        for i in range(4):
+            t = clamp((a.w - i * 0.14) / 0.56)
+            if 0 < t < 1:                                     # out of whoever it is held up at, and into the lamp
+                a.sprite(offset(between(dst, src, ease(t)), 0, round(sin(t * tau + i) * 14)),
+                         pixel_spell_bolt(a.canvas, a.textures, "violet", frame=(i + int(a.w * 8)) % 2))
+    else:
+        st = min(3, int(a.r * 4))
+        a.bg.sprite(offset(dst, 0, -6), mini_ash_plume(a.canvas, a.textures, "onyx", stage=st))
+        a.sprite(offset(dst, 0, -4), mini_hex_seal(a.canvas, a.textures, "violet", stage=st))
+        a.pixel_burst(dst, a.r, 78, 16, gravity=8, seed=131)
 
 
 def _wick_lash(a):
@@ -607,6 +628,15 @@ ENEMY_SKILL_CUES: dict[str, EnemySkillCue] = {
     "lamp_lure": EnemySkillCue(_lamp_lure, 860, 390, _CYAN_PAL, shake=5, lunge=False, name="Lamp Lure"),
     "boat_hook_thrust": EnemySkillCue(_boat_hook_thrust, 760, 300, _STEEL_TIDE, shake=10, name="Boat-Hook Thrust"),
     "undertow_sweep": EnemySkillCue(_undertow_sweep, 860, 360, _CYAN_PAL, shake=8, name="Undertow Sweep"),
+    # The climb to the Headwaters (8): the same strokes, in river stone and snow water
+    "true_up": EnemySkillCue(_knuckle_crush, 880, 380, _RIVER_PAL, shake=13, name="True Up"),
+    "stone_dust": EnemySkillCue(_silt_surge, 860, 380, _RIVER_PAL, shake=5, name="Stone Dust"),
+    "cold_lamp": EnemySkillCue(_cold_lamp, 900, 420, _EMBERLESS, shake=5, name="Cold Lamp"),
+    "crook": EnemySkillCue(_boat_hook_thrust, 760, 300, _RIVER_PAL, shake=9, name="Crook"),
+    "hush": EnemySkillCue(_sunken_toll, 880, 390, _SPATE_PAL, shake=5, lunge=False, name="Hush"),
+    "rivers_part": EnemySkillCue(_cold_echo, 840, 360, _SPATE_PAL, shake=6, lunge=False, name="The River's Part"),
+    "break_over": EnemySkillCue(_undertow_sweep, 860, 360, _SPATE_PAL, shake=10, name="Break Over"),
+    "snowmelt": EnemySkillCue(_seal_grip, 860, 380, _SPATE_PAL, shake=6, name="Snowmelt"),
     # The Drowned Colossus boss (5 + staggered)
     "gauntlet_slam": EnemySkillCue(_gauntlet_slam, 920, 400, _IVORY_PAL, shake=16, name="Bell-Gauntlet Slam"),
     "colossus_toll": EnemySkillCue(_colossus_toll, 1080, 480, _BELL_PAL, shake=10, lunge=False, atmosphere=True, name="Sunken Toll"),

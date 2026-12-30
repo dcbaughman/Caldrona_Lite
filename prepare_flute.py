@@ -4,6 +4,7 @@
 
     assets/items/story/flute.png    pale stone, gold fittings, five holes, blue crystal let into it (32 x 32)
     assets/items/story/song.png     a rubbing with the five notes on it, high and low as the bells ring them
+    assets/items/story/refrain.png  the Ferryman's Refrain, the way it's cut in the rib of his boat
     assets/hushwood/flute-held.png  the flute as Temur holds it up, for the little figure in the field
     assets/audio/flute-<word>.wav   its five notes, at the pitch of the songhouse's bells (prepare_city.py)
     assets/audio/mountain-answer.wav, river-quiet.wav   what comes back, and the river by itself, which loops
@@ -52,15 +53,16 @@ def flute():
     return s
 
 
-def song():
+def song(words=("shala", "rivo", "luma", "kanta", "dorma"), wood=None):
     s = pygame.image.load(str(ASSETS / "items" / "story" / "rubbing.png")).copy()
     coal = s.get_at((16, 7))[:3]
     for y in range(7, 25):
         for x in range(7, 25):
             if s.get_at((x, y))[3] and not (x in (7, 24) and y in (7, 24)):
-                s.set_at((x, y), T.mix(coal, (20, 20, 26), .5 + T.noise(x, y, 71) * .3))
+                s.set_at((x, y), T.mix(coal, (20, 20, 26), .5 + T.noise(x, y, 71) * .3) if wood is None else
+                         T.mix(wood[(y // 3 + (x > 15)) % 2], wood[2], (T.noise(x, y * 4, 71) > .6) * .6 + (y % 6 == 0) * .4))
     high = {word: 19 - round((note - 290) / 45) for word, note in PITCH.items()}
-    for n, word in enumerate(("shala", "rivo", "luma", "kanta", "dorma")):
+    for n, word in enumerate(words):
         x, y = 9 + n * 3, high[word]
         for dx, dy, ink in ((0, 0, BLUE[3]), (1, 0, BLUE[2]), (0, 1, BLUE[2]), (1, 1, BLUE[1]), (1, -1, BLUE[2]), (1, -2, BLUE[2]), (1, -3, BLUE[1])):
             s.set_at((x + dx, y + dy), ink)
@@ -140,6 +142,7 @@ def main():
     story = ASSETS / "items" / "story"
     pygame.image.save(flute(), str(story / "flute.png"))
     pygame.image.save(song(), str(story / "song.png"))
+    pygame.image.save(song(("dorma", "luma", "kanta", "rivo", "shala"), ((86, 58, 38), (98, 68, 44), (46, 30, 22))), str(story / "refrain.png"))
     pygame.image.save(in_hand(), str(ASSETS / "hushwood" / "flute-held.png"))
     rng, audio = random.Random(5), ASSETS / "audio"
     for word, pitch in PITCH.items():

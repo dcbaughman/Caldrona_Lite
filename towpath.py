@@ -14,15 +14,20 @@ is upriver:
     the landing    the old ferry landing: a stone pier out into the water with a shrine on it, and
                    the far bank's own landing across the river; a quiet place to stop
     the shoals     boulders in the shallows, two more posts
-    the stair      a few steps up the bluff to a carved door: the Keepers' Tomb (tomb.py), which the
-                   way on goes through in the end
+    the stair      the keepers' steps, up through a cut in the bluff to a ledge over it, out of sight of the
+                   road. In the back of the ledge, under the mountain, is the front of the Keepers' Tomb
+                   (tomb.py), which the way on goes through in the end
     the headland   the path climbs over its shoulder, past two old boundary stones, and on under
                    the trees: the Hushwood (hushwood.py), where nobody from Windehus goes
 Fenn, who runs the port's steam crane, went up the bluff when the Dregs came down the row. Once their boat
-is gone he is back at his bench across the path from it, buying whatever the river gives up (traders.py).
+is gone he is back at his bench across the path from it, buying whatever the river gives up (traders.py). While the
+party has business in the Keepers' Tomb he has the bench up there (keepers_door.py), and a slate stands here instead.
+He has his own way up: steps behind the bench, and a path along the top of the bluff that comes out on the ledge by the
+tomb. His cart stands across the end of it while he is up there, and a hurdle while he isn't.
 The first time the party walks on past the landing, the Dregs are loading their flatboat at the last
 posts. They see who it is and pole off upriver, the red glow under their tarp. The view holds still and
 lets them go; once they are out of it, the boat is gone.
+From the pier's steps there is an old way over to the far landing, for whoever knows the tune for it (old_crossing.py).
 No monsters come this far yet.
 
 MAP draws it one character a tile, WIDTH x HEIGHT, from the top-left:
@@ -34,11 +39,14 @@ MAP draws it one character a tile, WIDTH x HEIGHT, from the top-left:
     v  the weir              M  the whole marker       X  the cut marker
     F  the landing's pier    e  its edge               o  a bollard on it
     S  its steps down        h  the shrine             f  the far bank's old landing
-    r  the far bank          ^  the steps up the bluff D  the tomb's door, cut in the face
+    r  the far bank          ^  the keepers' steps     D  the tomb's door
     C  the bluff, come down into the river              Y  a boundary stone of the Hushwood
     j  the port's planks, underfoot                    c  something stood on them, in the way
-    >  the way on, into the Hushwood
-prepare_towpath.py paints it all (assets/towpath). test_towpath.py checks the party never meets a
+    >  the way on, into the Hushwood                    u  Fenn's own steps up the bluff: a hurdle's across them
+    m  the mountain's face, over the ledge              H  its top
+    p  Fenn's path along the ledge, behind his hurdle or his cart
+HIGH draws what is over it, on top of the bluff.
+prepare_towpath.py paints it all (assets/towpath), and prepare_tomb_front.py what is up there. test_towpath.py checks the party never meets a
 wall it can't see.
 """
 from math import sin
@@ -46,6 +54,7 @@ import time
 
 import brothers
 from dialogue import DialogueLine
+import old_crossing
 import roost
 from spillway import Underground
 import thorn_song
@@ -58,10 +67,10 @@ FRAME_SECONDS = .14
 TAG = "towpath"
 
 MAP = (
-    "TTTTTTTTTTTTTTTTTTTTTTTTTTTBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbDDbbbTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbDDbbbTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^^bbbTYTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTBBBBBBBBBBBBBBBBBBBBuBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB^^BBBTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTbbbbbbbbbbbbbbbbbbbbbbbubbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^^bbbTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTbbbbbbbbbbbbbbbbbbbbbbbubbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^^bbbTTTTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTTbbbbbbbbbbbbbbbbbbbbbbbubbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^^bbbTYTTTTTTTTTT",
     "TTTTTTTTTT,,,,TT,,,,,,==============================================================================,,,,,,,,,,TT",
     "<,,,TTTT,,,,,,,,,,,,,,==============================================================================,,,,,,,,,,,>",
     "TT,,,,,,,,TTT,,,,,,,,,==============================================================================,,,,,,,,,,,T",
@@ -81,12 +90,36 @@ MAP = (
     "TTTTTTTTTTTTTrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrfffffffrrrrrrrrrrrrrrrrrrrrrTTTTTTTTTTTT",
     "TTTTTTTTTTTTrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrTTTTTTTTTTTT",
 )
+# And what is up on the bluff over the headland, from HIGH_LEFT east: the cut the steps climb through, the ledge, and the
+# keepers' door. The rows count up from the road's, so the first of them is TOP and the last is row -1.
+HIGH = (
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHTTTTTTTTTTTT",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHTTTTTTTTTTTT",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHTTTTTTTTTTTT",
+    "HHHHHHHHHHHHHHmmmmmmmmmmmmHHTTTTTTTTTTTT",
+    "HHHHHHHHHHHHHHmmmmmmmmmmmmHHTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmmmmmmmDDmmmmmmmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmmmmmmmDDmmmmmmmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmmmmmmm^^mmmmmmmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmmmmmmm^^mmmmmmmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmm============mmTTTTTTTTTTTT",
+    "mmmmmmmmmmmmmm============mmTTTTTTTTTTTT",
+    "pppppppppppppp============BBTTTTTTTTTTTT",
+    "BBBBBBBBBBBBBB============BBTTTTTTTTTTTT",
+    "BBBBBBBBBBBBBBBBBBBBBBB^^BBBTTTTTTTTTTTT",
+    "BBBBBBBBBBBBBBBBBBBBBBB^^BBBTTTTTTTTTTTT",
+)
+HIGH_LEFT, TOP = 72, -len(HIGH)
 WIDTH, HEIGHT = len(MAP[0]), len(MAP)
 WALKED = ",=F^j"                   # what the party walks on
 WET = "~wsvLGSf"                   # where the water moves, or laps
 WOODS_END = 22                     # east of this the trees are behind the party, and it is the towpath
 WOODS_START = 100                  # and from here east, under the trees again: the edge of the Hushwood
 LEAD = 26                          # the camera looks this far (px) below the party, out over the water
+LEDGE_LEAD = 50                    # and this far above it, up on the ledge
 OBJECTIVE = "Take the east trail upriver \u2014 trace the red Call Stone"
 DREGS_OBJECTIVE = "Follow the Dregs upriver"
 HUSHWOOD_OBJECTIVE = "Follow the Dregs upriver, into the Hushwood"
@@ -106,11 +139,19 @@ def upriver_objective(story):
     return HUSHWOOD_OBJECTIVE
 
 
+def everything():
+    """((x, y), its mark) for every tile there is."""
+    yield from (((x, y), m) for y, row in enumerate(MAP) for x, m in enumerate(row))
+    yield from (((HIGH_LEFT + x, TOP + y), m) for y, row in enumerate(HIGH) for x, m in enumerate(row))
+
+
 def marks(mark):
-    return frozenset((x, y) for y, row in enumerate(MAP) for x, m in enumerate(row) if m == mark)
+    return frozenset(tile for tile, m in everything() if m == mark)
 
 
 def at(x, y):
+    if TOP <= y < 0 and HIGH_LEFT <= x < WIDTH:
+        return HIGH[y - TOP][x - HIGH_LEFT]
     return MAP[y][x] if 0 <= x < WIDTH and 0 <= y < HEIGHT else "T"
 
 
@@ -134,7 +175,9 @@ JETTIES = (29, 38)                 # where each jetty's two columns of planks st
 LOCK = marks("L") | marks("G")
 DOOR = marks("D")
 DOOR_IN = frozenset((x, max(y for _, y in DOOR)) for x, _ in DOOR)   # stepping up onto these goes in
-FROM_TOMB = (min(DOOR)[0], max(y for _, y in DOOR) + 2)              # where the party comes back out, on the path
+FROM_TOMB = (min(DOOR)[0], max(y for _, y in DOOR) + 3)              # where the party comes back out, at the foot of its steps
+STEPS_FOOT = (95, 3)               # the keepers' steps up from the road: the bottom one, on the left
+COURT = (86, -6, 97, -3)           # the ledge before the door: (left, top, right, bottom)
 LANDING = marks("F")
 OUT_ON_THE_WATER = LANDING | frozenset(tile for tile in marks("j") if tile[1] > 7)
 MOORINGS = FLATBOAT                 # facing her from the boardwalk or either jetty
@@ -156,10 +199,26 @@ FREIGHT = (("dock-net", (26, 7)), ("dock-crates", (33, 7)), ("dock-casks", (36, 
 # The steam crane, on the wall between the lock and the river: its middle and foot in px, and where it is looked at from.
 CRANE_AT, CRANE = (704, 166), frozenset(((43, 7), (44, 7)))
 CRANE_SEEN = "The port's steam crane. Its boiler is still warm. Whoever runs it left in a hurry."
+SLATE_SEEN = "A roofing slate, propped where Fenn's bench was. UP AT THE KEEPERS' DOOR. BRING MONEY. F."
+CRANE_BANKED = "The port's steam crane. Its fire is banked, and somebody has put a sack over the boiler to keep her warm."
 CRANE_KEPT = "The port's steam crane, with its boiler lit. Fenn says she sulks if she's let go cold."
 FENN = townsfolk.BY_KEY["fenn"]            # back at his bench under the bluff, once the Dregs are gone
 BENCH = ((44, 4), (45, 4))
+FENN_UP_FROM = 88                          # past here he is on his way up with his bench, if they have anything to do in there
+CREW_STEPS = max(marks("u"), key=lambda tile: tile[1])       # his own steps up the bluff, where the hurdle stands
+CART = ((85, -4), (84, -4))                # his handcart, or the hurdle, across the end of his path
+POSTS_UP = ((94, 3), (97, 3))              # the keepers' posts either side of the steps
+FRONT = frozenset((x, -7) for x in range(88, 96) if x not in (91, 92))       # the front of the tomb, from the ledge
+CLAY_LAMPS = ((86, -7), (96, -7))          # and what people have left along the foot of the rock, either side of it
 BENCH_SEEN = "A brass scale, a coil of line, and a row of things the river gave back. Every one of them has a paper tag."
+CREW_STEPS_SEEN = "Rough steps up the bluff, with a groove worn in either side by a cart's wheels. The board on the hurdle says CRANE HAND ONLY. F."
+CREW_STEPS_LINES = (("Temur", "That comes out on the top. You could go the whole way to the headland along there, and nobody down here would see you."),)
+CART_SEEN = "A handcart, stood across the end of a path. It's come a long way: there are two ruts behind it, all along the top of the bluff from the port."
+CART_LINES = (("Retri", "That's Fenn's sack."), ("Temur", "So there is another way up. He's beaten us to it."))
+HURDLE_SEEN = "A path goes off along the top of the bluff, back toward the port. The board on the hurdle says TO THE CRANE. NO CUSTOMERS PAST HERE. F."
+POST_SEEN = "A keepers' post, waist high. The lamp on it is cut in the stone, so that it couldn't go out."
+FRONT_SEEN = "Two hooded keepers, cut in the rock, each with a chip of blue stone for a lamp. The step under them is worn as smooth as a plate."
+CLAY_SEEN = "Little clay lamps, set down along the foot of the rock, one for each of somebody's dead. Rain has got into all of them."
 STEAM_AT = (695, 129)                      # the mouth of its funnel, in px
 # The crystal lamps on the piles at the jetties' ends: the foot of each, in px.
 LAMPS = tuple((x * TILE + side, 13 * TILE - 2) for x in JETTIES for side in (0, 2 * TILE))
@@ -193,7 +252,7 @@ LOOK_SECONDS, BACK_SECONDS = 1.4, 1.2
 
 def floor():
     """Every tile the party can stand on. (The way back is a way out, not a place to stand.)"""
-    return frozenset((x, y) for y, row in enumerate(MAP) for x, m in enumerate(row) if m in WALKED)
+    return frozenset(tile for tile, m in everything() if m in WALKED)
 
 
 def strips(rows=3, columns=16):
@@ -217,6 +276,9 @@ class Towpath(Underground):
         # No lanterns out here in the daylight, so none of the town's pictures are needed.
         super().__init__(app, assets / "towpath", scale, lambda: ((), ()), size=(WIDTH, HEIGHT), floor=floor(),
                          strips=strips(), lamps=())
+        self.top = TOP
+        self.assets = assets
+        self.old_way = old_crossing.OldCrossing(self)
         self.shrine_item = None
         self.camera = None             # where the getaway has taken the view, or None to follow the party
         self.pan = None                # [when it started, seconds, from, to, what comes next]
@@ -226,6 +288,8 @@ class Towpath(Underground):
         self.afloat = []               # [its place in self.places, x px, foot px, how far she has dipped] for each boat
         self.lit, self.steam, self.beat = [], None, 0      # the crystal lamps, the crane's steam, and what moves them on
         self.tried_boats = False       # whether they have found the oars gone yet
+        self.fenns = []                # the canvas items that are his, here or up on the ledge
+        self.looked_at = set()         # what somebody has already said their piece about
         self.crew = {}                 # {name: standing picture}
         self.fenn_faces = None         # {facing: standing picture}
 
@@ -234,6 +298,8 @@ class Towpath(Underground):
         return self.app.cave_story
 
     def location(self):
+        if self.app.y < 0:
+            return "The Keepers' Ledge"
         if self.app.x < WOODS_END * TILE:
             return "East Woods"
         return "Edge of the Hushwood" if self.app.x >= WOODS_START * TILE else "The Towpath"
@@ -243,9 +309,18 @@ class Towpath(Underground):
 
     def focus(self, x, y):
         """Where the camera centres for a party at (x, y): a little below it, so the river shows, and
-        further out the further the party walks along a jetty or the landing, until the far bank is in view."""
+        further out the further the party walks along a jetty or the landing, until the far bank is in view. Going up
+        the keepers' steps it goes the other way, and gets ahead of them, till the whole front of the tomb is."""
         out = max(0.0, min(4.0, y / TILE - 8.5)) if (int(x // TILE), int(y // TILE)) in OUT_ON_THE_WATER else 0.0
-        return x, y + LEAD + out * 12
+        up = max(0.0, min(1.0, (4.5 - y / TILE) / 7))
+        return x, y + LEAD + out * 12 - up * (LEAD + LEDGE_LEAD)
+
+    def _cut_above(self, photo, x0, y0, x1, y1):
+        s, left, top = self.scale, max(x0, HIGH_LEFT), max(y0, TOP)
+        if x1 > left and y1 > top:
+            photo.tk.call(photo, "copy", self.picture("cut"), "-from", (left - HIGH_LEFT) * TILE, (top - TOP) * TILE,
+                          (min(x1, WIDTH) - HIGH_LEFT) * TILE, (y1 - TOP) * TILE, "-to", (left - x0) * TILE * s, (top - y0) * TILE * s,
+                          "-zoom", s, "-compositingrule", "set")
 
     def animate(self, now):
         """The lamps, the steam and the boats all move when the water does, so the river is drawn once for all of them."""
@@ -254,6 +329,7 @@ class Towpath(Underground):
         if self.frame == was or not self.lit or self.drawn is None:
             return
         self.beat += 1
+        self.old_way.animate(self.beat)
         c = self.app.canvas
         c.itemconfigure(self.steam, image=self.scaled(f"steam-{self.beat % STEAM_FRAMES}"))
         if self.beat % 2 == 0:
@@ -273,8 +349,11 @@ class Towpath(Underground):
         self.arrive(*ARRIVAL, "right")
 
     def arrive(self, x, y, direction):
-        self.floor = floor() - (self.fenns_tiles() if self.fenn_is_back() else set()) - roost.Roost.tiles("towpath")
+        self.floor = self.open_floor()
         super().arrive(x, y, direction)
+
+    def open_floor(self):
+        return (floor() | self.old_way.floor()) - (self.fenns_tiles() if self.fenn_is_back() else set()) - roost.Roost.tiles("towpath")
 
     def exit_at(self, tile):
         return tile in (WAY_BACK, WAY_ON) or tile in DOOR_IN
@@ -291,10 +370,17 @@ class Towpath(Underground):
     def _stand(self):
         a = self.app
         yield from a.roost.stand_in(self, "towpath")
+        yield from self.old_way.stand()
         for x, y in POSTS:
             yield (y + 1) * TILE, self._image(self.scaled("post"), (x + .5) * TILE, (y + 1) * TILE, "s")
         for (x, y), name in ((MARKER, "marker"), (CUT_MARKER, "marker-cut"), *((stone, "boundary") for stone in STONES)):
             yield (y + 1) * TILE, self._image(self.scaled(name), (x + .5) * TILE, (y + 1) * TILE, "s")
+        for x, y in POSTS_UP:
+            yield (y + 1) * TILE, self._image(self.scaled("keepers-post"), (x + .5) * TILE, (y + 1) * TILE + 1, "s")
+        for x, y in CLAY_LAMPS:
+            yield (y + 1) * TILE, self._image(self.scaled("clay-lamps"), x * TILE + 5, (y + 1) * TILE + 7, "sw")
+        x, y = CREW_STEPS
+        yield (y + 1) * TILE, self._image(self.scaled("hurdle"), (x + .5) * TILE, (y + 1) * TILE + 2, "s")
         x, y = SHRINE
         self.shrine_item = self._image(a.save_sphere_frames[0], (x + .5) * TILE, (y + .5) * TILE, "center")
         a.canvas.addtag_withtag("save_sphere", self.shrine_item)
@@ -311,22 +397,39 @@ class Towpath(Underground):
         self.steam = self._image(self.scaled("steam-0"), *STEAM_AT, "s")
         yield CRANE_AT[1], self.steam
         self.boat, self.poles, self.wake = [], [], None
-        if self.fenn_is_back():
-            yield from self._fenn()
-        else:
+        fenns = list(self._fenns_things())
+        self.fenns = [item for _, item in fenns]
+        yield from fenns
+        if not self.fenn_is_back():
             yield from self._dregs()
 
     # --- Fenn ------------------------------------------------------------------------------------------
     def fenn_is_back(self):
         return bool(self.story.get("towpath_dregs_fled"))
 
-    @staticmethod
-    def fenns_tiles():
-        return {FENN.tile, *BENCH}
+    def fenn_is_up(self):
+        """Whether he has carried his bench up to the keepers' door."""
+        return bool((self.story.get("tomb") or {}).get("fenn"))
+
+    def fenns_tiles(self):
+        return {BENCH[0]} if self.fenn_is_up() else {FENN.tile, *BENCH}
+
+    def _fenns_things(self):
+        """What shuts the end of his path, up on the ledge, and whatever of his is at the port."""
+        x, y = CART[0]
+        if self.fenn_is_back() and self.fenn_is_up():
+            yield (y + 1) * TILE, self._image(self.scaled("handcart"), (x + 1) * TILE + 3, (y + 1) * TILE + 1, "se")
+        else:
+            yield (y + 1) * TILE, self._image(self.scaled("hurdle"), (x + .5) * TILE + 2, (y + 1) * TILE + 1, "s")
+        if self.fenn_is_back():
+            yield from self._fenn()
 
     def _fenn(self):
         """Him and his bench, against the foot of the bluff, where nobody can be behind them."""
         a, (x, y), (left, _) = self.app, FENN.tile, BENCH[0]
+        if self.fenn_is_up():
+            yield (y + 1) * TILE, self._image(self.scaled("fenns-slate"), (left + .5) * TILE, (y + 1) * TILE - 2, "s")
+            return
         if self.fenn_faces is None:
             assets = self.folder.parent
             self.fenn_faces = {way: frames[0] for way, frames in a._load_player(townsfolk.sheet(assets, FENN.key)).items()}
@@ -338,13 +441,21 @@ class Towpath(Underground):
         a.dialogue_actors[FENN.name.casefold()] = (him, FENN.tile, self.fenn_faces)
         yield (y + 1) * TILE, him
 
-    def _fenn_comes_back(self):
-        """The Dregs are gone, a long way up the path from his bench. He is at it by the time anybody walks back."""
-        self.floor = self.floor - self.fenns_tiles()
-        for thing in self._fenn():
-            self.app.canvas.tag_lower(thing[1], self.app.player_item)
-            self.standing.append(thing)
-        self.standing.sort(key=lambda thing: thing[0])
+    def _fenn_moves(self):
+        """He is somewhere else now, and nobody is near enough to either place to have seen him go. (His things come after the
+        boats in self.places, which know themselves by where they are in it.)"""
+        c, gone = self.app.canvas, set(self.fenns)
+        for item in gone:
+            c.delete(item)
+        self.standing = [thing for thing in self.standing if thing[1] not in gone]
+        self.places = [place for place in self.places if place[0] not in gone]
+        self.app.dialogue_actors.pop(FENN.name.casefold(), None)
+        self.floor = self.open_floor()
+        things = list(self._fenns_things())
+        self.fenns = [item for _, item in things]
+        for foot, item in things:
+            c.tag_lower(item, self.app.player_item)
+        self.standing = sorted([*self.standing, *things], key=lambda thing: thing[0])
         self.drawn = None
 
     def talk_to_fenn(self):
@@ -364,15 +475,19 @@ class Towpath(Underground):
             if brothers.along(a, "Rando"):
                 lines += [("Rando", "Now, about your prices, friend..."),
                           ("Fenn", "They're on the slate. The slate's stone. So am I.")]
-        elif a.materials.get("Drowned Bronze") and not story.get("fenn_bronze"):
-            story["fenn_bronze"] = True
-            lines = [("Fenn", "That's bell bronze. That green doesn't come in under a hundred years."),
-                     ("Fenn", "My gran used to say there was a town under this river. You could hear it, some nights, if the water was low."),
-                     ("Retri", "What did she say it sounded like?"),
-                     ("Fenn", "Like somebody ringing for supper. ...Go on, then. Let's have it on the scale.")]
         else:
-            lines = [("Fenn", "What did the river give you?")]
+            lines = self.fenns_bronze() or [("Fenn", "What did the river give you?")]
         self.say(*lines, then=self._open_bench)
+
+    def fenns_bronze(self):
+        """What he says the first time he sees any of it, wherever he is. Nothing after that."""
+        if not self.app.materials.get("Drowned Bronze") or self.story.get("fenn_bronze"):
+            return []
+        self.story["fenn_bronze"] = True
+        return [("Fenn", "That's bell bronze. That green doesn't come in under a hundred years."),
+                ("Fenn", "My gran used to say there was a town under this river. You could hear it, some nights, if the water was low."),
+                ("Retri", "What did she say it sounded like?"),
+                ("Fenn", "Like somebody ringing for supper. ...Go on, then. Let's have it on the scale.")]
 
     def _open_bench(self):
         self.app.canvas.itemconfigure(self.app.dialogue_actors[FENN.name.casefold()][0], image=self.fenn_faces[FENN.facing])
@@ -431,6 +546,14 @@ class Towpath(Underground):
 
     def on_step(self, tile):
         """Start whatever this step walks into. True if it did."""
+        if tile[1] > max(y for _, y in LANDING):               # over the river
+            return False
+        door = self.app.windehus.tomb.door
+        if tile[0] >= FENN_UP_FROM and not self.fenn_is_up() and door.in_view():
+            door.fenn_goes_up()                                 # they are headed for the tomb, and he has gone along the top
+            self._fenn_moves()
+        if tile[1] < 0:                                         # up on the ledge, and everything else happens on the road
+            return False
         if tile[0] >= CUT_SEEN_FROM and self.with_temur() and not self.story.get("towpath_cut_marker"):
             self.story["towpath_cut_marker"] = True
             self.say(("Temur", "Retri, hold on. That marker in the bank."),
@@ -480,7 +603,7 @@ class Towpath(Underground):
         def back():
             self.story["towpath_dregs_fled"] = True
             self._boat_gone()
-            self._fenn_comes_back()
+            self._fenn_moves()                                  # back at his bench, by the time anybody walks that way
             self._pan_to(self.camera, BACK_SECONDS, after, goal=here, wait=GONE_SECONDS)
 
         def after():
@@ -488,7 +611,7 @@ class Towpath(Underground):
                      ("Retri", "The forest past the boundary stones? Branto used to say nobody comes back out of it the same."),
                      ("Temur", "Nobody from Windehus goes in at all. Not loggers, not hunters. The river's the only road through, and they've just taken it."),
                      ("Retri", "Then we take the bank. They're counting on nobody following them in there."),
-                     ("Temur", "...Retri. The stair under the bluff. There's a doorway at the top, and keepers' marks on the lintel."),
+                     ("Temur", "...Retri. The stair in the bluff. It goes up to a door, and there's keepers' marks on the posts."),
                      ("Temur", "If anyone wrote down how the binding holds, it's up there. It's on the way, if we want it."),
                      ("Retri", "Your call. But the boat won't wait."),
                      then=self._end_scene)
@@ -531,13 +654,18 @@ class Towpath(Underground):
 
     def hurry_scene(self):
         """The player pressed on: finish this move of the camera, or send the boat on its way."""
-        if self.pan is not None:
+        if self.old_way.reel is not None:
+            self.old_way.hurry()
+        elif self.pan is not None:
             self.pan[0], self.pan[1] = time.monotonic(), 0
         elif self.run is not None:
             self.run[0] -= BOAT_RUN[-1][0] + 1      # and a little more, past any rounding
 
     def update_scene(self, now):
         a = self.app
+        if self.old_way.reel is not None:
+            self.old_way.update_scene(now)
+            return
         if self.run is not None:
             a._update_world()                       # the boat moves; the view doesn't
             if now - self.run[0] >= BOAT_RUN[-1][0]:
@@ -564,12 +692,14 @@ class Towpath(Underground):
     def hint(self, tile):
         if tile == SHRINE:
             return "SAVE"
+        if self.old_way.hint(tile):
+            return self.old_way.hint(tile)
         if self.app.roost.hint(tile):
             return self.app.roost.hint(tile)
         if self.fenn_is_back() and tile in self.fenns_tiles():
-            return "TALK" if tile == FENN.tile else "INSPECT"
+            return "READ" if self.fenn_is_up() else "TALK" if tile == FENN.tile else "INSPECT"
         if (tile in (MARKER, CUT_MARKER) or tile in MOORINGS or tile in LOCK_SIDE or tile in STONES
-                or any(tile in tiles for _, _, _, tiles, _ in BOATS)):
+                or tile in (CREW_STEPS, CART[0], *POSTS_UP) or tile in FRONT or tile in CLAY_LAMPS or any(tile in tiles for _, _, _, tiles, _ in BOATS)):
             return "INSPECT"
         if tile == LAST_POST and self.story.get("freight_tag"):
             return "INSPECT"
@@ -580,12 +710,26 @@ class Towpath(Underground):
         a, tile = self.app, self.app._facing_tile()
         if tile == SHRINE:
             a._open_save_slots("save")
-        elif a.roost.interact():
+        elif a.roost.interact() or self.old_way.interact(tile):
             pass
-        elif self.fenn_is_back() and tile == FENN.tile:
+        elif self.fenn_is_back() and self.fenn_is_up() and tile in self.fenns_tiles():
+            self.say(("", SLATE_SEEN))
+        elif self.fenn_is_back() and not self.fenn_is_up() and tile == FENN.tile:
             self.talk_to_fenn()
-        elif self.fenn_is_back() and tile in BENCH:
+        elif self.fenn_is_back() and not self.fenn_is_up() and tile in BENCH:
             self.say(("", BENCH_SEEN))
+        elif tile == CREW_STEPS:
+            self.say(("", CREW_STEPS_SEEN), *(CREW_STEPS_LINES if self._first("crew steps") else ()))
+        elif tile == CART[0]:
+            up = self.fenn_is_back() and self.fenn_is_up()
+            self.say(("", CART_SEEN if up else HURDLE_SEEN), *(CART_LINES if up and self.story.get("fenn_met") and self._first("cart") else ()))
+        elif tile in POSTS_UP:
+            self.say(("", POST_SEEN))
+        elif tile in FRONT:
+            self.say(("", FRONT_SEEN))
+        elif tile in CLAY_LAMPS:
+            self.say(("", CLAY_SEEN), *((("Temur", "We've got one at home. You light it, you set it down, and you walk back without looking round."),)
+                                        if self._first("clay lamps") else ()))
         elif tile == MARKER:
             self.say(("", "An old Selvar river-marker. Its binding lines are worn soft, and whole."))
         elif tile == CUT_MARKER:
@@ -595,7 +739,7 @@ class Towpath(Underground):
         elif tile == LAST_POST and self.story.get("freight_tag"):
             self.say(*FREIGHT_TAG)
         elif tile in CRANE:
-            self.say(("", CRANE_KEPT if self.fenn_is_back() else CRANE_SEEN))
+            self.say(("", CRANE_SEEN if not self.fenn_is_back() else CRANE_BANKED if self.fenn_is_up() else CRANE_KEPT))
         elif tile in LOCK_SIDE:
             self.say(("", "An old barge lock, built for freight. Its gate hinges have been greased, and not long ago."))
         elif tile in STONES:
@@ -608,6 +752,12 @@ class Towpath(Underground):
                     return True
             return False
         return True
+
+    def _first(self, what):
+        """True the first time they look at it this visit."""
+        first = what not in self.looked_at
+        self.looked_at.add(what)
+        return first
 
     def look_at_boat(self, seen):
         """Every boat on the river has been left without a way to move her. They work it out once."""

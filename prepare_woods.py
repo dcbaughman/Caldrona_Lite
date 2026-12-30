@@ -5,7 +5,7 @@
                                             wood with its pines apart, for the ones that move (living_trees.py)
 
 The field's own tiles stay underneath; the cover holds only what stands on them, at native size
-(64 x 40 tiles), and the game zooms it by SCALE:
+(64 x 52 tiles), and the game zooms it by SCALE:
     - the wood itself: a roof of dark needles over every T tile, broken at its edges into the
       tips and skirts of the trees, and pines standing in it back to front, the deeper ones darker,
       so it reads as a wood the party could never push into. Along the top their tips stand up in
@@ -198,8 +198,10 @@ def standing_ground():
             sides = bank_reach(tx, ty) if (tx, ty) in RIVER else []
             if not (grown(tx, ty) or sides):
                 continue
+            # Keep swaying boughs on the forest side of Hans's rails, including in a gust.
+            by_rail = M.TRAIL_FENCE and tx == M.TRAIL_FENCE[0] and ty <= M.BROKEN_RAIL[1]
             for v in range(TILE):
-                for u in range(TILE):
+                for u in range(11 if by_rail else 0, TILE):
                     if sides and not grown(tx, ty):
                         reach = {(-1, 0): u, (1, 0): TILE - 1 - u, (0, 1): TILE - 1 - v}
                         if min(reach[side] for side in sides) >= BANK:
@@ -441,6 +443,56 @@ def trail_fence():
     return out
 
 
+def trail_stockade():
+    """Follow the eastern pines, then turn west across the south edge of the clearing."""
+    if not M.TRAIL_FENCE:
+        return None
+    f = prepare_fences
+    left, top = M.STOCKADE_ORIGIN
+    east = (M.TRAIL_FENCE[0] - left) * TILE
+    gate = (M.TRAIL_FENCE[1] - top) * TILE
+    bottom = (M.BROKEN_RAIL[1] - top) * TILE
+    s = T.surface(east + TILE, bottom + TILE + 4)
+    # Looking along the split rails, leaving a full tile clear for the trail.
+    for start, stop in ((0, gate-1), (gate+TILE+2, bottom+4)):
+        for y in range(start, stop):
+            x = east + 5 + round(1.4 * sin(y / 13))
+            for k, light in enumerate((4.7, 3.7, 2.2)):
+                T.put(s, x+k, y, T.ramp(T.WOOD, light + T.noise(k, y//4, 73) - .5))
+        for i, foot in enumerate(range(stop, start+10, -19)):
+            x = east + 4 + round(1.4 * sin(foot / 13))
+            f.post(s, x, foot, 11, foot, wide=5, band=i == 0 or foot < start+31)
+            # Pegged caps show the joints even when looking straight along the rail.
+            for k in range(7):
+                T.put(s, x-1+k, foot-10, T.ramp(T.WOOD, 5.8 - .24*k))
+                T.put(s, x-1+k, foot-9, T.ramp(T.WOOD, 3.9 - .28*k))
+                T.put(s, x-1+k, foot-8, f.RIM)
+            T.put(s, x+2, foot-9, f.IRON[1])
+            f.grass(s, x, foot, foot)
+
+    # The last bay has sheared away. Keep the splinters inside the blocked row.
+    gap = (M.BROKEN_RAIL[0] - left) * TILE
+    for rail in (bottom+2, bottom+8):
+        f.rail(s, 4, gap-6, rail, rail, sag=.7)
+        for k, tone in enumerate((4.7, 3.5, 2.0)):
+            for n in range((10, 7, 9)[k]):
+                T.put(s, gap-5+n, rail+k+n//4, T.ramp(T.WOOD, tone))
+            for n in range((8, 10, 7)[k]):
+                T.put(s, east+4-n, rail+k, T.ramp(T.WOOD, tone))
+            for n in range((12, 10, 11)[k]):
+                T.put(s, gap+3+n, bottom+15-n//3+k, T.ramp(T.WOOD, tone-.7))
+        for x, y in ((gap+4, rail+2), (gap+3, rail+4), (east-5, rail+1)):
+            T.put(s, x, y, T.ramp(T.WOOD, 5.2))
+    for x in (2, gap-9, east+3):
+        f.post(s, x, bottom+13, 13, x+21, wide=5, band=x > east)
+        f.grass(s, x, bottom+13, x)
+    T.soft_outline(s, f.RIM, .52)
+    out = T.surface(*s.get_size())
+    out.blit(pygame.mask.from_surface(s).to_surface(setcolor=(*SHADE, 125), unsetcolor=None), (2, 3))
+    out.blit(s, (0, 0))
+    return out
+
+
 def trail_fence_open():
     """The same panel once the sentry has dragged it clear: stood on end against the trees just
     north and west of the trail's mouth, leaning a little, out of everyone's way."""
@@ -559,7 +611,8 @@ def main():
     placed = clear_the_road(place_pines(pool), pool)
     pygame.image.save(floor(cover, draw(standing=False), placed), str(OUT / "floor.png"))
     write_down(placed, OUT / "pines.txt")
-    for name, picture in (("trail-fence", trail_fence()), ("trail-fence-open", trail_fence_open())):
+    for name, picture in (("trail-fence", trail_fence()), ("trail-fence-open", trail_fence_open()),
+                          ("trail-stockade", trail_stockade())):
         if picture is not None:
             pygame.image.save(picture, str(OUT / f"{name}.png"))
 

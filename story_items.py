@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import Callable
 
 import gates
+import glasshouse_map
+import headwaters_map
 import mill_road_map
 import odras_flute
 import river_key
@@ -34,6 +36,12 @@ def _key(story):
 
 def _road(story):
     return story.get("mill_road") or mill_road_map.fresh_progress()
+
+
+def _refrain(story):
+    p = headwaters_map.progress(story)
+    left = " and ".join(where for where, up in (("off the end of the quay in the Headwaters", p["ferry"]), ("off the towpath's old pier", p["over"])) if not up)
+    return "Five notes, cut in the rib of half a boat. They ask the river for the old way over: " + (left if left else "both his crossings are up") + "."
 
 
 def _temur(app):
@@ -84,6 +92,14 @@ STORY_ITEMS = (
               lambda story: ("Five notes, off the bells of Velakanta. The black thorn let them by for it." if story.get(odras_flute.OPEN) else
                              "Five notes, off the bells of Velakanta. It's how the first keeper asked. Temur knows it by heart."),
               lambda app, story: odras_flute.knows_song(story)),
+    StoryItem("The Ferryman's Refrain", "story/refrain.png", _refrain, lambda app, story: headwaters_map.progress(story)["refrain"]),
+    StoryItem("Averil's Key", "story/averils_key.png",
+              lambda story: ("The door it belongs to is open." if glasshouse_map.progress(story)["door"] else "It opens the third door in the Glasshouse's long passage.")
+              + " She left it for whoever asked.",
+              lambda app, story: glasshouse_map.progress(story)["met"]),
+    StoryItem("The Blue Lantern", "story/blue_lantern.png",
+              lambda story: "Retri's lantern, with a blue glass he blew himself. It leans a little. Whoever walks behind it on the lamp road ought to stay awake.",
+              lambda app, story: glasshouse_map.progress(story)["lantern"]),
     StoryItem(roost.LANTERN, "story/roost_lantern.png",
               lambda story: "Nessa's family has kept it alight for a hundred years. Any roost on the couriers' line will take a light from it.",
               lambda app, story: bool(roost.state(app)["stage"])),

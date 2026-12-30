@@ -3,7 +3,7 @@
     python prepare_old_city.py
 
 writes
-    assets/old_city/ground.png   a see-through picture of the whole field (64 x 40 tiles, native size)
+    assets/old_city/ground.png   a see-through picture of the whole field (64 x 52 tiles, native size)
                                  holding only the paving, laid over the field's own grass: worn
                                  limestone flagstones in a running bond, the chapel's marble floor
                                  framed in a border, and broken paving at the edges, a few stones

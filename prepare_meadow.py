@@ -4,7 +4,7 @@
 
     assets/grassland/meadow.png         the meadow, 512 x 512, which repeats without a seam. It is wider
                                         and taller than the screen (320 x 180), so nobody sees it repeat
-    assets/grassland/fields.png         the Sunrest fields' ground, 64 x 40 tiles: the meadow and the
+    assets/grassland/fields.png         the Sunrest fields' ground, 64 x 52 tiles: the meadow and the
                                         roads (grassland.ROAD, TOWN_ROAD). The cliffs, the river, the
                                         paving and the woods are laid over it (field_look.py, river.py)
     assets/opening-trail/ground.png     the first screen's, 320 x 180, with the trail down from the mine

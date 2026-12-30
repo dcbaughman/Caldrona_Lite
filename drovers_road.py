@@ -183,6 +183,7 @@ class Mover:
         self.shown, self.running, self.lift = True, False, 0
         self.stands = 0                                       # px its feet are below where a person's would be, if it is bigger
         self.picture = None
+        self.last_contact = None
 
     def along(self, points, p):
         """Put it this far, 0 to 1, along a line of (x, y) tiles, facing the way it goes."""
@@ -482,10 +483,21 @@ class DroversRoad(Underground):
         def look(mover, now):
             ride = self.app.riding
             if mover.running:
+                self._footfall(mover, now)
                 return ride.alone("cream", f"run-{mover.way}-{int((now + phase) / riding.BEAT) % 4}")
             return ride.alone("cream", f"{mover.way}-{riding.frame_at(now + phase)}")
 
         return self._mover(x, y, look, way)
+
+    def _footfall(self, mover, now):
+        if mover.lift:
+            return
+        if mover.last_contact:
+            x, y, when = mover.last_contact
+            if now - when < riding.BEAT or abs(x - mover.x) + abs(y - mover.y) < 5:
+                return
+        mover.last_contact = mover.x, mover.y, now
+        self.app.riding.kick(mover.x, mover.y, now, mover.way)
 
     def _man(self, sheet, x, y, way):
         def look(mover, now):
@@ -497,6 +509,8 @@ class DroversRoad(Underground):
     def _rider(self, x, y, way):
         """The Drover, up on Admiral."""
         def look(mover, now):
+            if mover.running:
+                self._footfall(mover, now)
             beat = int(now / riding.BEAT) % 4
             name, rise = (f"run-{mover.way}-{beat}", beat % 2) if mover.running else (f"{mover.way}-{riding.frame_at(now)}", 0)
             if name not in self.saddled:
@@ -853,7 +867,9 @@ class DroversRoad(Underground):
         def land():
             self._shake()
             now = time.monotonic()
-            a.riding.dust += [[x * TILE + 8, y, now] for x in (59, 61, 62) for y in (25 * TILE + 4, 27 * TILE - 2)]
+            for x in (59, 61, 62):
+                for y in (25 * TILE + 4, 27 * TILE - 2):
+                    a.riding.scatter(x * TILE + 8, y, now)
 
         def done():
             self._lay()
@@ -963,7 +979,8 @@ class DroversRoad(Underground):
                 c.itemconfigure(self.items[key], state="hidden")
             self._shake()
             now = time.monotonic()
-            a.riding.dust += [[x * TILE, 10 * TILE - 2, now] for x in (28, 29, 30, 31, 32)]
+            for x in (28, 29, 30, 31, 32):
+                a.riding.scatter(x * TILE, 10 * TILE - 2, now)
             for bird in flock:
                 bird.running = True
             drover[0] = self._man("drover", 42, 6, "down")
@@ -1108,7 +1125,7 @@ class DroversRoad(Underground):
         still, dragged = man.look, self._person("drover-dragged")
         man.look = lambda mover, now: dragged if mover.running else still(mover, now)
         birds = [self._bird(*spot) for spot in ((26, 10, "left"), (28.5, 11, "left"), (28, 9.4, "left"), (30.4, 10.3, "left"), (31.6, 11.4, "left"))]
-        admiral = self._bird(21.4, 11.6, "right")
+        admiral = self._bird(20.4, 10.6, "right")
         self.flock, self.rider = [*birds, admiral], None
         self.tied = birds[0], man
         self.sync()
@@ -1131,19 +1148,24 @@ class DroversRoad(Underground):
             man.lift = 2 if lag and int(p * 30) % 3 else 0
             if lag and p < .9:
                 now = time.monotonic()
-                if not a.riding.dust or now - a.riding.dust[-1][2] > .06:
-                    a.riding.dust.append([man.x, man.y + 7, now])
+                if not man.last_contact or now - man.last_contact[2] > .06:
+                    man.last_contact = man.x, man.y, now
+                    a.riding.scatter(man.x, man.y + 7, now)
 
         def walk(p):
             admiral.running = 0 < p < 1
-            admiral.along([(21.4, 11.6), (24, 10.6), (40, 10.4)], p)
+            admiral.along([(20.4, 10.6), (24, 10.6), (40, 10.4)], p)
 
         def off():
             self._drop(self.movers)
             self.flock, self.tied = [], None
             self._lay()
             self.follow()
-            a._play_sfx(a.windehus.gates.turn_sound, volume=.5)
+            play = getattr(a, "_play_ui_sfx", None)
+            if play is not None:
+                play("story-beat", volume=.7)
+            else:
+                a._play_sfx(a.windehus.gates.turn_sound, volume=.5)
             self.say(*THEY_GO_HOME)
 
         go = lambda: self.play([(0, 0, self._once(lambda: self._chirp(.6))), (0, 1.9, haul), (1.5, 2.2, walk), (3.0, 1.0, self._pan(self._home))], off)

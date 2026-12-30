@@ -49,7 +49,11 @@ def hold_up(app, name):
     app.canvas.delete(HELD_UP)
     draw_item_slot(app.canvas, (app.x - cx) * s, (app.y - cy) * s - LIFT, app.game_menu._supply_photo(name), HELD_UP, size=52)
     app.canvas.tag_raise(HELD_UP)
-    app._play_sfx(app.windehus.gates.turn_sound, volume=.6)
+    play = getattr(app, "_play_ui_sfx", None)
+    if play is not None:
+        play("relic-found", volume=.7)
+    else:
+        app._play_sfx(app.windehus.gates.turn_sound, volume=.6)
 
 
 def put_down(app):

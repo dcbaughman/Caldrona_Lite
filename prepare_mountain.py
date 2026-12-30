@@ -23,9 +23,10 @@ import pygame
 import prepare_town_tiles as T
 from grassland import ENTRANCE, RIDGE, TOWN_ROAD
 from river import RIVER
+from woods import FIELD_SIZE
 
 TILE = 16
-COLS, ROWS = 64, 40
+COLS, ROWS = FIELD_SIZE
 W, H = COLS * TILE, ROWS * TILE
 FACE = 2                                     # how many tiles tall a cliff face stands
 OUT = Path(__file__).resolve().parent / "assets" / "mountain"

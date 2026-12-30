@@ -1,102 +1,126 @@
 {
   "version": 1,
-  "saved_at": "2026-12-27T00:34:26-06:00",
+  "saved_at": "2026-12-29T21:01:10-06:00",
   "state": {
-    "x": 360.0,
-    "y": 728.0,
+    "x": 840.0,
+    "y": 1176.0,
     "direction": "up",
-    "hp": 380,
-    "potions": 3,
-    "gold": 7696,
-    "level": 34,
-    "xp": 216,
+    "hp": 502,
+    "potions": 6,
+    "gold": 11442,
+    "level": 44,
+    "xp": 456,
     "party": [
       {
         "name": "Retri",
-        "max_hp": 380,
-        "max_mp": 25,
-        "strength": 41,
-        "defense": 33,
-        "magic": 20,
-        "magic_defense": 34,
-        "agility": 25,
+        "max_hp": 490,
+        "max_mp": 30,
+        "strength": 51,
+        "defense": 46,
+        "magic": 25,
+        "magic_defense": 46,
+        "agility": 30,
         "luck": 8,
         "evasion": 5,
         "accuracy": 8,
-        "hp": 380,
-        "mp": 31,
-        "level": 34,
-        "xp": 216,
+        "hp": 502,
+        "mp": 30,
+        "level": 44,
+        "xp": 456,
         "equipment": {
-          "armor": "leather_vest",
-          "weapon": "embersteel_blade",
-          "shield": "barrel_buckler",
-          "accessory": "keepers_band"
+          "armor": "chapter_robe",
+          "weapon": "vigil_censer_mace",
+          "shield": "prayer_book",
+          "accessory": "harrow_tuft"
         },
-        "rp": 535,
+        "rp": 741,
         "researched": [
+          "unbound_quick_cut",
+          "unbound_flint_burst",
+          "unbound_hard_edge",
+          "unbound_first_aid",
+          "unbound_low_sweep",
+          "unbound_steady_breath",
+          "unbound_spark",
+          "unbound_quarry_echo",
+          "unbound_cover",
+          "unbound_read_stance",
+          "saint_mend",
           "saint_vigil_strike",
           "saint_smite",
-          "saint_mend",
           "saint_purify",
           "saint_restoration",
           "saint_benediction",
-          "saint_sanctuary",
-          "saint_votive_flame"
+          "saint_votive_flame",
+          "saint_sanctuary"
         ],
         "observations": [
+          "Bite",
           "Rock Ram",
+          "Venom Bite",
           "Dust Ram",
           "Echo Swoop",
           "Echo Screech",
-          "Bite",
-          "Venom Bite",
           "Stonebreaker Charge",
           "Quarry Tremor",
           "Burrow",
           "Shalehorn Eruption",
-          "Stone-Crown Charge",
-          "Fire Bite",
-          "Fire Breath",
-          "sweeps",
-          "Spin Web",
-          "Brood Call",
-          "Nibble",
-          "Silk Shroud",
-          "Feast",
-          "Last Brood",
-          "Fang Strike",
+          "stings",
           "lunges",
           "Raking Lunge",
+          "Ember Sting",
+          "Head Down (windup)",
+          "Charge",
+          "Burr Dive",
+          "Rake",
+          "Run Down",
+          "Crouch (windup)",
+          "Pounce",
+          "Curl Up",
+          "Warm Stone",
+          "Chaff in the Eyes",
+          "Winnow Lash",
+          "Howl",
+          "Driven Off",
+          "Sprawled",
           "lashes",
-          "Silk Snare",
-          "Broodfire",
-          "Spiral Seal",
           "tongue lashes",
           "Fistful of Grit",
           "Foul Spit",
-          "Gnaw",
           "slaps",
+          "Gnaw",
           "Bad Water",
-          "stings",
+          "Give Orders",
           "swings",
+          "Crush",
           "Four-Gold Water",
           "Barrel Toss",
           "Tongue Lash",
-          "Croak",
-          "Nip",
+          "Red Call",
+          "Gulp",
           "Swell (windup)",
-          "scuttles",
-          "Buried Flame",
-          "Solar Carapace",
+          "Belly Flop",
           "claws",
           "Tomb Fang",
+          "Buried Flame",
           "Knuckle Crush",
-          "Wick Lash",
           "Gilded Pounce",
           "Seal Grip",
+          "scuttles",
+          "Solar Carapace",
+          "Rending Horn",
+          "Wick Lash",
+          "thrusts",
+          "slams",
+          "Amphora Slam",
+          "tolls",
+          "Sunken Toll",
+          "Quay Lash",
+          "Boat-Hook Thrust",
           "Bell-Gauntlet Slam",
-          "Red Night Gather (windup)"
+          "Red Night Gather (windup)",
+          "Tide Broken",
+          "True Up"
         ],
         "abilities": [
           "saint_mend",
@@ -108,230 +132,282 @@
           "saint_benediction",
           "saint_votive_flame"
         ],
-        "attuned_stone": "senbranka",
         "job": "Saint",
-        "crescendo_charge": 100
+        "attuned_stone": "senbranka",
+        "crescendo_charge": 93
       },
       {
         "name": "Temur",
-        "max_hp": 392,
-        "max_mp": 53,
-        "strength": 42,
-        "defense": 20,
-        "magic": 49,
-        "magic_defense": 35,
-        "agility": 21,
+        "max_hp": 502,
+        "max_mp": 23,
+        "strength": 57,
+        "defense": 25,
+        "magic": 19,
+        "magic_defense": 24,
+        "agility": 22,
         "luck": 7,
         "evasion": 3,
         "accuracy": 7,
-        "hp": 412,
-        "mp": 53,
-        "level": 32,
-        "xp": 866,
+        "hp": 502,
+        "mp": 23,
+        "level": 43,
+        "xp": 1014,
         "equipment": {
-          "armor": "quarry_mantle",
-          "weapon": "embersteel_blade",
-          "shield": "field_guard",
-          "accessory": "mossheart_charm"
+          "accessory": "siltwalkers",
+          "weapon": "flamecut_flamberge",
+          "armor": "glassblowers_apron",
+          "shield": "wood_shield"
         },
-        "rp": 467,
+        "rp": 706,
         "researched": [
-          "seer_mind_flare",
-          "seer_starfall_omen",
-          "seer_foretell",
-          "seer_forewarn",
-          "seer_twist_of_fate",
-          "seer_prophecy",
-          "seer_gale"
+          "unbound_quick_cut",
+          "unbound_flint_burst",
+          "unbound_hard_edge",
+          "unbound_low_sweep",
+          "unbound_first_aid",
+          "unbound_spark",
+          "unbound_cover",
+          "unbound_read_stance",
+          "ensifer_drawing_cut",
+          "ensifer_sword_wheel",
+          "ensifer_arsenal_fall",
+          "ensifer_thousand_edges",
+          "ensifer_crosswind",
+          "ensifer_sheath_step",
+          "ensifer_edge_mirror",
+          "ensifer_bearers_oath"
         ],
         "observations": [
-          "sweeps",
-          "Spin Web",
-          "Brood Call",
-          "Nibble",
-          "Silk Shroud",
-          "Feast",
-          "Last Brood",
-          "Fang Strike",
+          "stings",
           "lunges",
           "Raking Lunge",
+          "Rock Ram",
+          "Ember Sting",
+          "Head Down (windup)",
+          "Charge",
+          "Burr Dive",
+          "Rake",
+          "Run Down",
+          "Crouch (windup)",
+          "Pounce",
+          "Warm Stone",
+          "Curl Up",
+          "Chaff in the Eyes",
+          "Winnow Lash",
+          "Howl",
+          "Driven Off",
+          "Sprawled",
           "Bite",
           "lashes",
-          "Silk Snare",
-          "Broodfire",
-          "Spiral Seal",
-          "Rock Ram",
-          "Venom Bite",
-          "Dust Ram",
-          "Echo Swoop",
           "tongue lashes",
           "Fistful of Grit",
           "Foul Spit",
-          "Gnaw",
           "slaps",
+          "Gnaw",
           "Bad Water",
-          "stings",
+          "Give Orders",
           "swings",
+          "Crush",
           "Four-Gold Water",
           "Barrel Toss",
           "Tongue Lash",
-          "Croak",
-          "Nip",
+          "Red Call",
+          "Gulp",
           "Swell (windup)",
-          "scuttles",
-          "Buried Flame",
-          "Solar Carapace",
+          "Belly Flop",
           "claws",
           "Tomb Fang",
+          "Buried Flame",
           "Knuckle Crush",
-          "Wick Lash",
           "Gilded Pounce",
           "Seal Grip",
+          "scuttles",
+          "Solar Carapace",
+          "Rending Horn",
+          "Wick Lash",
+          "thrusts",
+          "slams",
+          "Amphora Slam",
+          "tolls",
+          "Sunken Toll",
+          "Quay Lash",
+          "Boat-Hook Thrust",
+          "Silt Surge",
           "Bell-Gauntlet Slam",
-          "Red Night Gather (windup)"
+          "Red Night Gather (windup)",
+          "Tide Broken",
+          "True Up"
         ],
         "active": true,
-        "attuned_stone": "first_stone",
-        "job": "Seer",
         "abilities": [
-          "seer_foretell",
-          "seer_mind_flare",
-          "seer_starfall_omen",
-          "seer_lunar_drop",
-          "seer_forewarn",
-          "seer_twist_of_fate",
-          "seer_prophecy",
-          "seer_gale"
+          "ensifer_drawing_cut",
+          "ensifer_sheath_step",
+          "ensifer_edge_mirror",
+          "ensifer_sword_wheel",
+          "ensifer_bearers_oath",
+          "ensifer_arsenal_fall",
+          "ensifer_thousand_edges",
+          "ensifer_crosswind"
         ],
-        "crescendo_charge": 100,
-        "crescendo_choice": "clear_sky",
-        "crescendo_progress": 14
+        "job": "Ensifer",
+        "attuned_stone": "senbranka",
+        "crescendo_progress": 85,
+        "crescendo_charge": 55,
+        "crescendo_choice": "arsenal_sky"
       },
       {
         "name": "Seren",
-        "max_hp": 244,
-        "max_mp": 62,
-        "strength": 38,
-        "defense": 18,
-        "magic": 55,
-        "magic_defense": 37,
-        "agility": 23,
+        "max_hp": 310,
+        "max_mp": 87,
+        "strength": 36,
+        "defense": 19,
+        "magic": 80,
+        "magic_defense": 53,
+        "agility": 29,
         "luck": 8,
         "evasion": 5,
         "accuracy": 7,
-        "hp": 244,
-        "mp": 67,
-        "level": 33,
-        "xp": 660,
+        "hp": 310,
+        "mp": 93,
+        "level": 44,
+        "xp": 36,
         "equipment": {
-          "weapon": "starglass_rod",
-          "armor": "order_mantle",
-          "shield": "field_guard",
-          "accessory": "sluice_ring"
+          "weapon": "deepwood_wand",
+          "armor": "lamp_road_coat",
+          "accessory": "keepers_band"
         },
-        "job": "Seer",
-        "attuned_stone": "first_stone",
-        "rp": 157,
+        "rp": 474,
         "researched": [
-          "seer_foretell",
-          "seer_mind_flare",
-          "seer_starfall_omen",
-          "seer_lunar_drop",
-          "seer_forewarn",
-          "seer_gale",
-          "seer_twist_of_fate",
-          "seer_prophecy"
+          "unbound_quick_cut",
+          "unbound_flint_burst",
+          "unbound_low_sweep",
+          "unbound_first_aid",
+          "unbound_steady_breath",
+          "unbound_cover",
+          "unbound_read_stance",
+          "tidecaller_rolling_tide",
+          "tidecaller_rinse",
+          "tidecaller_ebb",
+          "tidecaller_spring_tide",
+          "tidecaller_undertow",
+          "tidecaller_hoarfrost",
+          "tidecaller_swell",
+          "tidecaller_sea_mist"
         ],
         "observations": [
-          "swings",
-          "scuttles",
-          "Buried Flame",
-          "Solar Carapace",
           "lunges",
+          "swings",
           "claws",
           "Tomb Fang",
+          "Buried Flame",
           "Knuckle Crush",
-          "Wick Lash",
           "Gilded Pounce",
           "Seal Grip",
+          "scuttles",
+          "Solar Carapace",
+          "Rending Horn",
+          "Wick Lash",
+          "thrusts",
+          "lashes",
+          "slams",
+          "Amphora Slam",
+          "tolls",
+          "Sunken Toll",
+          "Quay Lash",
+          "Boat-Hook Thrust",
           "Bell-Gauntlet Slam",
-          "Red Night Gather (windup)"
+          "Red Night Gather (windup)",
+          "Tide Broken",
+          "True Up"
         ],
         "abilities": [
-          "seer_foretell",
-          "seer_mind_flare",
-          "seer_starfall_omen",
-          "seer_lunar_drop",
-          "seer_forewarn",
-          "seer_twist_of_fate",
-          "seer_prophecy",
-          "seer_gale"
+          "tidecaller_rolling_tide",
+          "tidecaller_undertow",
+          "tidecaller_rinse",
+          "tidecaller_swell",
+          "tidecaller_ebb",
+          "tidecaller_sea_mist",
+          "tidecaller_spring_tide",
+          "tidecaller_hoarfrost"
         ],
         "active": true,
-        "crescendo_charge": 100
+        "attuned_stone": "first_stone",
+        "job": "Tidecaller",
+        "crescendo_progress": 590,
+        "crescendo_charge": 32
       }
     ],
     "supplies": {
-      "Remedy": 27,
-      "Ether": 34,
-      "Pitch Torch": 0,
-      "Ember Feather": 31,
-      "Ember Talisman": 2,
-      "Greater Ether": 3,
-      "Greater Potion": 2
+      "Remedy": 19,
+      "Ether": 32,
+      "Ember Feather": 25,
+      "Ember Talisman": 4,
+      "Greater Potion": 15,
+      "Greater Ether": 15
     },
     "analects": {
-      "Selvar Analect": 1
+      "Quarry Analect": 1,
+      "Echo Analect": 1
     },
     "materials": {
+      "Shale Chip": 3,
       "Echo Wing": 0,
-      "Shale Chip": 1,
       "Spider Silk": 0,
-      "Brood Silk": 0,
-      "Toadstone": 10,
-      "Gilded Ash": 11,
-      "Sunstone Shard": 8,
-      "Drowned Bronze": 1,
-      "Sea-Glass Chip": 1
+      "Wolf Pelt": 2,
+      "Toadstone": 3,
+      "Sunstone Shard": 16,
+      "Gilded Ash": 18,
+      "Sea-Glass Chip": 9,
+      "Drowned Bronze": 6,
+      "Dream Pebble": 1
     },
     "materials_sold": {
-      "Echo Wing": 9,
-      "Shale Chip": 13,
-      "Spider Silk": 6,
-      "Brood Silk": 11,
-      "Toadstone": 8
+      "Spider Silk": 3,
+      "Echo Wing": 2,
+      "Shale Chip": 11,
+      "Toadstone": 8,
+      "Sunstone Shard": 6,
+      "Gilded Ash": 6
     },
     "gear_inventory": {
-      "leather_vest": 1,
+      "leather_vest": 0,
       "quarry_coat": 1,
       "training_sword": 1,
       "miner_blade": 1,
       "wood_shield": 1,
-      "lucky_charm": 3,
+      "lucky_charm": 4,
       "quartz_pendant": 1,
-      "field_guard": 2,
       "shalehorn_crook": 1,
-      "quarry_mantle": 1,
-      "cinder_coat": 2,
-      "pit_lantern": 1,
-      "embersteel_blade": 2,
-      "broodguard_seal": 1,
       "silkweave_coat": 1,
+      "watchmans_compass": 1,
+      "harrow_tuft": 1,
       "sluice_ring": 1,
-      "pickpocket_dirk": 1,
-      "barrel_buckler": 1,
-      "mossheart_charm": 1,
+      "vigil_censer_mace": 1,
+      "siltwalkers": 1,
       "sumpmaw_hide": 1,
+      "mossheart_charm": 1,
       "order_mantle": 1,
       "starglass_rod": 1,
+      "embersteel_blade": 1,
+      "divining_rod": 1,
+      "slate_rune_focus": 1,
+      "greywood_runestaff": 1,
+      "prayer_book": 1,
+      "driftwood_wand": 1,
       "keepers_band": 2,
       "chisel_charm": 1,
-      "odras_chime": 1,
+      "flamecut_flamberge": 1,
       "lullaby_veil": 1,
+      "odras_chime": 2,
+      "deepwood_wand": 1,
+      "riverglass": 1,
+      "lampwrights_lantern": 2,
       "songhouse_mantle": 1,
-      "lampwrights_lantern": 1,
-      "velakantan_mail": 1,
-      "riverglass": 1
+      "glassblowers_apron": 1,
+      "lamp_road_coat": 1,
+      "chapter_robe": 1,
+      "answering_bead": 1,
+      "watch_badge": 1
     },
     "temur_story": "joined",
     "in_chamber": false,
@@ -345,57 +421,345 @@
     "route_map": true,
     "cordon_open": true,
     "bazaar_bought": [
+      "answering_bead",
+      "chapter_robe",
       "embersteel_blade",
-      "field_guard",
-      "pickpocket_dirk",
-      "quarry_mantle"
+      "glassblowers_apron",
+      "lamp_road_coat",
+      "silkweave_coat"
     ],
     "encounter_steps": 12,
     "cave_story": {
-      "entrance_collapsed": false,
-      "miner_warned": true,
+      "entrance_collapsed": true,
+      "miner_warned": false,
       "inspected": [
+        "survey_sheet",
+        "abandoned_cart",
         "corrupted_seal",
-        "last_lantern"
+        "drift_mouth",
+        "drift_bend",
+        "drift_fire",
+        "drift_rope"
       ],
-      "den_unsealed": true,
-      "den_cleared": true,
-      "black_stone_attuned": true,
+      "den_unsealed": false,
+      "den_cleared": false,
+      "black_stone_attuned": false,
       "white_stone_seen": true,
-      "depths_chests": [
-        "hatchery_lockbox",
-        "gallery_lockbox",
-        "noktakoro_lockbox"
-      ],
+      "depths_chests": [],
       "field_chests": [
-        "avenue_strongbox",
         "chapel_reliquary"
       ],
       "trail_search": true,
       "workings": {
-        "stage": "complete",
+        "stage": "started",
         "pages": [
-          "p1",
-          "o1",
-          "o2",
-          "p2",
-          "p3",
-          "o3",
-          "p4"
+          "p1"
         ],
         "rubbings": [
+          "r1",
           "r4",
-          "r2",
-          "r5",
-          "r6",
-          "r3",
-          "r1"
+          "r2"
         ],
         "charcoal": true,
-        "knocker": true,
-        "cache": true,
-        "cinder_coats": true
+        "knocker": false,
+        "cache": false,
+        "cinder_coats": false
       },
+      "tabulae": {
+        "foes": {
+          "Rock Crawler": [
+            15,
+            [
+              "Quarry Analect",
+              "Shale Chip",
+              "Potion"
+            ]
+          ],
+          "Ivory Spider": [
+            14,
+            [
+              "Spider Silk"
+            ]
+          ],
+          "Echo Bat": [
+            7,
+            [
+              "Echo Analect",
+              "Echo Wing",
+              "Ether"
+            ]
+          ],
+          "Shalehorn": [
+            1,
+            [
+              "Shale Chip",
+              "shalehorn_crook"
+            ]
+          ],
+          "Cinder Hornet": [
+            5,
+            [
+              "Remedy",
+              "Toadstone"
+            ]
+          ],
+          "Ashmane Wolf": [
+            5,
+            [
+              "Ether",
+              "Potion",
+              "Wolf Pelt"
+            ]
+          ],
+          "Torshield Ram": [
+            4,
+            [
+              "Potion",
+              "Toadstone"
+            ]
+          ],
+          "Ditch Badger": [
+            20,
+            [
+              "lucky_charm",
+              "Ether",
+              "Potion"
+            ]
+          ],
+          "Bracken Boar": [
+            5,
+            [
+              "Ether",
+              "Shale Chip",
+              "Potion"
+            ]
+          ],
+          "Burr Crow": [
+            4,
+            [
+              "Remedy"
+            ]
+          ],
+          "Hay-Golem": [
+            1,
+            []
+          ],
+          "Harrow": [
+            1,
+            [
+              "Ember Feather",
+              "Ether",
+              "harrow_tuft"
+            ]
+          ],
+          "Winnowing Owl": [
+            7,
+            [
+              "Potion",
+              "Ether",
+              "Remedy"
+            ]
+          ],
+          "Scarecrow Stalk": [
+            7,
+            [
+              "Ether"
+            ]
+          ],
+          "Bilge Rat": [
+            20,
+            [
+              "Ether",
+              "Potion",
+              "Remedy",
+              "lucky_charm"
+            ]
+          ],
+          "Drain Toad": [
+            16,
+            [
+              "Remedy",
+              "Potion",
+              "Toadstone"
+            ]
+          ],
+          "Dreg Lookout": [
+            5,
+            [
+              "Potion",
+              "Remedy"
+            ]
+          ],
+          "Murkling": [
+            11,
+            [
+              "Ether",
+              "Remedy"
+            ]
+          ],
+          "Vetch": [
+            1,
+            []
+          ],
+          "Dreg Bruiser": [
+            1,
+            [
+              "Potion",
+              "Shale Chip"
+            ]
+          ],
+          "Sumpmaw": [
+            1,
+            [
+              "Ember Feather",
+              "Ether",
+              "Toadstone",
+              "sumpmaw_hide"
+            ]
+          ],
+          "Votive": [
+            19,
+            [
+              "Ember Feather",
+              "Gilded Ash",
+              "Greater Ether"
+            ]
+          ],
+          "Sepulcher Hound": [
+            20,
+            [
+              "Sunstone Shard",
+              "Gilded Ash",
+              "Ember Feather"
+            ]
+          ],
+          "Gravehand": [
+            15,
+            [
+              "Gilded Ash",
+              "Greater Potion",
+              "Sunstone Shard"
+            ]
+          ],
+          "Cinder Scarab": [
+            17,
+            [
+              "Greater Potion",
+              "Sunstone Shard",
+              "Remedy",
+              "Ember Talisman"
+            ]
+          ],
+          "The Pallbearer": [
+            1,
+            [
+              "Ember Feather",
+              "Gilded Ash",
+              "Sunstone Shard",
+              "keepers_band",
+              "odras_chime"
+            ]
+          ],
+          "Watch-Husk": [
+            8,
+            [
+              "Ember Feather",
+              "Drowned Bronze"
+            ]
+          ],
+          "Sluice Eel": [
+            6,
+            [
+              "Sea-Glass Chip",
+              "lampwrights_lantern"
+            ]
+          ],
+          "Kiln-Drowned": [
+            6,
+            [
+              "Sea-Glass Chip",
+              "riverglass",
+              "Drowned Bronze",
+              "Greater Potion"
+            ]
+          ],
+          "Chime Wraith": [
+            4,
+            [
+              "Remedy",
+              "Drowned Bronze",
+              "Greater Ether"
+            ]
+          ],
+          "The Drowned Colossus": [
+            1,
+            [
+              "Drowned Bronze",
+              "lampwrights_lantern",
+              "songhouse_mantle"
+            ]
+          ],
+          "Unlit Bearer": [
+            1,
+            []
+          ],
+          "Blind Mason": [
+            1,
+            [
+              "Dream Pebble"
+            ]
+          ]
+        },
+        "told": [],
+        "read": []
+      },
+      "rider_seen": true,
+      "mill_road": {
+        "entered": true,
+        "lamps": [
+          0,
+          1,
+          4,
+          3,
+          5,
+          6,
+          2,
+          8,
+          9,
+          7
+        ],
+        "paid": 0,
+        "cart": true,
+        "ram": true,
+        "pack": true,
+        "wagon": false,
+        "goods": "",
+        "stone": true,
+        "beacon": true,
+        "stair": true,
+        "chests": [
+          "watch"
+        ],
+        "read": [
+          "river",
+          "mountain",
+          "cart",
+          "ram",
+          "harrow",
+          "taking",
+          "pack",
+          "hay",
+          "told millhand",
+          "river clear",
+          "told cheesemonger"
+        ]
+      },
+      "rider_home": true,
+      "emeric_met": true,
+      "mill_reunion": true,
+      "well_told": true,
+      "gate_key": true,
+      "town_gate_open": true,
       "waterway": {
         "seen": true,
         "landing": true,
@@ -403,42 +767,64 @@
         "boss": true,
         "clear": true,
         "thanked": true,
-        "hatch": true,
+        "hatch": false,
         "wheels": [
-          "east",
           "west",
+          "east",
           "main"
         ],
         "chests": [
           "landing",
-          "tank_corner",
           "tank_island",
-          "bunkroom",
           "cooperage",
+          "overflow_north",
+          "overflow_south",
+          "drowned_corner",
+          "drowned_island",
+          "sump",
           "moss_vault",
-          "sump"
+          "tank_corner"
         ],
-        "notes": [
-          "tally"
-        ]
+        "notes": []
       },
-      "mill_reunion": true,
+      "culvert_gate_open": true,
       "call_stone_lead": true,
+      "roost": {
+        "stage": "robbed",
+        "birds": {},
+        "riders": {},
+        "mounted": false,
+        "posts": [
+          "windehus",
+          "sunrest",
+          "landing",
+          "stones"
+        ],
+        "told": []
+      },
+      "ridge_letter": true,
+      "ridge_oil_sent": true,
       "east_trail_open": true,
       "towpath_cut_marker": true,
-      "gate_key": true,
-      "town_gate_open": true,
-      "culvert_gate_open": true,
       "towpath_dregs_fled": true,
       "freight_tag": true,
+      "hushwood": {
+        "entered": true,
+        "rested": true,
+        "met": true,
+        "seren": "joined"
+      },
+      "thorns_answered": true,
+      "red_chip_kept": true,
+      "glade_truth": true,
       "tomb": {
         "entered": true,
         "done": true,
         "words": [
+          "nokta",
           "vela",
           "kanta",
           "dorma",
-          "nokta",
           "granina",
           "veska",
           "nul",
@@ -451,58 +837,147 @@
           "vault"
         ],
         "chests": [
-          "scriptorium",
           "waking",
+          "scriptorium",
           "struck",
-          "vault_east",
-          "vault_west"
+          "undercroft",
+          "vault_west",
+          "vault_east"
         ],
         "read": [
-          "niche:the stone",
-          "niche:Brann",
-          "niche:Tavi",
+          "sill",
           "sarcophagus"
-        ]
+        ],
+        "warned": true,
+        "woken": true,
+        "shut": false,
+        "fenn": false,
+        "walked": false
       },
-      "hushwood": {
-        "entered": true,
-        "rested": true,
-        "met": true,
-        "seren": "joined"
-      },
-      "thorns_answered": true,
-      "red_chip_kept": true,
-      "glade_truth": true,
-      "ridge_letter": true,
-      "ridge_oil_sent": true,
+      "stone_warning": true,
+      "merren_stranger": true,
+      "fenn_met": true,
+      "pallbearer_defeated": true,
+      "odras_flute": true,
       "river_key": true,
       "river_door_open": true,
       "city": {
         "entered": true,
         "words": [
-          "luma",
-          "rivo"
+          "rivo",
+          "luma"
         ],
         "lamps": [
           "avenue",
           "market",
           "songhouse"
         ],
-        "seals": [
-          "store"
-        ],
+        "seals": [],
         "chests": [
-          "store",
-          "handcart"
+          "avenue",
+          "tablets",
+          "clay bin",
+          "potters",
+          "mattress",
+          "dresser"
         ],
         "read": [
+          "great door",
           "bells",
-          "leaving"
+          "chapel stair"
         ]
       },
       "keepers_verse": true,
-      "colossus_defeated": true
+      "colossus_defeated": true,
+      "chapel_stair_open": true,
+      "thorn_open": true,
+      "headwaters_seen": true,
+      "headwaters": {
+        "entered": true,
+        "vetch": true,
+        "dream": true,
+        "crossed": [
+          0,
+          1,
+          2
+        ],
+        "wet": false,
+        "refrain": false,
+        "ferry": false,
+        "chest": false,
+        "yard": true,
+        "knocks": 1,
+        "read": [
+          "breathes",
+          "dreamt",
+          "heard one",
+          "too quick",
+          "asked 1",
+          "glasshouse",
+          "heard two",
+          "asked 2",
+          "heard three",
+          "stair"
+        ],
+        "over": false,
+        "coat": false
+      },
+      "glasshouse": {
+        "met": true,
+        "door": true,
+        "asked": true,
+        "bench": true,
+        "lantern": true,
+        "slept": true,
+        "read": [
+          "her room",
+          "letters",
+          "cutting",
+          "went out",
+          "fire",
+          "porter lantern",
+          "unclaimed"
+        ]
+      },
+      "lamp_road": {
+        "begun": true,
+        "asleep": {
+          "Hans": 0,
+          "Birk": 1,
+          "Jory": 2,
+          "Corin": 3,
+          "Old Tam": 4,
+          "Wick": 5,
+          "Bett": 6,
+          "Tobin": 7
+        },
+        "bucket": true,
+        "bow": true,
+        "parted": true,
+        "told": true,
+        "done": true,
+        "badge": true,
+        "read": [
+          "lower",
+          "met Hans",
+          "held up",
+          "met Birk",
+          "held up twice",
+          "hum",
+          "noticed Corin",
+          "met Jory",
+          "met Corin",
+          "middle",
+          "met Old Tam",
+          "met Wick",
+          "noticed Bett",
+          "met Bett"
+        ]
+      }
     },
-    "below": "city"
+    "key_items": {
+      "Pitch Torch": 2
+    },
+    "below": "lamp_road"
   }
 }

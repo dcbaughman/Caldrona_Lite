@@ -10,7 +10,7 @@ built. Run it again after changing the ridge or the artwork in `sunrest_heights.
   mine centerline and row zero. The static renderer uses the finished painting instead.
   Both leave the playable map unchanged.
 
-- `cover.png` is the whole field at native size (1024 x 640). Every column of rock that meets the
+- `cover.png` is the whole field at native size (1024 x 832). Every column of rock that meets the
   grass ends in a cliff face two tiles tall: tilted layers of rock, each lit along its top, split by
   long fissures, moss on the ledges, darker toward the foot, and a lit lip along its top. Above
   that the mountain's top is boulders packed together, lit from the top left, grass in a few of the

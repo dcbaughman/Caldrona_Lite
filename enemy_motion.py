@@ -123,36 +123,53 @@ MOTIONS = {
         "Drive Toad", 5, ((0, 0), (1, 0), (1, 0), (0, 0), (-1, 0), (-1, 0), (0, 0)),
         "dreg-thief-stride.png", (0, 1, 1, 0, 2, 2, 0), ticks_per_second=9, action_poses=DREG_STRIKE,
     ),
-    "gorse-hornet.png": EnemyMotion(
-        "Wing buzz", 9, ((0, 0), (2, -2), (-2, -3), (2, -4), (-1, -2), (1, -1)),
-        "gorse-hornet-wings.png", (0, 1, 0, 2, 3, 2), pose_fps=24,
-        action_poses=(1, 0, 2, 2, 3, 2, 0, 1, 0, 2, 3, 2, 0), action_fps=24,
+    "briar-shrike.png": EnemyMotion(
+        "Wing swoop", 9, ((0, 0), (2, -2), (-2, -3), (2, -4), (-1, -2), (1, -1)),
+        "briar-shrike-wings.png", (0, 1, 0, 2, 3, 2), pose_fps=14,
+        action_poses=(1, 0, 2, 2, 3, 2, 0, 1, 0, 2, 3, 2, 0), action_fps=16,
     ),
-    "galemane-wolf.png": EnemyMotion(
-        "Prowling feint", 19, ((0, 0), (-2, 1), (-2, 2), (3, -1), (2, 0), (1, 0)),
-        "galemane-wolf-prowl.png", (0, 1, 2, 3, 2, 0),
+    "crag-lynx.png": EnemyMotion(
+        "Gale prowl", 19, ((0, 0), (-2, 1), (-2, 2), (3, -1), (2, 0), (1, 0)),
+        "crag-lynx-prowl.png", (0, 1, 2, 3, 2, 0),
         action_poses=(0, 1, 1, 2, 3, 3, 3, 0, 1, 0),
     ),
-    "cairn-ram.png": EnemyMotion(
-        "Hoof stamp", 22, ((0, 0), (-1, -1), (-1, -3), (2, 1), (1, 0)),
-        "cairn-ram-stride.png", (0, 1, 2, 3, 0), ticks_per_second=8,
+    "marker-golem.png": EnemyMotion(
+        "Cairn stomp", 22, ((0, 0), (-1, -1), (-1, -2), (2, 1), (1, 0)),
+        "marker-golem-stride.png", (0, 1, 2, 3, 0), ticks_per_second=8,
         action_poses=(1, 1, 3, 3, 2, 2, 1, 0),
     ),
-    **{f"{name}.png": EnemyMotion(
-        "Wing buzz", 9, ((0, 0), (2, -2), (-2, -3), (2, -4), (-1, -2), (1, -1)),
-        f"{name}-wings.png", (0, 1, 0, 2, 3, 2), pose_fps=24,
-        action_poses=(1, 0, 2, 2, 3, 2, 0, 1, 0, 2, 3, 2, 0), action_fps=24,
-    ) for name in ("thistle-hornet", "chaff-hornet")},
+    "burr-crow.png": EnemyMotion(
+        "Wing flap", 9, ((0, 0), (2, -2), (-2, -3), (2, -4), (-1, -2), (1, -1)),
+        "burr-crow-wings.png", (0, 1, 0, 2, 3, 2), pose_fps=12,
+        action_poses=(1, 0, 2, 2, 3, 2, 0, 1, 0, 2, 3, 2, 0), action_fps=16,
+    ),
+    "winnowing-owl.png": EnemyMotion(
+        "Winnow Lash", 14, ((0, 0), (-1, -2), (-1, -3), (4, 1), (1, 0), (0, 0)),
+        "winnowing-owl-wings.png", (0, 1, 1, 2, 3, 0), pose_fps=7, ticks_per_second=8,
+        action_poses=(0, 1, 1, 2, 2, 2, 3, 3, 0), action_fps=9,
+    ),
     **{f"{name}.png": EnemyMotion(
         "Prowling feint", 19, ((0, 0), (-2, 1), (-2, 2), (3, -1), (2, 0), (1, 0)),
         f"{name}-prowl.png", (0, 1, 2, 3, 2, 0),
         action_poses=(0, 1, 1, 2, 3, 3, 3, 0, 1, 0),
-    ) for name in ("sorrel-wolf", "hedge-howler", "harrow")},
-    **{f"{name}.png": EnemyMotion(
-        "Hoof stamp", 22, ((0, 0), (-1, -1), (-1, -3), (2, 1), (1, 0)),
-        f"{name}-stride.png", (0, 1, 2, 3, 0), ticks_per_second=8,
+    ) for name in ("ditch-badger", "harrow")},
+    "scarecrow-stalk.png": EnemyMotion(
+        "Tethered run down", 16,
+        ((0, 0), (0, 0), (-1, 0), (-2, -1), (-2, -1), (5, 1), (2, 2), (1, 1), (0, 0)),
+        "scarecrow-stalk-prowl.png", (0, 0, 0, 1, 1, 2, 3, 3, 0), ticks_per_second=6,
+        action_poses=(0, 1, 1, 1, 2, 2, 3, 3, 3, 0), action_fps=8,
+    ),
+    "bracken-boar.png": EnemyMotion(
+        "Heavy stride", 22, ((0, 0), (-1, -1), (-1, -2), (2, 1), (1, 0)),
+        "bracken-boar-stride.png", (0, 1, 2, 3, 0), ticks_per_second=8,
         action_poses=(1, 1, 3, 3, 2, 2, 1, 0),
-    ) for name in ("bracken-ram", "millstone-ram")},
+    ),
+    "hay-golem.png": EnemyMotion(
+        "Grinding knuckle-slam", 26,
+        ((0, 0), (0, 0), (-1, 0), (-1, -1), (2, 2), (1, 1), (0, 1), (0, 0)),
+        "hay-golem-stride.png", (0, 0, 0, 1, 2, 3, 3, 0), ticks_per_second=5,
+        action_poses=(0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0), action_fps=7,
+    ),
     "dreg-rustler.png": EnemyMotion(
         "Paying out rope", 6, ((0, 0), (1, 0), (1, 0), (0, 0), (-1, 0), (-1, 0), (0, 0)),
         "dreg-rustler-stride.png", (0, 1, 1, 0, 2, 2, 0), ticks_per_second=9, action_poses=DREG_STRIKE,
@@ -211,6 +228,27 @@ MOTIONS = {
     "watch-husk.png": EnemyMotion(
         "Austere watch weeping water", 10, ((0, 0), (0, -1), (0, -1), (0, 0), (0, 0)),
         "watch-husk-stride.png", (0, 1, 2, 3, 1), ticks_per_second=5,
+    ),
+    "blind-mason.png": EnemyMotion(
+        "Slow stone breath under a hammer", 12, ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0)),
+        "blind-mason-stride.png", (0, 1, 1, 2, 0), ticks_per_second=5, action_poses=DREG_STRIKE,
+    ),
+    "unlit-bearer.png": EnemyMotion(
+        "Lamp swing", 9, ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0)),
+        "unlit-bearer-stride.png", (0, 1, 1, 2, 0), ticks_per_second=6, action_poses=DREG_STRIKE,
+    ),
+    "hushed-chorister.png": EnemyMotion(
+        "Pebbles going round", 2, ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)),
+        "hushed-chorister-stride.png", (0, 1, 2, 2, 1, 0), ticks_per_second=5, action_poses=DREG_STRIKE,
+    ),
+    "spate-hound.png": EnemyMotion(
+        "Running water, standing still", 5,
+        ((0, 0), (0, -1), (0, -1), (0, -1), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)),
+        "spate-hound-stride.png", (0, 4, 5, 6, 6, 7, 5, 4, 0), ticks_per_second=8,
+        action_poses=(1, 1, 1, 2, 2, 2, 2, 2, 1, 3, 0),
+    ),
+    "granina.png": EnemyMotion(
+        "Breathing, and the mane alight", 0, ((0, 0),) * 6, "granina-breath.png", (1, 2, 3, 4, 3, 2), ticks_per_second=5,
     ),
     "drowned-colossus.png": EnemyMotion(
         "Monumental tide breath & Red Night surge", 8, ((0, 0), (0, -1), (0, -2), (0, -1), (0, 0)),

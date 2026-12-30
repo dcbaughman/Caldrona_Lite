@@ -138,8 +138,16 @@ class ArmsShop:
         self.app.canvas.delete(self.TAG)
         self.app.screen = "game"
 
+    def _sfx(self, name):
+        play = getattr(self.app, "_play_ui_sfx", None)
+        if play is not None:
+            play(name)
+
     def change_tab(self, step):
+        old = self.tab
         self.tab = (self.tab + step) % len(self.app.party)
+        if self.tab != old:
+            self._sfx("ui-tab")
         self.selection, self.feedback = 0, ""
         self.draw()
 
@@ -153,6 +161,7 @@ class ArmsShop:
                 self.change_tab(step)
             else:
                 self.selection, self.feedback = (self.selection + step) % len(self.items()), ""
+                self._sfx("ui-move")
                 self.draw()
 
     def click(self, x, y):
@@ -166,6 +175,7 @@ class ArmsShop:
                     self.buy()
                 else:
                     self.selection, self.feedback = index, ""
+                    self._sfx("ui-move")
                     self.draw()
                 return
 
@@ -193,21 +203,29 @@ class ArmsShop:
         name, who = item.name, self.member["name"]
         if self.held(item_id):
             self.feedback = f"{who} has that in hand already."
+            self._sfx("ui-denied")
         elif self.spare(item_id):
             changed, told = equip(self.member, item.slot, item_id, a.gear_inventory, a.party)
             self.feedback = f"{who} takes the {name} in hand." if changed else told
             if changed:
+                self._sfx("gear-equip")
                 a.game_menu.gear_changed(self.member)
+            else:
+                self._sfx("ui-denied")
         elif not ready(item_id, self.clear):
             self.feedback = "Harl can't quench that one until the river runs clean."
+            self._sfx("ui-denied")
         elif sold_out(item_id, a.party, a.gear_inventory):
             self.feedback = "Somebody else has that one in hand."
+            self._sfx("ui-denied")
         elif a.gold < price:
             self.feedback = "You don't have enough gold."
+            self._sfx("ui-denied")
         else:
             a.gold -= price
             a._receive_loot(item_id, 1)
             self.feedback = f"+1 {name}. Press again, and {who} takes it in hand."
+            self._sfx("shop-buy")
         self.draw()
 
     def _rows(self):

@@ -2,11 +2,11 @@
 
 Wherever the field ends and the cliffs or the river don't, a pine wood stands, so the party never
 walks into a wall it cannot see. The woods are drawn as text in `woods.py` (`WOODS_MAP`, one
-character a tile, the whole 64 x 40 field). `prepare_woods.py` draws this folder from that map;
+character a tile, the whole 64 x 52 field). `prepare_woods.py` draws this folder from that map;
 run it again after changing the map. `test_woods.py` checks that every edge the party can reach is
 something it can see, that no tree stands where it can walk, and that the woods leave no pockets.
 
-- `cover.png` is a see-through picture of the whole field at native size (1024 x 640), laid over
+- `cover.png` is a see-through picture of the whole field at native size (1024 x 832), laid over
   the field's own grass and the river: a roof of needles over every wood tile, pines standing in it
   back to front (darker deeper in, their tips up in front of the cliffs, leaning out over the
   river's banks where it runs out through the trees), their soft shade on the grass to the lower
@@ -34,6 +34,9 @@ Each mark on the map can come off it, and every part of the game copes:
   (`east_trail_open`): through the fence and a step on (`woods.TRAIL_INSIDE`) is then ground, and
   the step after that (`woods.TRAIL_EAST`) goes on into the East Woods (`towpath.py`,
   `assets/towpath/ART.md`). Both pictures come from `prepare_woods.py`.
+- **Hans's fixed rails** run from the north cliff to the southeast corner in `trail-stockade.png`.
+  The first wooded tile south of the gate in the column just west of it sets `woods.BROKEN_RAIL`.
+  The party can face the break from the north. The woods still block passage there.
 - **The Drovers' Road** leaves by the old gate at the west end of the field road: `:` is its track, `G` the gate, `P` the
   pillars either side of it and `,` the ground under the trees beyond. `drovers_gate.py` keeps it shut till Nessa sends
   the party through (`woods.WEST_INSIDE`), and `prepare_drovers_gate.py` draws it.

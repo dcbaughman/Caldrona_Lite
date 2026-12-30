@@ -2,16 +2,18 @@
 
 The chapel south of the west road was never alone: it stood on the plaza of a city that ran down
 to the woods. What is left of it is drawn as text in `old_city.py` (`OLD_CITY_MAP`, one character a
-tile, the whole 64 x 40 field), and `prepare_old_city.py` draws this folder from that map. Run it
+tile, the whole 64 x 52 field), and `prepare_old_city.py` draws this folder from that map. Run it
 again after changing the map. `test_old_city.py` checks the paving keeps off the river, the road
 and the woods, runs from the road to the tree line, and that every chest can be reached.
 
-- `ground.png` is a see-through picture of the whole field at native size (1024 x 640), laid over
+- `ground.png` is a see-through picture of the whole field at native size (1024 x 832), laid over
   the field's own grass (and the river's banks) wherever the field is built: worn limestone
   flagstones in uneven courses (`P`), the chapel's floor of cream and grey marble with a sun inlaid
   in ochre at its heart and a border of plain stone (`M`), and broken paving at the edges where
   only a few stones are left in the grass (`p`). The stone is the chapel's own limestone, lit from
   the top left. All of it is ground the party walks on.
+- South of the avenue chest, the paving widens into a riverside court. The arch faces south
+  and a fallen column marks the open side toward the meadow.
 - The standing ruins are pieces in `assets/ruins` placed by `ruins.py`. `statue.png` (a hooded
   guardian with his sword point down, on a plinth) and `basin.png` (the dry fountain) are drawn by
   `prepare_old_city.py` too; to replace either with a hand-drawn piece, save it over the file and

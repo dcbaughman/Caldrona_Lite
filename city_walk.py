@@ -40,7 +40,7 @@ class CityWalk(game.CaldronaLite):
         self.temur_story = "joined"
         self.cave_story.update(call_stone_lead=True, east_trail_open=True, towpath_cut_marker=True,
                                towpath_dregs_fled=True, **{river_key.FLAG: True})
-        self.cave_story["tomb"] = dict(tomb_map.fresh_progress(), entered=True, done=True,
+        self.cave_story["tomb"] = dict(tomb_map.fresh_progress(), entered=True, warned=True, woken=True, done=True,
                                        seals=list(tomb_map.SEAL_ORDER),
                                        words=[word for word in tomb_map.WORDS if word != "nokta"])
         self._change_area(True)

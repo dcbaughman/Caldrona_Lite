@@ -215,6 +215,12 @@ class FieldTests(StoryCase):
         self.scene()
         said = self.read()
         self.assertIn("BRANTO'S LETTER", {who for who, _ in said})
+        box = self.a.dialogue
+        face = box.portrait(*box.speaker_portraits[L.LETTER.casefold()])
+        self.assertEqual(len(box.letter_faces), 1)
+        paper = box.letter_faces[face]
+        self.assertNotEqual(face.get(5, 5), paper.get(5, 5))
+        self.assertNotIn("branto", box.letter_speakers)
         self.assertIn("Ena isn't down", " ".join(text for _, text in said))
         self.assertEqual(self.a.screen, "level_choice")
         self.a._activate()

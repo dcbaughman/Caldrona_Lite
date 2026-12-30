@@ -162,6 +162,7 @@ class Emeric:
         a.stage.extras[NAME] = Extra(item, frames, (self.start, ROAD_Y), "left")
         a.screen = "level_scene"
         self.riding = [time.monotonic(), a.world_camera, None]
+        self.last_footfall = -1
 
     def hurry_scene(self):
         if self.riding:
@@ -176,7 +177,8 @@ class Emeric:
         spot = self._path(gone * TILES_A_SECOND)
         if spot is None:
             self.riding = None
-            a.canvas.delete("claret_dust")
+            a.riding.dust.clear()
+            a.canvas.delete("ride_dust")
             a.canvas.delete(a.stage.extras.pop(NAME).item)
             a.stage.walk({}, self._who_was_that, others="stay", camera="home", seconds=HOME_AGAIN)
             return
@@ -187,25 +189,11 @@ class Emeric:
         # The view lets him come level with them, and then goes with him as far as the edge of the fields.
         view = a._center_camera((x + .5) * TILE, (y + .5) * TILE)
         a.stage.camera = tuple(round(min(at, to) * 3) / 3 for at, to in zip(home, view))
+        beat = int(gone / BEAT)
+        if beat != self.last_footfall:
+            self.last_footfall = beat
+            a.riding.kick(extra.x, extra.y, now, extra.facing)
         a._update_world()
-        self._dust(gone)
-
-    def _dust(self, gone):
-        """What Claret's feet throw up behind her."""
-        a, c, s = self.app, self.app.canvas, self.scale
-        c.delete("claret_dust")
-        cx, cy = a.world_camera
-        for puff in range(5):
-            age = (puff + (gone / BEAT) % 1) / 5
-            was = self._path(max(0.0, gone * TILES_A_SECOND - .8 - age * 2.6))
-            if was is None:
-                continue
-            x, y = ((was[0] + .5) * TILE - cx) * s, ((was[1] + 1) * TILE - cy) * s - age * 14 + (puff % 2) * 9
-            wide, tall = round(5 - 3 * age) * s, round(3 - 2 * age) * s
-            for dx, dy, ink in ((0, 0, "#a5835a"), (-s, -s, "#bf9d70")):
-                c.create_rectangle(x + dx - wide / 2, y + dy - tall / 2, x + dx + wide / 2, y + dy + tall / 2, fill=ink, outline="",
-                                   tags=("claret_dust", "world_party"))
-        c.tag_lower("claret_dust", a.player_item)
 
     def _who_was_that(self):
         a = self.app
@@ -349,5 +337,9 @@ class Emeric:
         lines.append(("", f"Paid {price} gold. {name} is unbound."))
         if put_away:
             lines.append(("", f"Back in the pack: {', '.join(put_away)}."))
-        a._play_sfx(a.windehus.gates.turn_sound, volume=.5)
+        play = getattr(a, "_play_ui_sfx", None)
+        if play is not None:
+            play("story-beat", volume=.7)
+        else:
+            a._play_sfx(a.windehus.gates.turn_sound, volume=.5)
         self.say(*lines, then=self._finish)

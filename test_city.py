@@ -29,7 +29,7 @@ from display_settings import DisplayConfig
 from equipment import CATALOG
 from research import initialize_research
 from save_game import SaveError, capture, validate
-from stats import TEMUR, member
+from stats import SEREN, TEMUR, member
 from story_items import carried
 from test_river import reach
 
@@ -258,6 +258,12 @@ class CityArtTests(unittest.TestCase):
         for x, y in (*M.STATUES, *M.PILLARS):
             self.assertIn(M.at(x, y - 1), (M.ROCK, M.HOUSE), (x, y))
 
+    def test_rail_caps_stay_below_the_partys_faces(self):
+        for i, (left, right, _) in enumerate(M.RAILS):
+            rail = pygame.image.load(str(ART / f"rail-{i}.png"))
+            self.assertEqual(rail.get_width(), (right - left + 1) * TILE)
+            self.assertLess(rail.get_height(), TILE // 2)
+
     def test_nothing_in_a_room_covers_whoever_walks_behind_it(self):
         """The furniture is part of the ground, so a person is always over it. It has to keep to its own tiles."""
         bare = pygame.Surface((M.WIDTH * TILE, M.HEIGHT * TILE))
@@ -306,7 +312,7 @@ class CityFieldTests(unittest.TestCase):
         a.temur_story = "joined"
         a.encounters.step = Mock(return_value=False)
         a.cave_story.update(call_stone_lead=True, east_trail_open=True, towpath_cut_marker=True, towpath_dregs_fled=True)
-        a.cave_story["tomb"] = dict(tomb_map.fresh_progress(), entered=True, done=True, seals=list(tomb_map.SEAL_ORDER),
+        a.cave_story["tomb"] = dict(tomb_map.fresh_progress(), entered=True, warned=True, woken=True, done=True, seals=list(tomb_map.SEAL_ORDER),
                                     words=[word for word in tomb_map.WORDS if word != "nokta"])
         self.town = a.windehus
 
@@ -761,6 +767,32 @@ class CityFieldTests(unittest.TestCase):
         self.assertFalse(a._can_walk_world((stair.WELL[0][0] + .5) * TILE, (stair.WELL[0][1] + .5) * TILE))
         self.step("down")
         self.assertTrue(self.city.inside)
+
+    def test_songhouse_cracks_leave_the_party_behind_the_southeast_rail(self):
+        a = self.a
+        a._recruit(member("Seren", SEREN))
+        self.go_in(3)
+        self.place((31, 41), "up")
+        c = a.canvas
+        before = [item for item in c.find_all() if city.TAG in c.gettags(item)]
+        self.city._draw_wake_fx(3.02)
+        self.assertEqual([item for item in c.find_all() if city.TAG in c.gettags(item)], before)
+        order = c.find_all().index
+        cracks = set(c.find_withtag(city.WAKE_FX_TAG)) - set(c.find_withtag("city_wake_top"))
+        self.assertLess(max(map(order, cracks)), min(order(item) for _, _, item in a.field_walkers))
+        c.delete(city.WAKE_FX_TAG)
+        self.place((36, 46), "left")
+        self.assertEqual(len(a.field_walkers), 3)
+        order = c.find_all().index
+        for _, _, item in a.field_walkers:
+            self.assertLess(order(item), order(self.city.items["rail", 5]))
+        # Lamp flames share a row with the upper rails. Check every approach along all six runs.
+        for i, (left, right, row) in enumerate(M.RAILS):
+            for x in range(left, right + 1):
+                if self.city.walkable((x + .5) * TILE, (row + .5) * TILE):
+                    self.place((x, row), "left")
+                    order = c.find_all().index
+                    self.assertLess(order(a.player_item), order(self.city.items["rail", i]), (x, row))
 
     def test_songhouse_awakens_the_drowned_colossus_with_bell_melody_and_cracks(self):
         """Ringing out the Songhouse wakes the Drowned Colossus with bell chimes, cracking floor lights, and its own theme."""

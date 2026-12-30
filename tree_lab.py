@@ -12,9 +12,9 @@ The trees are the game's own (field_grass.py), so what is changed there shows he
 from field_grass import available, fields
 from grass_lab import Lab
 from river import RIVER
-from woods import BLOCKED
+from woods import BLOCKED, FIELD_SIZE
 
-FIELD = 26, 17, 64, 40                                  # the south-east of the fields, in tiles: left, top, right, bottom
+FIELD = 20, 17, *FIELD_SIZE                             # the south-east of the fields, in tiles: left, top, right, bottom
 
 
 class TreeLab(Lab):

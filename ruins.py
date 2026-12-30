@@ -30,6 +30,10 @@ LAYOUT = (
     ("column-capital", 28, 21), ("column-broken", 33, 21),
     ("column-broken", 28, 29), ("column-capital", 33, 29),
     ("column-broken", 28, 32), ("column-capital", 33, 32),
+    # A riverside court off the end of the avenue. Its eastern wall has fallen into the grass.
+    ("column-broken", 33, 35), ("wall-arch", 35, 35), ("wall-low", 37, 35),
+    ("sapling", 40, 35), ("column-capital", 30, 38), ("column-fallen", 39, 38),
+    ("column-broken", 33, 41), ("wildflowers", 35, 41), ("column-capital", 38, 41),
     # The far bank, where the river cut the city in two.
     ("column-broken", 8, 30), ("column-fallen", 5, 31),
 )

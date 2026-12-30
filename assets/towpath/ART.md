@@ -18,8 +18,8 @@ the boats stand out on it.
   - **The towpath**: a road of packed earth between two strips of grass (`off_road()` says where it
     runs). It opens out at the port, at the landing and at the keepers' steps.
   - **The bluffs**: the mountain's own grey cliff (`prepare_mountain.face_colour`), three tiles tall, and
-    its packed boulders on top. At the far end a few steps climb to the keepers' door, cut in the face:
-    an arch of pale dressed stone, dark inside, blue lamplight far in (`portal()`). Past it the bluff
+    its packed boulders on top. At the far end the keepers' steps go up through a cut in it
+    (`keepers_steps()`), and at the port Fenn's rough ones go up behind his bench (`fenns_steps()`). Past the cut the bluff
     comes down into the river.
   - **The port** (`PORT`, marks `j` and `c`): a boardwalk along the quay on piles, and two jetties out
     from it (`JETTIES`) that the party can walk to the end of. No two boards are alike: `prepare_boats.board()`
@@ -80,9 +80,18 @@ up along the way (`BOATS`), and each can be looked at. There isn't an oar, a pol
 
 ## Past the keepers' door
 
-The steps (`^`) climb to the door (`D`); stepping up into it goes into the Keepers' Tomb
-(`tomb.py`, `assets/tomb/ART.md`), and coming back out sets the party down on the path in front of
-the steps (`FROM_TOMB`).
+The keepers' steps (`^`) leave the road at the foot of the bluff (`STEPS_FOOT`) and climb off the top of the map, to
+the ledge. That part is `HIGH` in `towpath.py`, rows -18 to -1, over the east end only: `=` the paved ledge, `D` the
+door, `p` Fenn's path along the top, `m` and `H` the mountain. Going in at the door goes into the Keepers' Tomb (`tomb.py`,
+`assets/tomb/ART.md`), and coming back out sets the party down on the ledge (`FROM_TOMB`).
+
+`prepare_tomb_front.py` paints all of it, from `ground.png`, so run it after `prepare_towpath.py`:
+
+- `cut.png`: everything above the old top of the map there: the cut, the ledge, and the tomb's front carved in the rock.
+- `keepers-post.png`: the two posts at the foot of the steps, with the keepers' mark (`POSTS_UP`).
+- `clay-lamps.png`: what mourners have left along the foot of the rock.
+- `handcart.png` and `hurdle.png`: what stands across the end of Fenn's path (`CART`), when he is up there and when he
+  isn't. The hurdle is also at the foot of his own steps (`u`), behind his bench at the port.
 
 ## Into the Hushwood
 

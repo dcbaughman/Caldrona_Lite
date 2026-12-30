@@ -299,8 +299,13 @@ class Brothers:
         """He joins, and his things with him."""
         a = self.app
         person = self._fresh(name)
+        before = len(a.party)
         a._recruit(person)
         own_what_is_worn(a.party, a.gear_inventory)
+        if len(a.party) > before:
+            play = getattr(a, "_play_ui_sfx", None)
+            if play is not None:
+                play("party-join", volume=.7)
         return person
 
     def swap(self, coming):

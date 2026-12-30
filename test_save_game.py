@@ -118,7 +118,7 @@ class SaveJourneyTests(unittest.TestCase):
         for person in a.party:
             self.assertEqual(person['hp'], stat_value(person, 'max_hp'))
             self.assertEqual(person['mp'], stat_value(person, 'max_mp'))
-        self.assertEqual(retri['ailments'], {'poison': -1})
+        self.assertNotIn('ailments', retri)
         self.assertNotIn('ailments', temur)
         self.assertEqual(a.hp, retri['hp'])
         saved = read_slot(self.directory, 1)['state']

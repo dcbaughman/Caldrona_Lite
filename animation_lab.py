@@ -123,6 +123,10 @@ class EnemyMoveLab(FramePlayer):
         "sluice-eel.png": ("quay_lash", "lamp_lure"),
         "watch-husk.png": ("boat_hook_thrust", "undertow_sweep"),
         "dreg-rustler.png": ("trip_rope",),
+        "blind-mason.png": ("true_up", "stone_dust"),
+        "unlit-bearer.png": ("cold_lamp", "crook"),
+        "hushed-chorister.png": ("hush", "rivers_part"),
+        "spate-hound.png": ("break_over", "snowmelt"),
         "dreg-burr.png": ("trip_rope",),
     }
     PALLBEARER_TIMELINE = (

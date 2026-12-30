@@ -15,7 +15,7 @@ somebody who knew how. One that has been filled by hand burns gold, off its own 
                        a drawer in the foot of it has the key to the gate at the bottom of the old stair
     the old watch      over the bridge, under the mountain: a chest, and who took the stone the last time, in charcoal
     the lost wagon     Cobb's other cart. Its last wheel mends the first one, and its iron goes to Brisa's shelves in Windehus
-    the climb          a ram that has nowhere else to be, and up in Mill Country something that calls its friends
+    the climb          a hay golem that has nowhere else to be, and up in Mill Country something that calls its friends
     the hollow         Harrow, asleep round the beacon's stone. The prints go all the way to him (M.HIS_WAY). He takes it when
                        he is cold. It is nearly harvest, and the ground there has gone cold: the hill's warmth is following the
                        red stone upriver. With the beacon lit he comes and lies by it, and the party can rest against him
@@ -53,8 +53,8 @@ FLAME_SECONDS, BREATH_SECONDS, GATE_SECONDS = .13, 1.1, .16
 WON = {"cart": "cart", "ram": "ram", "pack": "pack", "wagon": "wagon", "beast": "stone"}      # a fight, and what winning it settles
 ON_THE_CART = 28 * TILE, 37 * TILE + 2                         # where Cobb's middle is, till it is safe to get down
 WAITING = {                                                    # who can be seen from outside each fight: (which, x, y, facing)
-    "cart": (("sorrel-wolf", 25.4, 39.3, "right"), ("thistle-hornet", 30.6, 37.4, "left")),
-    "ram": (("millstone-ram", 14, 24.2, "left"),), "pack": (("hedge-howler", 31, 17.6, "left"),)}
+    "cart": (("ditch-badger", 25.4, 39.3, "right"), ("burr-crow", 30.6, 37.4, "left")),
+    "ram": (("hay-golem", 14, 24.2, "left"),), "pack": (("scarecrow-stalk", 31, 17.6, "left"),)}
 
 UP_AHEAD = (("", "A beacon, with nothing in it. From here to there, a lamp at every bend, and not one of them lit."),)
 COMING_IN = (
@@ -124,7 +124,7 @@ NEARLY_THERE = (
 )
 AT_THE_CART = (
     (COBB, "Don't come over here! ...No. Do. Do come over here."),
-    ("", "Somebody is standing on a cart with a wheel off. A wolf is walking round it, and something with wings is waiting its turn."),
+    ("", "Somebody is standing on a cart with a wheel off. A badger is prowling round it, and something with wings is waiting its turn."),
     (COBB, "They've had the cheese. I think I'm next."),
 )
 AT_THE_CART_AGAIN = ((COBB, "They came back! And so did you! Oh, good!"),)
@@ -168,8 +168,8 @@ WAGON_WON = (
     ("", "Took Cobb's goods, and the wheel."),
 )
 THE_RAM = (
-    ("", "A ram is standing in the middle of the road. It might have been there since the road was."),
-    ("Temur", "Korward said to guard, if one of them lowers its head."),
+    ("", "A heap of hay blocks the road. Two eyes open in it."),
+    ("Temur", "Korward said to guard if the coals burn bright."),
     ("Retri", "He did, didn't he."),
 )
 THE_RAM_AGAIN = (("", "It hasn't moved. It has had time to think about them, though."),)
@@ -183,8 +183,8 @@ THE_PACK_AGAIN = (("", "It has been waiting for them. It puts its head back."),)
 THE_PACK_GOES = (("", "The grass shuts behind them. A long way off, whatever they were calling thinks better of it."),)
 BACKS_OFF = {                                                   # what they do instead, for a party that has been a lot further than this
     "cart": ((COBB, "Don't come over here! ...No. Do. Do come over here."),
-             ("", "A wolf is walking round a cart, with somebody on top of it. It looks up, and sees who it is, and stops walking round the cart.")),
-    "ram": (("", "A ram is standing in the middle of the road. It might have been there since the road was. It looks them up and down."),),
+             ("", "A badger is prowling round a cart, with somebody on top of it. It looks up, and sees who it is, and stops walking round the cart.")),
+    "ram": (("", "A heap of hay blocks the road. Two eyes open in it. It looks them up and down."),),
     "pack": (("", "Something dark gets up out of the grass by the road, and puts its head back to call the others. Then it sees who it is."),),
 }
 NO_STONE = (
@@ -270,8 +270,16 @@ SIGNS = {
 
 BACK_DOWN, UP_THE_ROAD = (3, 2, 1, 0), tuple(range(4, len(M.LAMPS)))      # the lamps, going away from the beacon
 BY_THE_RIVER = M.box(54, 46, 57, 48)                            # where the road first has the river beside it
-HE_COMES = ((25, 28.4), (37, 28.6), (43.8, 31), (43.6, 34), (40.5, 34.9))      # Harrow, behind the beacon and into the light
-HE_STANDS = 17                                                  # px his feet are below where a person's would be
+# Harrow follows his tracks down the pass and waits just west of the shrine.
+TO_SHRINE = ((9, 18), (13, 21), (13, 25), (14, 27), (14, 31), (15, 32), (25, 32))
+HE_COMES = (TO_SHRINE[-1], (32, 32), (33, 31), (40, 31), (40.5, 33), (40.5, 36))
+# Each way out ends beyond the encounter camera. Only the crow can fly over a wall.
+ESCAPE = {
+    "ditch-badger": ((23, 39), (20, 41), (13, 41), (9, 40)),
+    "burr-crow": ((34, 35), (43, 27)),
+    "hay-golem": ((12, 25), (11, 28), (11, 32), (10, 36)),
+    "scarecrow-stalk": ((35, 18), (39, 17), (47, 17), (51, 16)),
+}
 
 
 def _prints():
@@ -459,6 +467,7 @@ class MillRoad(Underground):
     def leave(self):
         super().leave()
         self._drop(self.movers)
+        self.harrow = self.departed = None
         self.app.dialogue_actors.pop(COBB.casefold(), None)
         self.items.clear()
         self.camera = self.reel = self.pending = self.fighting = self.aftermath = None
@@ -488,6 +497,7 @@ class MillRoad(Underground):
     def _place(self):
         self.items.clear()
         self._drop(self.movers)
+        self.harrow = self.departed = None
         self.boxes = () if self.app.meadow_wind.living else self.strips           # the living grass paints the river too
         super()._place()
         self._cast()
@@ -533,7 +543,8 @@ class MillRoad(Underground):
         """On the cart, or standing beside it."""
         a = self.app
         if self.faces is None:
-            self.faces = {way: frames[0] for way, frames in a._load_player("cobb").items()}
+            self.cobb_walk = a._load_player("cobb")
+            self.faces = {way: frames[0] for way, frames in self.cobb_walk.items()}
             portrait = self.assets / "portraits" / "cast" / "cobb.png"
             if portrait.is_file():
                 a.dialogue.register_portrait(COBB, portrait)
@@ -562,9 +573,9 @@ class MillRoad(Underground):
         show("wagon", "wagon-bare" if p["wagon"] else "wagon")
         show("beacon", "beacon-lit" if p["beacon"] else "beacon")
         show("beacon light", "beacon-light" if p["beacon"] else None)
-        show("harrow", None if p["stone"] else "harrow-asleep-0")
+        show("harrow", None if p["stone"] else "field-asleep-0")
         show("stone light", None if p["stone"] else "stone-light")
-        show("harrow warm", "harrow-warm-0" if p["beacon"] and not self.coming else None)
+        show("harrow warm", "field-warm-0" if p["beacon"] and not self.coming else None)
         show("stair gate", "stair-gate-3" if p["stair"] else "stair-gate-0")
         for key, _ in M.CHESTS.values():
             c.itemconfigure(self.items["chest", key], image=self.app.chest_images[int(key in p["chests"])], state="normal")
@@ -602,30 +613,48 @@ class MillRoad(Underground):
         """The animals that can be seen waiting."""
         self.waiting = {kind: [self._beast(*spot) for spot in spots] for kind, spots in WAITING.items() if not self.settled(kind)}
 
+        if self.progress["stone"] and not self.progress["beacon"]:
+            self.harrow = self._beast("harrow", *TO_SHRINE[-1], "right")
+            self.harrow.sitting = True
+
     def _frames(self, kind):
         if kind not in self.beasts:
-            a, strip = self.app, self.picture(f"beast-{kind}")
-            w, h, dot = strip.width() // 8, strip.height(), 3 if kind == "harrow" else 2
+            a, strip = self.app, self.picture(f"walk-{kind}")
+            w, h, dot = strip.width() // 4, strip.height() // 4, self.scale
 
-            def cut(n):
+            def cut(row, n):
                 image = tk.PhotoImage(master=a.root, width=w * dot, height=h * dot)
-                image.tk.call(image, "copy", strip, "-from", n * w, 0, (n + 1) * w, h, "-zoom", dot)
-                return image                                # two to a dot, as people are: not the scenery's three, which is Harrow's
+                image.tk.call(image, "copy", strip, "-from", n * w, row * h, (n + 1) * w, (row + 1) * h, "-zoom", dot)
+                return a.canvas.on_grid(image)
 
-            self.beasts[kind] = {"right": [cut(n) for n in range(4)], "left": [cut(n) for n in range(4, 8)]}
+            self.beasts[kind] = {way: [cut(row, n) for n in range(4)]
+                                 for row, way in enumerate(("right", "left", "down", "up"))}
         return self.beasts[kind]
 
     def _beast(self, kind, x, y, way):
-        rate = 9 if "hornet" in kind else 2.4
-
         def look(mover, now):
-            frames = self._frames(kind)["left" if mover.way == "left" else "right"]
-            return frames[(0, 1, 2, 3, 2, 0)[int(now * (11 if mover.running else rate) + x) % 6]]
+            if mover.sitting:
+                return self.scaled(f"field-sit-{int(now / BREATH_SECONDS) % 2}")
+            if mover.lift:
+                phase = int(now * 10) % 4
+            elif mover.running:
+                phase = int(mover.distance / (5 if kind == "harrow" else 4)) % 4
+            else:
+                phase = 0
+            return self._frames(kind)[mover.way][phase]
 
         mover = self._mover(x, y, look, way)
-        mover.lift = 7 if "hornet" in kind else 0
-        mover.stands = HE_STANDS if kind == "harrow" else 0
+        self.app.canvas.itemconfigure(mover.item, anchor="s")
+        mover.kind, mover.lift = kind, 7 if kind == "burr-crow" else 0
+        mover.distance, mover.sitting = 0, False
         return mover
+
+    @staticmethod
+    def _stride(mover, path, p):
+        x, y = mover.x, mover.y
+        mover.along(path, p)
+        mover.distance += hypot(mover.x - x, mover.y - y)
+        mover.sitting, mover.running = False, p < 1
 
     # --- every frame -------------------------------------------------------------------------------------------------------------------------
     def render(self, camera):
@@ -635,8 +664,8 @@ class MillRoad(Underground):
             near = mover.shown and -60 < mover.x - camera[0] < 380 and -40 < mover.y - camera[1] < 250
             if near:
                 self._look(mover, now)
-                c.coords(mover.item, (mover.x - camera[0]) * s, (mover.y - mover.lift - camera[1]) * s)
-                a.field_walkers.append((mover.x, mover.y + mover.stands, mover.item))
+                c.coords(mover.item, (mover.x - camera[0]) * s, (mover.y + TILE / 2 - mover.lift - camera[1]) * s)
+                a.field_walkers.append((mover.x, mover.y, mover.item))
             c.itemconfigure(mover.item, state="normal" if near else "hidden")
         super().render(camera)
 
@@ -649,6 +678,15 @@ class MillRoad(Underground):
     def animate(self, now):
         super().animate(now)
         c, a = self.app.canvas, self.app
+        if self.departed is not None and a.screen == "game":
+            p = min(1, max(0, (now - self.departed) / 5.4))
+            self._stride(self.harrow, TO_SHRINE, p)
+            if p == 1:
+                self.harrow.sitting = True
+                self.departed = None
+            if self.drawn and (self.harrow.shown and -60 < self.harrow.x - self.drawn[0] < 380
+                               and -40 < self.harrow.y - self.drawn[1] < 250):
+                a._update_world()
         flame, breath = int(now / FLAME_SECONDS) % 6, int(now / BREATH_SECONDS) % 2
         was, self.beat = self.beat, (flame, breath)
         if flame != was[0]:
@@ -656,7 +694,7 @@ class MillRoad(Underground):
                 if burning := self._flame(n):
                     c.itemconfigure(self.items["lamp", n], image=self.scaled(f"{burning}-{(flame + n) % 6}"))
         if breath != was[1]:
-            for key, name in (("harrow", "harrow-asleep"), ("harrow warm", "harrow-warm")):
+            for key, name in (("harrow", "field-asleep"), ("harrow warm", "field-warm")):
                 if c.itemcget(self.items[key], "state") != "hidden":
                     c.itemconfigure(self.items[key], image=self.scaled(f"{name}-{breath}"))
         if a.screen == "game" and a.field_step is None and self.drawn is not None:
@@ -711,12 +749,12 @@ class MillRoad(Underground):
 
     # --- the fights ------------------------------------------------------------------------------------------------------------------------------------------------------
     def battle(self, party_size, battle_args):
-        from battle import CHAFF_HORNET, HEDGE_HOWLER, HarrowBattle, MILLSTONE_RAM, MillBattle, mill_encounter, SORREL_WOLF, THISTLE_HORNET
+        from battle import BURR_CROW, DITCH_BADGER, HarrowBattle, HAY_GOLEM, MillBattle, mill_encounter, SCARECROW_STALK, WINNOWING_OWL
         self.fighting, self.pending = self.pending, None
         if self.fighting == "beast":
             return HarrowBattle(**battle_args)
-        foes = {"cart": [SORREL_WOLF, THISTLE_HORNET], "ram": [MILLSTONE_RAM], "pack": [HEDGE_HOWLER, CHAFF_HORNET],
-                "wagon": [THISTLE_HORNET] * 3}.get(self.fighting)
+        foes = {"cart": [DITCH_BADGER, BURR_CROW], "ram": [HAY_GOLEM], "pack": [SCARECROW_STALK, WINNOWING_OWL],
+                "wagon": [BURR_CROW] * 3}.get(self.fighting)
         if foes is None:
             foes = mill_encounter(self.app.encounters.rng, party_size, self.app._world_tile()[1] < M.UPPER)
         return MillBattle(foes[:party_size + 1], **battle_args)
@@ -740,6 +778,7 @@ class MillRoad(Underground):
         elif kind == "wagon":
             self._wagon_emptied()
         elif kind == "beast":
+            self._yield_stone()
             self.say(*HE_GIVES_UP, then=self._stone_taken)
 
     def _wagon_emptied(self):
@@ -759,27 +798,44 @@ class MillRoad(Underground):
                 self.follow()
                 self.say(*(THE_RAM_GOES if kind == "ram" else THE_PACK_GOES))
 
-        self.play([(0, 1.5 if kind != "ram" else 2.6, off)], gone)
+        self.play([(0, 2.15 if kind != "ram" else 2.7, off)], gone)
 
     def _running(self, beasts):
         """A beat that takes these out of the picture, away from the party."""
-        starts = [(b.x / TILE - .5, b.y / TILE - .5) for b in beasts]
+        paths = [((b.x / TILE - .5, b.y / TILE - .5), *ESCAPE[b.kind]) for b in beasts]
 
         def off(p):
-            for (x, y), beast in zip(starts, beasts):
-                beast.running = True
-                beast.along([(x, y), (x + (13 if x * TILE > self.app.x else -13), y - 1.5)], p ** 1.4)
+            for path, beast in zip(paths, beasts):
+                self._stride(beast, path, p * (.65 + .35 * p))
+                if beast.kind == "burr-crow":
+                    beast.lift = 7 + 25 * ease(p)
                 beast.shown = p < 1
         return off
 
     def _cobb_gets_down(self):
         c, cobb = self.app.canvas, self.items["cobb"]
         (x0, y0), (x1, y1) = ON_THE_CART, ((M.TRADER[0] + .5) * TILE, (M.TRADER[1] + .5) * TILE)
+        ground = y1 - TILE
 
-        def hop(p):
-            x, y = x0 + (x1 - x0) * p, y0 + (y1 - y0) * p - 40 * p * (1 - p)
+        def pose(x, y, way, step=0):
             self.places = [(item, x, y) if item == cobb else (item, px, py) for item, px, py in self.places]
+            c.itemconfigure(cobb, image=self.cobb_walk[way][step])
             self.drawn = None
+
+        def feet(p, way):
+            return 0 if p == 1 else 1 + int(p * (len(self.cobb_walk[way]) - 1))
+
+        def cross(p):
+            pose(x0 + 15 * p, y0, "right", feet(p, "right"))
+
+        def lower(p):
+            pose(x0 + 15 + (x1 - x0 - 15) * ease(p), y0 + (ground - y0) * p*p, "right", 1)
+
+        def land(p):
+            pose(x1, ground + 8 * p * (1 - p), "down")
+
+        def walk(p):
+            pose(x1, ground + TILE * p, "down", feet(p, "down"))
 
         def down():
             self._lay()
@@ -787,7 +843,8 @@ class MillRoad(Underground):
                 self.app._receive_loot(name, count)
             self.say(*COBB_SAVED, then=lambda: (self.follow(), self._shop()))      # the view stays on him till he has finished
 
-        self.play([(0, .8, self._pan(self._on(29, 39))), (.5, .45, hop)], down)
+        self.play([(0, .8, self._pan(self._on(29, 39))), (.35, .42, cross),
+                   (.88, .31, lower), (1.19, .16, land), (1.43, .37, walk)], down)
 
     # --- the lamps ------------------------------------------------------------------------------------------------------------------------------------------------------
     def _light(self, n):
@@ -820,6 +877,10 @@ class MillRoad(Underground):
     def _light_the_beacon(self):
         """The beacon first, and then the lamps, going away from it: the four back towards the fields, and then up the road to
         Windehus, one after another, with the view going along. Whatever was standing in that road leaves it."""
+        if self.departed is not None:
+            self._stride(self.harrow, TO_SHRINE, 1)
+            self.harrow.sitting = True
+            self.departed = None
         a, beats = self.app, [(.2, 0, self._once(self._it_takes)), (0, .8, self._pan(self._on(35, 35)))]
         at = 1.5
         for note, n in enumerate(BACK_DOWN):
@@ -861,20 +922,27 @@ class MillRoad(Underground):
         self.app._play_sfx(self.notes[note], volume=.6)
 
     def _harrow_comes(self):
-        """He comes down through the grass behind the beacon, and round into the light of it."""
-        a, harrow = self.app, self._beast("harrow", *HE_COMES[0], "right")
+        """Round the back of the beacon, turn twice, then curl up in the light."""
+        a = self.app
+        harrow = self.harrow or self._beast("harrow", *HE_COMES[0], "right")
+        self.departed = None
 
         def trot(p):
-            harrow.along(HE_COMES, p)
+            self._stride(harrow, HE_COMES, p)
+
+        def circle(p):
+            self._stride(harrow, ((40.5, 36), (40, 36), (40, 35.5), (41, 35.5), (41, 36), (40.5, 36)), p)
 
         def there():
             self.coming = False
             self._drop([harrow])
+            self.harrow = None
             self.sync()
             a._play_sfx(self.rumble, volume=.3)
             self.say(*HE_FOLLOWED, then=self.follow)
 
-        self.play([(0, .9, self._pan(self._on(37, 32))), (.4, 3.4, trot), (2.5, 1.3, self._pan(self._on(39, 38)))], there)
+        self.play([(0, .9, self._pan(self._on(34, 32))), (.3, 3.6, trot),
+                   (2.1, 1.8, self._pan(self._on(39, 36))), (3.9, .8, circle), (4.7, .8, circle)], there)
 
     def _at_stair(self):
         if not self.progress["beacon"]:
@@ -901,12 +969,34 @@ class MillRoad(Underground):
             return
         self.record(WON["beast"])
         a._receive_loot(TUFT, 1)
+        self._yield_stone()
         self.say(*lines, *HE_KNOWS_BETTER, *HE_GIVES_UP, ("", item_gain_text(loot_name(TUFT))), then=self._stone_taken)
 
-    def _stone_taken(self):
+    def _yield_stone(self):
+        """Replace the curled pose in place, before the first line after the fight."""
         self._lay()
         self.sync()
+        if self.harrow is None:
+            self.harrow = self._beast("harrow", 8.5, 10, "down")
+        self.harrow.x, self.harrow.y = 9 * TILE, 10.5 * TILE
+        self.harrow.sitting = True
         self.app._update_world(force=True)
+
+    def _stone_taken(self):
+        # Leave on the free side of the party, then pick up his own tracks.
+        col = 7 if self.app._world_tile()[0] >= 9 else 10
+        path = ((8.5, 10), (col, 10), (col, 13), (9, 15), TO_SHRINE[0])
+
+        def out(p):
+            self._stride(self.harrow, path, p * (.55 + .45 * p))
+
+        def follow_tracks():
+            # Give control back as soon as he leaves the hollow.
+            self.departed = time.monotonic()
+            self.follow()
+
+        self.play([(.18, 2.15, out), (.5, 1, self._pan(self._on(9, 13))),
+                   (1.7, .75, self._pan(self._home))], follow_tracks)
 
     # --- Cobb -------------------------------------------------------------------------------------------------------------------------------------------------------------
     def _shop(self):
@@ -989,6 +1079,8 @@ class MillRoad(Underground):
             if "harrow" in p["read"]:
                 return "TAKE THE STONE", self._take_the_stone
             return "LOOK", lambda: (self._first("harrow"), self.say(*FAST_ASLEEP))
+        if self.harrow and self.harrow.sitting and tile == TO_SHRINE[-1]:
+            return "LOOK", lambda: self.say(("", "Harrow watches the dark beacon. One ear turns as you come up beside him."))
         if tile in M.BY_THE_LIGHT and p["beacon"]:
             return "REST", self._rest
         if tile == M.WEST_GATE:

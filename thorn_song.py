@@ -279,15 +279,13 @@ ANSWERED = (
 )
 OLD_STONE = (("", "A boundary stone, older than the two at the edge of the wood. There are two words left on it: ASK KINDLY."),)
 OLD_STONE_LIT = (("", "A boundary stone, older than the two at the edge of the wood. ASK KINDLY, it says, in blue light."),)
-# As far as the way goes, for now.
+# Out of the end of the wood.
 FIRST_LOOK = (
     ("", "Past the thorn the path climbs, and the river comes down to meet it, white over bare rock."),
     ("Seren", "The Headwaters. It's a day's climb, if it lets us."),
     ("Temur", "It's breathing. Between the falls. Can you hear it?"),
-    ("Retri", "Then we go up rested. Once we start on that, I'm not turning round."),
+    ("Retri", "Then we keep going till it stops letting us."),
 )
-LOOK_AGAIN = (("Retri", "Not yet. Once we start on that climb, I'm not turning round."),)
-TO_COME = ("", "The Headwaters are the next chapter of this journey. The way up isn't open yet.")
 LOG_RECUT = ("", "The little lamp carved in the bark has been cut over in the night, sharp as new.")
 LOG_FOUND = (
     LOG_RECUT,

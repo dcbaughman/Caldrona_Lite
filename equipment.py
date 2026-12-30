@@ -158,6 +158,27 @@ CATALOG = {
         Equipment("ferrymans_knot", "Ferryman's Knot", "accessory", {"strength": 2, "defense": 1, "max_hp": 10},
                   "Nobody has ever got it undone. Immune to Webbed.", icon="goods/rope_coil.png",
                   status_immunities=("webbed",)),
+        # What the last ferryman left, for whoever knew his tune: on the bar off the landing (headwaters.py), and across the river
+        # from the towpath (towpath.py).
+        Equipment("ferrymans_penny", "Ferryman's Penny", "accessory", {"max_mp": 12, "magic": 3, "evasion": 2},
+                  "Worn flat by thumbs. He never once kept a fare from anybody who was cold. Immune to Frozen.",
+                  icon="accessories/ferrymans_penny.png", status_immunities=("frozen",)),
+        Equipment("ferrymans_oilskin", "Ferryman's Oilskin", "armor", {"defense": 7, "magic_defense": 5, "evasion": 2},
+                  "Forty years of weather have gone into it, and none has come through.", icon="armor/ferrymans_oilskin.png"),
+        # What came to the Glasshouse for people who had left it (glasshouse.py). The porter sells it, a little shyly.
+        Equipment("glassblowers_apron", "Glassblower's Apron", "armor", {"defense": 5, "magic_defense": 2, "strength": 1},
+                  "Somebody has kept a biscuit in the pocket. Halves fire.", icon="armor/glassblowers_apron.png", fire_resistance=50),
+        Equipment("chapter_robe", "Chapter Robe", "armor", {"defense": 5, "magic_defense": 6, "magic": 2},
+                  "Pale wool, and a gold hem. Worn once a year, to put things off in.", icon="armor/chapter_robe.png"),
+        Equipment("lamp_road_coat", "Lamp-Road Coat", "armor", {"defense": 8, "magic_defense": 3},
+                  "Lined twice, for whoever's turn it was to go up and see to the lamps.", icon="armor/lamp_road_coat.png"),
+        Equipment("answering_bead", "Answering Bead", "accessory", {"magic_defense": 4, "max_mp": 8},
+                  "The flame in it leans toward whoever is talking. Immune to Silence.", icon="accessories/answering_bead.png",
+                  status_immunities=("silence",)),
+        # Hung on the last of the watch's lamps, for whoever lit it (lamp_road.py).
+        Equipment("watch_badge", "Watch Badge", "accessory", {"defense": 3, "accuracy": 3, "max_hp": 14},
+                  "THE WATCH. ONE OF EIGHT. Whoever had it last polished the back as well. Immune to Darkness.", icon="accessories/watch_badge.png",
+                  status_immunities=("darkness",)),
         # Found on the Drovers' Road.
         Equipment("couriers_spurs", "Courier's Spurs", "accessory", {"agility": 3, "evasion": 2},
                   "Brass, and blunt as a spoon. No courier ever used them on a bird.", icon="accessories/couriers_spurs.png"),

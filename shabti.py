@@ -110,7 +110,11 @@ class Soldier:
         a._update_world(force=True)
         cx, cy = a.world_camera
         draw_item_slot(a.canvas, (a.x - cx) * s, (a.y - cy) * s - LIFT, a.game_menu._supply_photo(NAME), HELD, size=52)
-        a._play_sfx(a.windehus.gates.turn_sound, volume=.6)
+        play = getattr(a, "_play_ui_sfx", None)
+        if play is not None:
+            play("relic-found", volume=.7)
+        else:
+            a._play_sfx(a.windehus.gates.turn_sound, volume=.6)
         self._say((("", f"Received the {NAME}. It's with the Story items."),), self._put_away)
 
     def _put_away(self):

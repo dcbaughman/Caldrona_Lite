@@ -2,6 +2,7 @@
 tomb_map.py; seal.py is the puzzle at each door.
 
 What happens, in the order the map lets it:
+    the mourners' room, and the keepers' door: keepers_door.py
     the porch          Temur knows teaching stones when he sees them: a rubbing of each teaches a glyph
     the porch seal     over it, who lies here. Set the sockets to match and it parts down its seam
     the gallery        the keepers' niches (Odra's says what she said at the end), the great mural,
@@ -13,8 +14,8 @@ What happens, in the order the map lets it:
     the vault seal     Odra's words
     odra's vault       her testament. From here, the way on is upriver after the Dregs
 
-Progress is app.cave_story["tomb"]. The party counts as in town in here, like the towpath below it,
-so nothing attacks it.
+Progress is app.cave_story["tomb"]. The party counts as in town in here, like the towpath below it.
+What the keepers left on guard walks everywhere past the door.
 """
 import time
 
@@ -23,6 +24,7 @@ from consumables import item_gain_text
 from dialogue import DialogueLine
 from loot import loot_name
 from item_slots import hold_up, put_down
+import keepers_door
 import odras_flute
 import river_key
 from seal import SealPuzzle
@@ -53,15 +55,15 @@ class Tomb(Underground):
     def __init__(self, app, assets, scale):
         self.lamp_images = None
         super().__init__(app, assets / "tomb", scale, self._lamps, size=(M.WIDTH, M.HEIGHT), floor=M.floor(),
-                         strips=(), lamps=M.LAMPS)
+                         strips=(), lamps=(*M.LAMPS, *M.DOOR_LAMPS))
         self.rumble = assets / "audio" / "selvar-rumble.wav"
         self.items = {}
         self.opening = None            # [seal key, when it started, frame shown]
         self.awakening = None          # [when started, frame shown] while Odra's sarcophagus splits open
         self.boss_pending = False
         self.boss_just_beaten = False
-        self.camera = None             # the tomb's scenes never move the view
         self.puzzle = None
+        self.door = keepers_door.KeepersDoor(self)
 
     def _lamps(self):
         if self.lamp_images is None:
@@ -72,10 +74,14 @@ class Tomb(Underground):
     @property
     def progress(self):
         """What the party has done here. Read this freely; change it through record()."""
-        return self.app.cave_story.get("tomb") or M.fresh_progress()
+        progress = self.app.cave_story.get("tomb") or M.fresh_progress()
+        if any(flag not in progress for flag in M.DOOR_FLAGS):      # from before the mourners' room was built
+            progress.update(M.upgraded(progress))
+        return progress
 
     def record(self, *flags, **found):
         progress = self.app.cave_story.setdefault("tomb", M.fresh_progress())
+        progress.update(M.upgraded(progress))
         for flag in flags:
             progress[flag] = True
         for key, value in found.items():
@@ -92,7 +98,7 @@ class Tomb(Underground):
 
     def walkable(self, px, py):
         tile = int(px // TILE), int(py // TILE)
-        if tile not in self.floor:
+        if tile not in self.floor or self.door.blocks(tile):
             return False
         key = SEAL_AT.get(tile)
         return key is None or self.is_open(key)
@@ -106,6 +112,8 @@ class Tomb(Underground):
             return upriver_objective(self.app.cave_story)
         if self.is_open("vault"):
             return "Find the first keeper"
+        if not self.door.awake():
+            return "Feel your way up the hall" if self.app._world_tile()[1] < M.DOOR[1] else "Go in by the keepers' door"
         return f"Open the keepers' seals ({len(p['seals'])} of {len(M.SEALS)})"
 
     def with_temur(self):
@@ -113,14 +121,18 @@ class Tomb(Underground):
 
     # --- coming and going ------------------------------------------------------------------------------
     def enter(self):
+        """Up the stair from the towpath, into the mourners' room."""
+        self.door.before()
         self.arrive(*M.ARRIVAL, "up")
-        if not self.progress["entered"]:
-            self.record("entered")
-            self.say(("", "Past the door the stair climbs on, cut through the bluff. Cold air, and old dust."),
-                     ("", "At the top, a hall of pale stone. Blue flames burn in cups along the walls."),
-                     ("Temur", "Keepers' lamps. My father said they'd burn a hundred years on a thimble of oil."),
-                     ("Retri", "Someone's been keeping them, then."),
-                     ("Temur", "Or nobody's touched them since. Look at the dust."))
+        self.door.after()
+
+    def arrive(self, x, y, direction):
+        if not self.door.awake() and y < M.DOOR[1]:             # past the door already: picked up there, or up from the city
+            self.record("woken")
+        super().arrive(x, y, direction)
+
+    def on_step(self, tile):
+        return self.door.on_step(tile)
 
     def exit_at(self, tile):
         return tile in M.WAY_OUT or tile in RIVER_FACE and self.river_open
@@ -142,10 +154,13 @@ class Tomb(Underground):
     def after_battle(self):
         if self.boss_just_beaten:
             self.boss_just_beaten = False
+            shut = self.door.shut()
+            self.door.open_up()
             self.sync()
             self.app._update_world()
             self.say(("", "The split stone settles back into stillness. Odra's little blue lamp burns softly on."),
                      ("Temur", "It was guarding her—or whatever was left awake inside it."),
+                     *((keepers_door.HE_IS_DOWN,) if shut else ()),
                      *odras_flute.FOUND, then=self._take_flute)
 
     def _take_flute(self):
@@ -193,6 +208,7 @@ class Tomb(Underground):
         yield (y + 1) * TILE, keep("tablet", self.scaled("tablet"), (x + 1) * TILE, (y + 1) * TILE)
         for (x, y), (key, _) in M.CHESTS.items():
             yield (y + 1) * TILE, keep(("chest", key), "", (x + .5) * TILE, (y + 1) * TILE)
+        yield from self.door.stand()
         x, y = M.SHRINE
         item = keep("shrine", a.save_sphere_frames[0], (x + .5) * TILE, (y + 1) * TILE)
         a.canvas.addtag_withtag("save_sphere", item)
@@ -208,7 +224,19 @@ class Tomb(Underground):
         x, y = M.RIVER_DOOR[0]
         item = self.items[("seal", "river")] = self._image("", x * TILE, (y - 2) * TILE)
         c.tag_lower(item, self.standing[0][1])
+        self.door.place()
         self.sync()
+
+    def render(self, camera):
+        self.door.render(camera)
+        super().render(camera)
+
+    def _cover(self):
+        self.door.cover()
+
+    def animate(self, now):
+        super().animate(now)
+        self.door.animate(now)
 
     def sync(self):
         """Make everything that changes look the way the story says it should."""
@@ -229,23 +257,25 @@ class Tomb(Underground):
         c.itemconfigure(self.items[("seal", "river")], image=self.scaled("seal-river-4") if self.river_open else "")
         if "sarcophagus" in self.items and not self.awakening:
             c.itemconfigure(self.items["sarcophagus"], image=self.scaled("sarcophagus"))
+        self.door.sync()
 
     def leave(self):
         super().leave()
         self.app.canvas.delete(WAKE_FX_TAG)
+        self.app.dialogue_actors.pop("fenn", None)
         self.items.clear()
+        self.door.clear()
         self.opening = None
         self.awakening = None
 
     # --- talk ---------------------------------------------------------------------------------------------
     def say(self, *lines, then=None):
-        """Show (speaker, text) lines. Temur's are left out while Temur is elsewhere."""
+        """Show (speaker, text) lines, without those of anybody who is elsewhere."""
         a = self.app
         a.keys.clear()
         a.held_direction = None
         a.canvas.itemconfigure(a.interaction_hint, state="hidden")
-        a.dialogue.show([DialogueLine(*line) for line in lines if line[0] != "Temur" or self.with_temur()],
-                        on_complete=then)
+        a.dialogue.show([DialogueLine(*line) for line in keepers_door.spoken(self, lines)], on_complete=then)
 
     def _first(self, name):
         """True the first time something is read, and remembers it."""
@@ -255,8 +285,10 @@ class Tomb(Underground):
 
     # --- what the party can press ---------------------------------------------------------------------------
     def hint(self, tile):
-        if tile == M.SHRINE:
+        if tile in M.SHRINES:
             return "SAVE"
+        if self.door.hint(tile):
+            return self.door.hint(tile)
         if tile in STONE_AT:
             return "READ" if STONE_AT[tile] in self.progress["words"] else "RUB"
         if tile in SEAL_AT and not self.is_open(SEAL_AT[tile]):
@@ -273,8 +305,10 @@ class Tomb(Underground):
     def interact(self):
         """Use whatever the party is facing. True if there was something."""
         a, tile = self.app, self.app._facing_tile()
-        if tile == M.SHRINE:
+        if tile in M.SHRINES:
             a._open_save_slots("save")
+        elif self.door.interact(tile):
+            pass
         elif tile in STONE_AT:
             self._rub(STONE_AT[tile])
         elif tile in SEAL_AT and not self.is_open(SEAL_AT[tile]):
@@ -356,7 +390,20 @@ class Tomb(Underground):
         a._update_shalehorn_shake(a.shalehorn_shake_started)
         a._play_sfx(self.rumble, volume=.6)
 
+    # What the door is asking them (Caldrona_Lite's level_choice).
+    choice = property(lambda self: self.door.choice)
+
+    def select(self, choice):
+        self.door.select(choice)
+
+    def choose(self):
+        self.door.choose()
+
+    def decline(self):
+        self.door.decline()
+
     def hurry_scene(self):
+        self.door.hurry_scene()
         if self.opening:
             self.opening[1] -= OPEN_SECONDS + 1     # and a little more, past any rounding
         if self.awakening:
@@ -405,6 +452,9 @@ class Tomb(Underground):
 
     def update_scene(self, now):
         self.animate(now)
+        if self.door.reel is not None:
+            self.door.update_scene(now)
+            return
         if self.awakening:
             self._update_awakening(now)
             return
@@ -496,7 +546,8 @@ class Tomb(Underground):
                       ("Retri", "Then we find the stone before it wakes up. The Dregs went upriver. So do we.")]
         if not self.app.cave_story.get(PALLBEARER_FLAG):
             lines += [("", "Under Odra's words, something shifts. Stone grinds on stone."),
-                      ("Temur", "Wait—that's not the river door.")]
+                      ("Temur", "Wait—that's not the river door."),
+                      *((("Retri", "No. It's got four feet. Temur, I think you two have met."),) if self.progress["walked"] and self.with_temur() else ())]
             self.say(*lines, then=self._wake_pallbearer)
         else:
             self.say(*lines, then=self.app._update_world)

@@ -24,6 +24,7 @@ import time
 import tkinter as tk
 
 from classes import current_job
+import foot_tracks
 from field_actors import SPRITE_SCALE as PERSON, STEP_SECONDS
 from party_walk import DIRECTIONS
 import roost
@@ -189,7 +190,9 @@ class Riding:
         self.odd = False                # every other tile of a ride is one nothing notices
         self.loose = []                 # the birds in sight with nobody on them
         self.items = []                 # and what they are drawn with
-        self.dust = []                  # [x, y, when] in map px
+        self.dust = []                  # world px, time, material, variation, direction
+        self.contacts = foot_tracks.Contacts()
+        self.print_number = 0
         self.kicked = None              # the last step that threw some up
         self.shown = None
         self.coming = None              # a Change, while they get up or down
@@ -396,6 +399,8 @@ class Riding:
     def arrived(self):
         """Somewhere else altogether: nobody's tracks lead there."""
         self.dust.clear()
+        self.kicked = None
+        self.app.canvas.delete("ride_dust")
         self.loose, self.coming = [], None
         self.run = 0
 
@@ -423,6 +428,9 @@ class Riding:
             self.step_down()
             a._update_world()
         elif self.up and a.field_step is None and a.screen == "game" and not a.game_menu.active:
+            if self.run >= 2:
+                self.run = 0
+                self._burst(a.x, a.y, now, a.direction, braking=True)
             shown = [frame_at(now + place * .31) for place in range(len(a._field_party()))]
             if shown != self.shown or self.dust:
                 self.shown = shown
@@ -482,7 +490,31 @@ class Riding:
 
     def _land(self, x, y, now):
         """A puff on either side of somebody getting up or down."""
-        self.dust += [[x - 9, y + 6, now], [x + 9, y + 6, now]]
+        self.kick(x, y, now, "left")
+        self.kick(x, y, now, "right", audible=False)
+
+    def kick(self, x, y, now, way, audible=True):
+        kind = foot_tracks.surface(self.app, x, y)
+        if kind:
+            self.scatter(x, y + 6, now, kind, way)
+            if audible:
+                self.contacts.play(self.app, kind, now)
+
+    def _burst(self, x, y, now, way, braking=False):
+        """Push off behind the feet, skid ahead when coming to rest."""
+        kind = foot_tracks.surface(self.app, x, y)
+        if kind not in ('dirt', 'grass', 'straw'):
+            return
+        dx, dy = DIRECTIONS[way]
+        if braking:
+            way = {'down': 'up', 'up': 'down', 'left': 'right', 'right': 'left'}[way]
+        for side in (-4, 4):
+            self.scatter(x - side*dy, y + 6 + side*dx, now, kind, way)
+
+    def scatter(self, x, y, now, kind="dirt", way="down"):
+        """Also used for scripted impacts, which throw dirt regardless of terrain."""
+        self.print_number += 1
+        self.dust.append((x, y, now, kind, self.print_number, *DIRECTIONS[way]))
 
     # --- drawing ---------------------------------------------------------------------------------------------------------------
     def look(self, place, person, spot, now, moving=False):
@@ -505,9 +537,11 @@ class Riding:
         there = roost.rideable(a)
         if a.field_step is not None and a.field_step is not self.kicked and self.mounted():
             self.kicked = a.field_step
-            for (x, y), (nx, ny, _) in zip(a.field_step.start, a.party_trail.positions):
-                if (x, y) != (nx, ny):
-                    self.dust.append([x, y + 6, now])
+            for place, ((x, y), (nx, ny, way)) in enumerate(zip(a.field_step.start, a.party_trail.positions)):
+                if abs(nx - x) + abs(ny - y) == TILE:
+                    self.kick(x, y, now, way, audible=place == 0)
+                    if place == 0 and self.run == 1:
+                        self._burst(x, y, now, way)
         shown = 0
         for bird in list(self.loose) if there else ():
             x, y, way = bird.at(now)
@@ -518,9 +552,9 @@ class Riding:
                 continue
             if not near or now < bird.began:
                 continue
-            if running and now - bird.kicked > .07:
+            if running and now - bird.kicked >= BEAT:
                 bird.kicked = now
-                self.dust.append([x, y + 6, now])
+                self.kick(x, y, now, way)
             if shown == len(self.items):
                 self.items.append(c.create_image(0, 0, tags=("world_party", "roost_bird")))
             item, shown = self.items[shown], shown + 1
@@ -540,18 +574,7 @@ class Riding:
 
     def _draw_dust(self, camera, now):
         """What their feet throw up behind them, blown away in a third of a second."""
-        c = self.app.canvas
-        c.delete("ride_dust")
-        self.dust = [puff for puff in self.dust if now - puff[2] < .34][-24:]
-        for n, (px, py, when) in enumerate(self.dust):
-            age = max(0.0, (now - when) / .34)
-            x, y = (px - camera[0]) * 3, (py - camera[1]) * 3 - age * 14 + (n % 2) * 6
-            wide, tall = round(5 - 3 * age) * 3, round(3 - 2 * age) * 3
-            for dx, dy, ink in ((0, 0, "#a5835a"), (-3, -3, "#bf9d70")):
-                c.create_rectangle(x + dx - wide / 2, y + dy - tall / 2, x + dx + wide / 2, y + dy + tall / 2, fill=ink,
-                                   outline="", tags=("ride_dust", "world_party"))
-        if self.dust:
-            c.tag_lower("ride_dust", self.app.player_item)
+        foot_tracks.draw_scuffs(self.app, self.dust, camera, now, 3, "ride_dust")
 
 
 def frame_at(now):

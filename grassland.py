@@ -11,7 +11,7 @@ import mill_road_map
 from old_city import OLD_CITY_CHESTS
 from river import BLOCKED as DEEP_WATER, RIVER
 from ruins import BLOCKED as RUINS
-from woods import BLOCKED as WOODS_BLOCKED, TRAIL_INSIDE, WEST_INSIDE, WOODS
+from woods import BLOCKED as WOODS_BLOCKED, FIELD_SIZE, TRAIL_INSIDE, WEST_INSIDE, WOODS
 
 
 ENTRANCE = (32, 2)
@@ -30,7 +30,7 @@ CHOICES = ("Open the gate", "I'll prepare first")
 
 
 class GrasslandInstance:
-    width, height = 64, 40
+    width, height = FIELD_SIZE
     spawn = (32.5 * 16, 3.5 * 16)
 
     def __init__(self):

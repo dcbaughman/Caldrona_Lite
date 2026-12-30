@@ -19,7 +19,7 @@ import test_battle_ui
 from test_river import reach
 from woods import BLOCKED, TRAIL_EAST, TRAIL_FENCE, TRAIL_INSIDE, TRAIL, TRAIL_UNDER_TREES, WAYSTONE, WOODS, WOODS_MAP
 
-W, H = 64, 40
+W, H = 64, 52
 TILE = 16
 CLIFFS = 3                      # the rows of cliff along the top of the field
 SEEN = BLOCKED | DEEP_WATER | FENCE | RIDGE | ruins.BLOCKED | set(OLD_CITY_CHESTS) | {KORWARD, GATE}
@@ -58,6 +58,27 @@ class WoodsMapTests(unittest.TestCase):
         for y in range(CLIFFS, H):
             self.assertIn((0, y), WOODS | RIVER | woods.WEST_UNDER_TREES)
             self.assertIn((W - 1, y), WOODS | TRAIL_UNDER_TREES)
+
+    def test_east_fence_runs_from_cliff_to_corner_with_a_clear_verge(self):
+        x, gate = TRAIL_FENCE
+        self.assertEqual(woods.STOCKADE_ORIGIN[1], CLIFFS)
+        floor = GrasslandInstance().floor
+        rail = pygame.image.load(str(prepare_woods.OUT / "trail-stockade.png"))
+        left = (x - woods.STOCKADE_ORIGIN[0]) * TILE
+        for y in range(CLIFFS, woods.BROKEN_RAIL[1]):
+            self.assertIn((x-1, y), floor)
+            if y != gate:
+                self.assertIn((x, y), WOODS)
+                band = rail.subsurface(left, (y-CLIFFS)*TILE, TILE, TILE)
+                self.assertTrue(band.get_bounding_rect().height, y)
+
+    def test_south_meadow_is_open_on_the_east_bank_only(self):
+        floor = GrasslandInstance().floor
+        self.assertEqual(woods.BROKEN_RAIL, (54, 46))
+        self.assertTrue({(x, y) for y in range(33, 42) for x in range(41, 55)} <= floor)
+        for y in range(35, H):
+            west = min(x for x, row in RIVER if row == y)
+            self.assertTrue(all((x, y) in WOODS for x in range(west)))
 
     def test_the_woods_leave_no_dead_end_pockets(self):
         floor = GrasslandInstance().floor
@@ -246,6 +267,35 @@ class WoodsWorldTests(unittest.TestCase):
         self.assertIn("fence", line)
         self.assertIn("windehus", line)                              # and which way to go instead
         self.assertEqual(self.said("up"), "")                        # only when facing the fence
+
+    def test_broken_rail_is_out_of_sight_at_the_gate_but_reachable_on_foot(self):
+        a = self.a
+        x, y = woods.BROKEN_RAIL
+        self.place(TRAIL_FENCE[0] - 1, TRAIL_FENCE[1], "right")
+        self.assertGreaterEqual(y*TILE, a.world_camera[1] + Caldrona_Lite.VIEW_H)
+        self.assertEqual(a._world_tile()[0], x)
+        for row in range(TRAIL_FENCE[1]+1, y):
+            self.step("down")
+            self.assertEqual(a._world_tile(), (x, row))
+        self.assertEqual(a._facing_tile(), woods.BROKEN_RAIL)
+        self.assertLess((y+1)*TILE, a.world_camera[1] + Caldrona_Lite.VIEW_H)
+        self.step("down")
+        self.assertEqual(a._world_tile(), (x, y-1))
+        self.assertFalse(a.sentry.open)
+
+    def test_walk_from_the_avenue_through_the_court_and_reload_beside_the_rail(self):
+        self.place(31, 33)
+        x, y = woods.BROKEN_RAIL
+        for _ in range(4):
+            self.step("down")
+        for _ in range(x - 31):
+            self.step("right")
+        self.assertEqual(self.a._world_tile(), (x, 37))
+        for _ in range(38, y):
+            self.step("down")
+        self.assertEqual(self.a._world_tile(), (x, y - 1))
+        self.a._load_journey(capture(self.a))
+        self.assertEqual(self.a._world_tile(), (x, y - 1))
 
     def test_the_waystone_points_the_way(self):
         x, y = WAYSTONE

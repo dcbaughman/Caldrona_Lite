@@ -6,6 +6,7 @@ prepare_river.py. Everything in the river stands on its own tiles, which nobody 
 bridge, so the whole of it lies flat under the party.
 """
 import tkinter as tk
+from woods import FIELD_SIZE
 
 TILE = 16
 SCREEN = (320, 180)
@@ -18,7 +19,8 @@ STRIP_ROWS = 3
 COURSE = {**{y: (9, 11) for y in range(3, 10)}, 10: (9, 12), **{y: (10, 12) for y in range(11, 21)},
           21: (9, 12), **{y: (9, 11) for y in range(22, 25)}, 25: (9, 12), 26: (10, 12), 27: (10, 13),
           28: (10, 15), 29: (11, 18), 30: (12, 21), 31: (14, 24), 32: (17, 26), 33: (20, 27),
-          34: (23, 28), **{y: (25, 28) for y in range(35, 40)}}
+          34: (23, 28), **{y: (25, 28) for y in range(35, 40)},
+          40: (24, 28), 41: (23, 27), 42: (22, 26), **{y: (22, 25) for y in range(43, FIELD_SIZE[1])}}
 RIVER = {(x, y) for y, (first, last) in COURSE.items() for x in range(first, last + 1)}
 FALLS = {(x, y) for x in range(9, 12) for y in range(3)}
 BRIDGE = {(x, 18) for x in range(10, 13)}
@@ -29,6 +31,9 @@ PIECES = (
     ("rock-0-", 10 * TILE - 4, 6 * TILE), ("rock-1-", 11 * TILE - 4, 14 * TILE),
     ("rock-0-", 10 * TILE - 4, 23 * TILE), ("rock-1-", 15 * TILE - 4, 30 * TILE),
     ("rock-0-", 27 * TILE - 4, 36 * TILE),
+    ("rock-1-", 25 * TILE - 4, 42 * TILE),
+    ("lily-0", 27 * TILE + 2, 39 * TILE),
+    ("reeds-0", 22 * TILE + 4, 43 * TILE + 8),
     ("lily-1", 10 * TILE + 4, 12 * TILE), ("lily-0", 11 * TILE - 2, 25 * TILE),
     ("lily-1", 13 * TILE, 29 * TILE), ("lily-0", 21 * TILE, 32 * TILE), ("lily-1", 26 * TILE, 34 * TILE),
     ("reeds-0", 9 * TILE + 5, 7 * TILE + 8), ("reeds-1", 12 * TILE - 6, 14 * TILE + 8),
@@ -41,7 +46,8 @@ PIECES = (
 
 def _wet(tile):
     # The river comes in under the falls and runs on past the south edge.
-    return tile in RIVER or tile in FALLS or (tile[0], 39) in RIVER and tile[1] > 39
+    last = FIELD_SIZE[1] - 1
+    return tile in RIVER or tile in FALLS or (tile[0], last) in RIVER and tile[1] > last
 
 
 def water_mask(x, y):
@@ -53,8 +59,8 @@ def water_mask(x, y):
 def strips():
     """The river cut into short bands of rows: (left, top, right, bottom) in tiles."""
     tiles = RIVER | FALLS
-    for top in range(0, 40, STRIP_ROWS):
-        bottom = min(top + STRIP_ROWS, 40)
+    for top in range(0, FIELD_SIZE[1], STRIP_ROWS):
+        bottom = min(top + STRIP_ROWS, FIELD_SIZE[1])
         columns = [x for x, y in tiles if top <= y < bottom]
         yield min(columns), top, max(columns) + 1, bottom
 

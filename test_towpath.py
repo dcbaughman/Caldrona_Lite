@@ -22,10 +22,11 @@ from save_game import SaveError, capture, validate
 from stats import TEMUR, member
 from test_river import reach
 import traders
-from woods import TRAIL_EAST, TRAIL_FENCE, TRAIL_INSIDE
+from woods import STOCKADE_ORIGIN, TRAIL_EAST, TRAIL_FENCE, TRAIL_INSIDE
 
 TILE = 16
-KNOWN = set("TBb=,<>qkPw~sLGWvMXFeoShfr^DCYjc")
+KNOWN = set("TBb=,<>qkPw~sLGWvMXFeoShfr^DCYjcu")
+HIGH_UP = set("BTHmp=^D")                   # and up on the bluff, round the keepers' ledge
 BESIDE = {(0, 1): "up", (-1, 0): "right", (1, 0): "left", (0, -1): "down"}
 
 
@@ -41,6 +42,23 @@ class TowpathMapTests(unittest.TestCase):
     def test_the_map_is_drawn_in_known_marks(self):
         self.assertTrue(all(len(row) == M.WIDTH for row in M.MAP))
         self.assertLessEqual({m for row in M.MAP for m in row}, KNOWN)
+        self.assertEqual(len(M.HIGH), -M.TOP)
+        self.assertEqual(len({len(row) for row in M.HIGH}), 1)
+        self.assertLessEqual({m for row in M.HIGH for m in row}, HIGH_UP)
+
+    def test_the_tomb_is_set_back_up_its_own_steps_out_of_sight_of_the_road(self):
+        ground, (x, y) = M.floor(), M.STEPS_FOOT
+        road = {t for t in ground if t[1] >= y + 1}
+        ledge = {t for t in ground if t[1] < 0}
+        self.assertTrue(set(M.DOOR_IN) and all(row < -6 for _, row in M.DOOR_IN))
+        self.assertGreaterEqual(min(row for _, row in road) - max(row for _, row in M.DOOR_IN), 12)     # over a screen up from it
+        self.assertNotIn(x, {column for column, _ in M.DOOR_IN})     # and not straight up the steps, either
+        up = {t for t in ground if t[0] in (x, x + 1) and 0 <= t[1] <= y}
+        self.assertEqual({row for _, row in up}, set(range(y + 1)))
+        self.assertFalse(ledge & reach(M.ARRIVAL, ground - up))      # the steps are the party's only way up
+        for spot in (*M.CART, M.CREW_STEPS):                        # Fenn's way isn't theirs, but they can look at both ends of it
+            self.assertNotIn(spot, ground)
+        self.assertTrue(any(t in ground for spot in M.CART for t in ((spot[0] + 1, spot[1]), (spot[0], spot[1] + 1))))
 
     def test_the_whole_way_is_one_piece_from_the_woods_to_the_keepers_door(self):
         ground = M.floor()
@@ -69,7 +87,7 @@ class TowpathMapTests(unittest.TestCase):
 
     def test_the_ways_off_the_map_are_back_west_and_in_at_the_keepers_door(self):
         ground = M.floor()
-        edges = {t for t in ground if t[0] in (0, M.WIDTH - 1) or t[1] in (0, M.HEIGHT - 1)}
+        edges = {t for t in ground if t[0] in (0, M.WIDTH - 1) or t[1] in (M.TOP, M.HEIGHT - 1)}
         self.assertEqual(edges, set())
         self.assertEqual(M.WAY_BACK, (0, M.ARRIVAL[1]))
         self.assertEqual(M.WAY_ON[0], M.WIDTH - 1)                      # and on east, into the Hushwood
@@ -98,15 +116,19 @@ class TowpathLookTests(unittest.TestCase):
     def setUpClass(cls):
         pygame.init()
         cls.ground = pygame.image.load(str(ART / "ground.png"))
+        cls.cut = pygame.image.load(str(ART / "cut.png"))         # what is above it, round the ledge
         cls.water = [pygame.image.load(str(ART / f"water-{f}.png")) for f in range(M.FRAMES)]
 
     def test_the_pictures_are_the_size_of_the_map(self):
         size = (M.WIDTH * TILE, M.HEIGHT * TILE)
         self.assertEqual(self.ground.get_size(), size)
         self.assertTrue(all(frame.get_size() == size for frame in self.water))
+        self.assertEqual(self.cut.get_size(), (len(M.HIGH[0]) * TILE, -M.TOP * TILE))
+        for name in ("keepers-post", "handcart", "hurdle", "clay-lamps"):
+            self.assertTrue((ART / f"{name}.png").exists(), name)
 
     def test_no_water_runs_over_ground_the_party_walks(self):
-        for x, y in M.floor():
+        for x, y in (tile for tile in M.floor() if tile[1] >= 0):
             for frame in self.water:
                 self.assertFalse(any(frame.get_at((x * TILE + u, y * TILE + v))[3]
                                      for u in range(0, TILE, 3) for v in range(0, TILE, 3)), (x, y))
@@ -114,7 +136,8 @@ class TowpathLookTests(unittest.TestCase):
     def test_no_tree_stands_on_ground_the_party_walks(self):
         greens = {colour for pal in (T.PINE, *T.PINES.values(), prepare_towpath.ALDER) for colour in pal}
         for x, y in M.floor():
-            pixels = [self.ground.get_at((x * TILE + u, y * TILE + v))[:3] for u in range(TILE) for v in range(TILE)]
+            picture, left, top = (self.ground, 0, 0) if y >= 0 else (self.cut, M.HIGH_LEFT, M.TOP)
+            pixels = [picture.get_at(((x - left) * TILE + u, (y - top) * TILE + v))[:3] for u in range(TILE) for v in range(TILE)]
             self.assertLess(sum(p in greens for p in pixels), 12, (x, y))
 
     def test_the_river_moves(self):
@@ -261,6 +284,9 @@ class TowpathFieldTests(unittest.TestCase):
         self.assertTrue(guard.open and a.cave_story["east_trail_open"])
         self.assertIn(guard.tile, [post for post, _ in sentry.POSTS])
         self.assertEqual(a.canvas.itemcget(guard.fence, "image"), str(guard.fences["trail-fence-open"]))
+        self.assertEqual(a.canvas.itemcget(guard.wings, "state"), "normal")
+        self.assertEqual(a.canvas.coords(guard.wings), [(p * TILE - c) * guard.scale
+                         for p, c in zip(STOCKADE_ORIGIN, a.world_camera)])
         for tile in TRAIL_INSIDE:
             self.assertTrue(a._can_walk_world((tile[0] + .5) * TILE, (tile[1] + .5) * TILE))
         self.assertFalse(guard.blocks((53, 18)))                # he keeps clear of the trail
@@ -534,6 +560,38 @@ class TowpathFieldTests(unittest.TestCase):
         self.face(min(M.CRANE))
         a._activate()
         self.assertIn("boiler lit", self.read())
+
+    def test_fenn_is_seen_to_have_a_way_up_before_he_is_met_at_the_top_of_it(self):
+        a, east = self.a, self.east
+        self.walk_in()
+        a.cave_story["towpath_cut_marker"] = a.cave_story["towpath_dregs_fled"] = True
+        east.leave()
+        east.enter()
+        self.assertFalse(east.fenn_is_up())
+        self.face(M.CREW_STEPS)
+        a._activate()
+        self.assertTrue(self.read())                             # his steps, behind the bench
+        for x in (M.FENN_UP_FROM - 1, M.FENN_UP_FROM):
+            self.assertFalse(east.fenn_is_up())
+            self.place((x - 1, 5), "right")
+            self.step("right")
+            self.read()
+        self.assertTrue(east.fenn_is_up())                       # gone on ahead, once they are past where they could see him go
+        self.assertNotIn("fenn", a.dialogue_actors)
+        self.place((M.CART[0][0] + 1, M.CART[0][1]), "left")
+        self.assertEqual(east.hint(a._facing_tile()), "INSPECT")
+        a._activate()
+        self.assertTrue(self.read())                             # and there is his cart
+        self.assertEqual(a._world_tile()[1] < 0 and self.town.location(), "The Keepers' Ledge")
+
+    def test_nothing_on_the_road_goes_off_up_on_the_ledge(self):
+        a = self.a
+        self.walk_in()
+        a.cave_story["towpath_cut_marker"] = a.cave_story["towpath_dregs_fled"] = True
+        a.cave_story.pop("freight_tag", None)
+        for x in range(M.COURT[0], M.COURT[2] + 1):
+            self.assertFalse(self.east.on_step((x, M.COURT[3])))
+        self.assertFalse(a.dialogue.active or a.cave_story.get("freight_tag"))
 
     def test_the_way_past_fenn_is_two_tiles_wide(self):
         gone = {M.FENN.tile, *M.BENCH}

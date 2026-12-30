@@ -12,11 +12,11 @@ import tkinter as tk
 from grassland import ENTRANCE, RIDGE, TOWN_ROAD
 from old_city import PAVED
 from river import RIVER
-from woods import BLOCKED as WOODS_BLOCKED, TRACK_WEST, TRAIL
+from woods import BLOCKED as WOODS_BLOCKED, FIELD_SIZE, TRACK_WEST, TRAIL
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 TILE = 16
-FIELD = 64, 40
+FIELD = FIELD_SIZE
 
 
 def _around(tiles, reach=1):

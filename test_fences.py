@@ -34,6 +34,7 @@ class FenceTests(unittest.TestCase):
     def test_the_panel_across_the_old_trail(self):
         self.same(prepare_woods.trail_fence(), ASSETS / "woods" / "trail-fence.png")
         self.same(prepare_woods.trail_fence_open(), ASSETS / "woods" / "trail-fence-open.png")
+        self.same(prepare_woods.trail_stockade(), ASSETS / "woods" / "trail-stockade.png")
 
     def test_the_yard(self):
         spots = json.loads((ASSETS / "town" / "tileset.json").read_text(encoding="utf-8"))

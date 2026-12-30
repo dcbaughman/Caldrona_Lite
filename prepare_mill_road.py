@@ -14,8 +14,8 @@
 
 It is laid square on the fields' north edge, so the meadow, the cut in the cliff and the river all run on from one to the
 other. What it is made of comes from the painters of the places round it: prepare_meadow.py, prepare_mountain.py,
-prepare_woods.py, prepare_river.py, and prepare_drovers.py for the walls and the stair. The animals are the fields' own three
-with other coats on, and are standing in for whatever is drawn for this country later.
+prepare_woods.py, prepare_river.py, and prepare_drovers.py for the walls and the stair. The field cast and Harrow's resting poses
+are painted separately at native map scale by prepare_mill_walkers.
 """
 from concurrent.futures import ProcessPoolExecutor
 from math import asin, cos, exp, hypot, pi, sin
@@ -288,6 +288,8 @@ def paint():
     with ProcessPoolExecutor(3) as pool:
         ground, mountain, woods = (pygame.image.frombytes(data, (W, len(data) // W // 4), "RGBA") for data in pool.map(job, names))
     ground.blit(mountain, (0, 0))
+    from mill_road_landscape import dress
+    dress(ground)
     crop = (0, 0, M.WIDTH * TILE, H)
     for f in range(FRAMES):
         pygame.image.save(river(f).subsurface(crop), str(OUT / f"water-{f}.png"))
@@ -686,6 +688,8 @@ def main(what=""):
             pygame.image.save(picture, str(OUT / f"{name}.png"))
         pygame.image.save(glass_icon(), str(ASSETS / "items" / "accessories" / "lamplighters_glass.png"))
     if what in ("", "foes"):
+        import prepare_mill_walkers
+        prepare_mill_walkers.build()
         animals = foes()
         for name, picture in animals.items():
             pygame.image.save(picture, str(BATTLE / f"{name}.png"))

@@ -35,6 +35,10 @@ import emeric
 import mill_road
 import tomb
 import gates
+import glasshouse
+import lake
+import lamp_road
+import headwaters
 import hushwood
 import roost
 import townsfolk
@@ -235,6 +239,13 @@ class WindehusTown:
         self.tomb = tomb.Tomb(app, assets, scale)
         # And on past the boundary stones at the towpath's end, under the trees: the Hushwood.
         self.hushwood = hushwood.Hushwood(app, assets, scale)
+        # And up past the thorn, beside the river: the Headwaters.
+        self.headwaters = headwaters.Headwaters(app, assets, scale)
+        # And in at the door of the High Order's house, by the top of the falls.
+        self.glasshouse = glasshouse.Glasshouse(app, assets, scale)
+        # And out again by the same door, once they have slept: the lamp road, by night.
+        self.lamp_road = lamp_road.LampRoad(app, assets, scale)
+        self.lake = lake.Lake(app, assets, scale)
         # And under the tomb, by the river door: the sunken city, which comes up again in the fields.
         self.city = city.City(app, assets, scale)
         self.chapel = city.ChapelStair(app, assets, scale)
@@ -271,6 +282,14 @@ class WindehusTown:
             return self.city.location()
         if self.hushwood.inside:
             return self.hushwood.location()
+        if self.headwaters.inside:
+            return self.headwaters.location()
+        if self.glasshouse.inside:
+            return self.glasshouse.location()
+        if self.lamp_road.inside:
+            return self.lamp_road.location()
+        if self.lake.inside:
+            return self.lake.location()
         if self.tomb.inside:
             return self.tomb.location()
         if self.east.inside:
@@ -372,6 +391,8 @@ class WindehusTown:
 
     def _place_miller(self):
         a = self.app
+        if FATHER in lamp_road.M.away(a.cave_story):
+            return
         if not self.miller_faces:
             self.miller_faces = {direction: frames[0] for direction, frames
                                  in a._load_player("Miller").items()}
@@ -540,8 +561,8 @@ class WindehusTown:
     @property
     def underground(self):
         """The level under the town the party is on, or None up in the daylight."""
-        return next((level for level in (self.below, self.deep, self.east, self.tomb, self.hushwood, self.city, self.drovers,
-                                    self.road)
+        return next((level for level in (self.below, self.deep, self.east, self.tomb, self.hushwood, self.headwaters, self.glasshouse, self.lamp_road, self.lake,
+                                    self.city, self.drovers, self.road)
                      if level.inside), None)
 
     def _town_sprite(self, name):
@@ -747,6 +768,14 @@ class WindehusTown:
             return self.city.objective()
         if self.hushwood.inside:
             return self.hushwood.objective()
+        if self.headwaters.inside:
+            return self.headwaters.objective()
+        if self.glasshouse.inside:
+            return self.glasshouse.objective()
+        if self.lamp_road.inside:
+            return self.lamp_road.objective()
+        if self.lake.inside:
+            return self.lake.objective()
         if self.tomb.inside:
             return self.tomb.objective()
         if self.east.inside:
@@ -783,10 +812,18 @@ class WindehusTown:
             return self.drovers.on_step(tile)
         if self.hushwood.inside:
             return self.hushwood.on_step(tile)
+        if self.headwaters.inside:
+            return self.headwaters.on_step(tile)
+        if self.glasshouse.inside:
+            return self.glasshouse.on_step(tile)
+        if self.lamp_road.inside:
+            return self.lamp_road.on_step(tile)
+        if self.lake.inside:
+            return self.lake.on_step(tile)
         if self.city.inside:
             return self.city.on_step(tile)
         if self.tomb.inside:
-            return False
+            return self.tomb.on_step(tile)
         if self.east.inside:
             return self.east.on_step(tile)
         if self.deep.inside:
@@ -942,6 +979,8 @@ class WindehusTown:
         self._place_things()
         a._update_world(force=True)
         a._start_area_music()
+        self.lamp_road.come_home()
+        self.lake.come_home()
 
     def leave(self, tile, direction="down"):
         """Walk back out to the grasslands: down the road from town, or west out of the woods."""
@@ -1043,6 +1082,33 @@ class WindehusTown:
             tile = hushwood.RESUME
         self._go_under(lambda: self.hushwood.arrive(*tile, direction), town=False)
 
+    def resume_headwaters(self, tile, direction):
+        """Set the party down on the climb to the Headwaters, where it saved."""
+        if tile not in headwaters.M.floor(self.headwaters.progress["ferry"]):      # a map that has since changed
+            tile = headwaters.M.RESUME
+        if self.headwaters.night_at(tile):                  # a journey saved out in the yard, before there was a road to go up
+            self.resume_lamp_road(tile, direction)
+            return
+        self._go_under(lambda: self.headwaters.arrive(*tile, direction), town=False)
+
+    def resume_glasshouse(self, tile, direction):
+        """Set the party down in the Glasshouse, where it saved."""
+        if not self.glasshouse.walkable((tile[0] + .5) * TILE, (tile[1] + .5) * TILE):   # a map that has since changed
+            tile = glasshouse.M.ARRIVAL
+        self._go_under(lambda: self.glasshouse.arrive(*tile, direction), town=False)
+
+    def resume_lamp_road(self, tile, direction):
+        """Set the party down on the lamp road, where it saved."""
+        if tile not in lamp_road.M.floor(self.lamp_road.stones_up):               # a map that has since changed
+            tile = lamp_road.M.PORCH
+        self._go_under(lambda: self.lamp_road.arrive(*tile, direction), town=False)
+
+    def resume_lake(self, tile, direction):
+        """Set the party down at the head of the river, where it saved."""
+        if tile not in lake.M.floor(self.lake.progress):    # a map that has since changed
+            tile = lake.M.ARRIVAL
+        self._go_under(lambda: self.lake.arrive(*tile, direction), town=False)
+
     def resume_below(self, tile, direction):
         """Set the party down in the Old Waterway, where it saved."""
         if tile not in self.deep.floor or self.deep.blocked(tile):       # a map that has since changed
@@ -1065,7 +1131,38 @@ class WindehusTown:
             return
         if self.hushwood.inside:
             self.hushwood.leave()
+            if door in hushwood.WAY_UP:                      # on up beside the river
+                self._go_under(lambda: self.headwaters.enter(door[1] - hushwood.WAY_UP[0][1]), town=False)
+                return
             self._go_under(lambda: self.east.arrive(*towpath.FROM_HUSHWOOD, "left"), town=False)
+            return
+        if self.lake.inside:                                # down the last stair
+            self.lake.leave()
+            self._go_under(lambda: self.lamp_road.come_back_down(door[0]), town=False)
+            return
+        if self.lamp_road.inside and door in lamp_road.M.LAST_STAIR:
+            self.lamp_road.leave()
+            self._go_under(lambda: self.lake.arrive(door[0], lake.M.ARRIVAL[1], "up"), town=False)
+            return
+        if self.lamp_road.inside:                           # back over the river, and down the falls
+            self.lamp_road.leave()
+            self._go_under(lambda: self.headwaters.arrive(door[0] - 1, door[1], "left"), town=False)
+            self.lamp_road.come_down()
+            return
+        if self.glasshouse.inside:                          # out onto its steps
+            slept = self.glasshouse.progress["slept"]
+            self.glasshouse.leave()
+            x, y = min(headwaters.M.DOORS)
+            half = door[0] - min(glasshouse.M.WAY_OUT)[0]
+            if slept:                                       # and it is the middle of the night
+                self._go_under(lambda: self.lamp_road.enter(half), town=False)
+                return
+            self._go_under(lambda: self.headwaters.arrive(x + half, y + 1, "down"), town=False)
+            return
+        if self.headwaters.inside:
+            self.headwaters.leave()
+            x, y = hushwood.WAY_UP[0]
+            self._go_under(lambda: self.hushwood.arrive(x - 2, door[1] - min(y for _, y in headwaters.M.TO_WOOD) + y, "left"), town=False)
             return
         if self.city.inside:
             if self.city.through(door):                      # only in or out of one of its houses
@@ -1079,6 +1176,7 @@ class WindehusTown:
                 self._go_under(lambda: self.tomb.arrive(*tomb.M.RIVER_DOOR[half], "down"), town=False)
             return
         if self.tomb.inside:
+            self.tomb.door.goodbye()
             self.tomb.leave()
             if door in tomb.RIVER_FACE:
                 self._go_under(lambda: self.city.enter(door[0] - tomb.M.RIVER_DOOR[0][0]), town=False)
@@ -1094,6 +1192,8 @@ class WindehusTown:
                 self._go_under(self.hushwood.enter, town=False)
                 return
             self.leave(TRAIL_INSIDE[0], "left")              # in the fence's gap, Temur a step behind
+            self.lamp_road.come_home()
+            self.lake.come_home()
             return
         if self.deep.inside:
             self.deep.leave()

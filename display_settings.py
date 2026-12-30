@@ -237,6 +237,11 @@ class ScaledCanvas(tk.Canvas):
         self._grid.add(str(source))
         return source
 
+    def at_size(self, source: tk.PhotoImage) -> tk.PhotoImage:
+        """Say that this picture was made at the window's own size, and is to be shown as it is (till forget_image)."""
+        self._images[str(source)] = source
+        return source
+
     def _image(self, source: tk.PhotoImage) -> tk.PhotoImage:
         if self.scale_units == 12:
             return source

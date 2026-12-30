@@ -20,7 +20,7 @@ import test_battle_ui
 from test_river import reach
 from woods import BLOCKED as WOODS_BLOCKED, TRAIL, WOODS
 
-W, H = 64, 40
+W, H = GrasslandInstance.width, GrasslandInstance.height
 TILE = 16
 
 
@@ -41,7 +41,10 @@ class OldCityMapTests(unittest.TestCase):
         road_side = {(x, y + 1) for x, y in ROAD}
         self.assertTrue(FLAGSTONES & road_side)
         avenue = {t for t in FLAGSTONES if t[0] in range(29, 33)}
-        self.assertEqual({y for _, y in avenue}, set(range(19, 34)))
+        self.assertEqual({y for _, y in avenue}, set(range(19, 42)))
+        court = {(x, y) for x in range(33, 41) for y in range(35, 42)}
+        self.assertTrue(ruins.BLOCKED & court)
+        self.assertTrue(FLAGSTONES & court)
         self.assertTrue(any((x, y + 1) in WOODS for x, y in PAVED))      # right up to the tree line
 
     def test_the_chapel_floor_is_marble_under_its_ruins(self):

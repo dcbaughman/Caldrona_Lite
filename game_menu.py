@@ -114,6 +114,7 @@ class GameMenu:
         self.ability_index = 0
         self.feedback = ""
         self.glint = SlotGlint(canvas)
+        self.play_sfx = lambda name: None
         self._icons = {}
         self._slot_box = None
         self._slot_boxes = []
@@ -132,27 +133,34 @@ class GameMenu:
         self.detail = None
         self.held_direction = None
         self.repeat_at = 0.0
+        self.play_sfx("ui-menu-open")
         self.draw()
 
     def close(self) -> None:
+        was_active = self.active
         self.glint.stop()
         self.canvas.delete(self.TAG)
         self.active = False
         self.detail = None
         self.held_direction = None
+        if was_active:
+            self.play_sfx("ui-menu-close")
 
     def back(self) -> None:
         if self.detail == 2 and self.equip_focus == "items":
             self.equip_focus = "category"
             self.feedback = ""
+            self.play_sfx("ui-cancel")
             self.draw()
             return
         if self.detail == 0 and self.item_targeting:
             self.item_targeting = False
+            self.play_sfx("ui-cancel")
             self.draw()
             return
         if self.detail is not None:
             self.detail = None
+            self.play_sfx("ui-cancel")
             self.draw()
         else:
             self.close()
@@ -161,10 +169,13 @@ class GameMenu:
         if not self.active:
             return None
         if self.detail is None and self.selection == 1:
+            self.play_sfx("ui-confirm")
             return "tome"
         if self.detail is None and self.selection == 8:
+            self.play_sfx("ui-confirm")
             return "sync"
         if self.detail is None and self.selection == TABULAE_ROW:
+            self.play_sfx("ui-confirm")
             return "tabulae"
         if self.detail == 2:
             self._equip_activate()
@@ -172,6 +183,7 @@ class GameMenu:
             return None
         if self.detail == CONFIGURATION_PAGE:
             self.feedback = self.toggle_random_encounters()
+            self.play_sfx("ui-confirm")
             self.draw()
             return None
         if self._roster_page():
@@ -182,6 +194,7 @@ class GameMenu:
             self.back()
             return None
         if self.selection == len(self.OPTIONS) - 1:
+            self.play_sfx("ui-confirm")
             return "title"
         self.member_index = 0
         self.item_index = 0
@@ -197,6 +210,7 @@ class GameMenu:
         self.detail = self.selection
         if self.detail == CRESCENDO_PAGE:
             self._change_crescendo_member(0)
+        self.play_sfx("ui-confirm")
         self.draw()
         return None
 
@@ -227,38 +241,48 @@ class GameMenu:
             move = choices[self.crescendo_index]
             if not is_unlocked(member, move):
                 self.feedback = f"Locked: {unlock_text(member, move)}."
+                self.play_sfx("ui-denied")
                 return
             member["crescendo_choice"] = move.id
             self.feedback = f"{move.name} equipped."
+            self.play_sfx("ui-confirm")
             return
         if self.detail == 0:
             entries = self._item_entries()
             if self.item_tab == "story":
                 if entries and self.use_story(entries[self.item_index][0]):
+                    self.play_sfx("ui-confirm")
                     return
                 self.feedback = ("The story takes care of these. They're used where they're needed." if entries else
                                  "Nothing to keep track of yet.")
+                self.play_sfx("ui-denied")
                 return
             if self.item_tab == "loot":
                 if not entries:
                     self.feedback = "No loot collected yet."
+                    self.play_sfx("ui-denied")
                 else:
                     name, _count = entries[self.item_index]
                     self.feedback = loot_inspect(name)
+                    self.play_sfx("ui-confirm")
                 return
             if self.item_tab == "keys":
                 if not entries:
                     self.feedback = "No key items yet."
+                    self.play_sfx("ui-denied")
                 else:
                     name, _count = entries[self.item_index]
                     self.feedback = f"{name}: used on the den gate, not from this list."
+                    self.play_sfx("ui-denied")
                 return
             items = [name for name, _count in entries]
             if not items:
                 self.feedback = "Your pack is empty."
+                self.play_sfx("ui-denied")
             elif not self.item_targeting:
                 self.item_targeting = True
                 self.feedback = "Choose a party member."
+                self.play_sfx("ui-confirm")
             else:
                 name = items[self.item_index]
                 self.feedback = self.use_item(name, member)
@@ -272,13 +296,16 @@ class GameMenu:
         if member in active:
             if not any(p is not member and p["hp"] > 0 for p in active):
                 self.feedback = "Somebody still standing has to fight."
+                self.play_sfx("ui-denied")
                 return
             member["active"] = False
         elif len(active) >= FIGHTERS:
             self.feedback = "Three fight at a time. Rest somebody first."
+            self.play_sfx("ui-denied")
             return
         else:
             member["active"] = True
+        self.play_sfx("ui-confirm")
         self.formation_changed()
 
     def _choose_field_leader(self):
@@ -353,6 +380,7 @@ class GameMenu:
                 self.feedback = ""
             else:
                 self.selection = (self.selection + step) % len(self.OPTIONS)
+            self.play_sfx("ui-move")
             self.draw()
             self.repeat_at = now + (0.09 if self.repeating else 0.24)
             self.repeating = True
@@ -490,12 +518,17 @@ class GameMenu:
             self.equip_focus = "items"
             self._equip_select_current()
             self.feedback = ""
+            self.play_sfx("ui-confirm")
             return
         self.equip_index = min(self.equip_index, len(entries)-1)
-        changed, self.feedback = equip(member, SLOTS[self.equip_slot], entries[self.equip_index],
+        chosen = entries[self.equip_index]
+        changed, self.feedback = equip(member, SLOTS[self.equip_slot], chosen,
                                        self.gear_inventory(), self.roster())
         if changed:
+            self.play_sfx("gear-unequip" if chosen is None else "gear-equip")
             self.gear_changed(member)
+        else:
+            self.play_sfx("ui-denied")
 
     def change_equipment_member(self, step):
         """L1/R1 switches members or the current Status tab."""
@@ -506,6 +539,7 @@ class GameMenu:
             if step > 0:
                 self.ability_index = 0
             self.feedback = ""
+            self.play_sfx("ui-tab")
             self.draw()
             return
         if self.detail == 0 and not self.item_targeting:
@@ -513,6 +547,7 @@ class GameMenu:
             return
         if self.detail == CRESCENDO_PAGE:
             self._change_crescendo_member(step)
+            self.play_sfx("ui-tab")
             self.draw()
             return
         if self.detail != 2:
@@ -526,6 +561,7 @@ class GameMenu:
         else:
             self.equip_index = 0
         self.feedback = ""
+        self.play_sfx("ui-tab")
         self.draw()
 
     def _equip_navigate(self, direction, now):
@@ -561,6 +597,7 @@ class GameMenu:
         else:
             self.equip_index = (self.equip_index + step) % len(self._equip_entries())
         self.feedback = ""
+        self.play_sfx("ui-move")
         self.draw()
         self.repeat_at = now + (0.09 if self.repeating else 0.24)
         self.repeating = True
@@ -936,6 +973,7 @@ class GameMenu:
             self.item_index = 0
             self.item_scroll = 0
             self.item_targeting = False
+            self.play_sfx("ui-tab")
         self.feedback = ""
         self.draw()
 
@@ -946,7 +984,10 @@ class GameMenu:
         entries = self._item_entries()
         if not entries:
             return
-        self.item_index = max(0, min(len(entries) - 1, self.item_index + step))
+        new_index = max(0, min(len(entries) - 1, self.item_index + step))
+        if new_index != self.item_index:
+            self.item_index = new_index
+            self.play_sfx("ui-tick")
         self._item_list_start(len(entries))
         self.feedback = ""
         self.draw()

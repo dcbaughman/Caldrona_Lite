@@ -1316,7 +1316,9 @@ def pieces():
 
 
 # --- where they are fought ------------------------------------------------------------------------------------------------------------------
-HORIZON = 80                                          # in the backdrop, at half its size: the fields' own is painted in 2 px dots
+# At 480 x 160 the rear row's feet are at y=73. Leave room for the wall, its
+# shadow and a strip of open moor between the fighters and the wall.
+HORIZON = 49
 
 
 def small(picture, w, h):
@@ -1328,11 +1330,14 @@ def backdrop(frame, lit):
     """The moor behind a fight: the Sunrest hills seen from higher up and later on, heather, a drystone wall, and First
     Roost on its shoulder of rock, dark till they have been there."""
     field = pygame.image.load(str(OUT.parent / "battle" / "sunrest-field.png")).convert_alpha()
-    s = pygame.transform.scale(field, (480, 160))
+    s = pygame.Surface((480, 160))
+    s.blit(pygame.transform.scale(field.subsurface((0, 12, 960, 152)), (480, HORIZON)), (0, 0))
+    s.blit(pygame.transform.scale(field.subsurface((0, 164, 960, field.get_height() - 164)),
+                                  (480, 160 - HORIZON)), (0, HORIZON))
     for y in range(160):
         for x in range(480):
             r, g, b = s.get_at((x, y))[:3]
-            if y < HORIZON - 1 and b > r + 14 and b > 150 or y < 40 and min(r, g, b) > 175:      # the sky: later in the day
+            if y < HORIZON - 1 and b > r + 14 and b > 150 or y < 24 and min(r, g, b) > 175:      # the sky: later in the day
                 t = y / HORIZON
                 colour = mix(mix((r, g, b), (132, 128, 176), .45), (240, 190, 158), max(0, t - .25) * .85)
             elif y < HORIZON:                                        # rock and hill, gone to purple
@@ -1353,14 +1358,14 @@ def backdrop(frame, lit):
                         colour = mix(colour, (112, 98, 126), max(0, .3 - (y - HORIZON) / 90))
             s.set_at((x, y), colour)
     lamp = (0, 1, 2)[frame]
-    roost = small(tower("last"), 34, 54)
-    left, foot = 344, 74
-    for y in range(54):
-        for x in range(34):
+    roost = small(tower("last"), 25, 40)
+    left, foot = 349, HORIZON - 3
+    for y in range(roost.get_height()):
+        for x in range(roost.get_width()):
             p = roost.get_at((x, y))
             if p[3] > 120:
-                s.set_at((left + x, foot - 54 + y), mix(p[:3], (108, 96, 132), .3))
-    cx, cy = left + 17, foot - 54 + 10
+                s.set_at((left + x, foot - roost.get_height() + y), mix(p[:3], (108, 96, 132), .3))
+    cx, cy = left + 12, foot - roost.get_height() + 7
     for y in range(max(0, cy - 26), cy + 27 if lit else 0):
         for x in range(cx - 34, cx + 35):
             d = hypot((x - cx) / 1.35, y - cy)
@@ -1370,9 +1375,10 @@ def backdrop(frame, lit):
     for x, y in ((cx - 4, cy), (cx - 3, cy), (cx, cy), (cx + 1, cy), (cx, cy - 1), (cx + 4, cy), (cx + 5, cy), (cx, cy + 1), (cx + 1, cy + 1)) if lit else ():
         s.set_at((x, y), FIRE[3])
     for x in range(480):                                              # the wall along the road, down in two places
-        top = 80 + round(1.5 * sin(x / 37) + noise(x // 5, 0, 811) * 1.6)
+        top = HORIZON + round(1.5 * sin(x / 37) + noise(x // 5, 0, 811) * 1.6)
         gap = 112 < x < 140 or 398 < x < 412
-        for y in range(top + (7 if gap else 0), 93 + round(sin(x / 60))):
+        foot = HORIZON + 11 + round(sin(x / 60))
+        for y in range(top + (7 if gap else 0), foot):
             v = y - top
             if gap and noise(x // 4, y // 3, 812) > .45:
                 continue
@@ -1382,12 +1388,12 @@ def backdrop(frame, lit):
             else:
                 colour = stones(x, y, 2.9 - v * .09, 814)
             s.set_at((x, y), mix(colour, (96, 84, 116), .22))
-        for y in range(93, 96):
+        for y in range(foot, foot + 3):
             if not gap:
-                s.set_at((x, y + round(sin(x / 60))), mix(s.get_at((x, y + round(sin(x / 60))))[:3], SHADE, .4 - (y - 93) * .12))
-    for y in range(60, 100):                                          # and the cloud coming up over the edge
+                s.set_at((x, y), mix(s.get_at((x, y))[:3], SHADE, .4 - (y - foot) * .12))
+    for y in range(HORIZON - 18, HORIZON + 18):                      # and the cloud coming up over the edge
         for x in range(480):
-            thick = smooth(x + frame * 5, y * 3, 44, 821) - .5 - abs(y - 78) / 60
+            thick = smooth(x + frame * 5, y * 3, 44, 821) - .5 - abs(y - HORIZON + 2) / 60
             if thick > 0:
                 s.set_at((x, y), mix(s.get_at((x, y))[:3], (206, 200, 214), min(.5, thick * 1.8)))
     return pygame.transform.scale(s, (960, 320))

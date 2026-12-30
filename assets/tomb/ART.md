@@ -1,6 +1,6 @@
 # The Keepers' Tomb
 
-Cut into the bluff above the towpath, up the steps to the keepers' door. The map is `tomb_map.py`:
+Cut into the mountain above the towpath, in at the front on the keepers' ledge (`../towpath/ART.md`). The map is `tomb_map.py`:
 the rooms and halls as boxes of floor, the four seals, the teaching stones, the niches and murals
 on the walls, the lamps and the chests. `prepare_tomb.py` paints this folder from it (about 35 s);
 run it again after changing the map. `test_tomb.py` checks every seal can be solved with glyphs
@@ -10,9 +10,9 @@ Built the same tile-by-tile way as the Spillway, the Old Waterway and the caves:
 from above, laid in 16 px flagstones; each north wall's face two rows tall (a cornice, a frieze of
 small cut marks, three courses of ashlar); the tops of the walls a pale coping, then black. The
 stone is a pale limestone gone grey in the dark, lit by the keepers' blue lamps; daylight comes up
-the stair from the towpath.
+the stair from the ledge, into the mourners' room.
 
-- `ground.png`: the whole tomb at native size (960 x 1152), every seal open. Cut into the walls:
+- `ground.png`: the whole tomb at native size (960 x 1760), every seal open. Cut into the walls:
   - the keepers' niches in the gallery (an urn in each, a name plate under it; the last has a dead
     blue Call Stone), and the struck niche, its name plate cut away;
   - the murals, low relief in a recessed panel: the singers' ring and the mountain lying down
@@ -39,6 +39,33 @@ the stair from the towpath.
 - `socket-2.png` .. `socket-4.png`: the seal puzzle's close-up of a door with that many sockets.
 - `glyph-<word>.png`, `glyph-<word>-lit.png`: a word as the puzzle shows it in a socket, cut dark,
   or answering in blue.
+
+## The keepers' door
+
+`prepare_tomb.py` paints the room in front of it (the slate line in the floor and the places worn in front of it, the
+benches, the two murals either side), the bearer's walk past it (the groove, the two tracks worn either side of that, the empty
+plinth at the first turn) and `wall-0.png` .. `-4.png`, the porch's south wall over the mouth of the walk, shut (0) to nearly
+drawn apart (4), over `tomb_map.WALL_BOX`. Shut, it is the tomb painted as though no hall had ever been dug there, and the box
+takes in all of the hall that can be seen from the porch, so there is nothing left to see (a test checks both). `prepare_tomb_door.py` makes the rest, from `ground.png`, so run it after that one (add
+`pictures` to leave the sounds as they are):
+
+- `dark-0.png` .. `-5.png`: the porch as it lights, 320 x 180, laid over the view `tomb_map.WOKEN_VIEW`: one spark, then more
+  of the lamps in `tomb_map.WAKING` each time.
+- `gloom.png`: the passage as the front room sees it before that.
+- `pool-0.png` .. `-2.png`: what little they can see round them in the walk, coming up as their eyes get used to it. 104 x 92,
+  black all round its edge, and four black rectangles go round it. Keep it small: at full screen it is what the hall costs to
+  draw. `flare-door-0.png` .. `-2.png` and `flare-crook-0.png` ..
+  `-2.png` are the same with a light in Retri's hand, at either place he tries one (`tomb_map.FLARES`): catching, held up, and
+  going out. They are cut to the ground under them, so the rock past the walls stays black.
+- `stands.png`: who stands in the alcove till the lamps are lit. It is `../battle/pallbearer.png` at half its size, under dust.
+- `gold-0.png` .. `-5.png`: the light off the word on the wall, coming in under their feet the first time.
+- `circuit-0.png` .. `-3.png`: the light running round the groove in the porch's floor.
+- `bind-0.png` .. `-6.png`: the word across the wall catching from one end (0-2), then breathing (3-6). Gold, because it is
+  Ancient. The old hand is written down a stone, so along a wall it lies on its side.
+- `bowl.png`, `fenn-lantern.png`, `fenn-glow.png`, and `../towpath/fenns-slate.png`, which he leaves at the port.
+- `../audio/tomb-strike`, `-pinched`, `-bump`, `-feet`, `-gutter`, `-catch`, `-wakes`, `-wall` and `-binds.wav`, in the
+  order they are heard, and `tomb-door.wav`, when the wall opens. `tomb-spirit.mp3` is the user's own sound
+  (TombSpirit): what they hear in the dark of the porch, before the first lamp.
 
 `assets/audio/damp-concrete-walls.mp3` plays in here, and on down into Velakanta.
 

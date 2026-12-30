@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import time
 
 from abilities import learned_abilities
-from battle import BattleModel, DEN_MOTHER, ENEMIES, SHALEHORN, ShalehornBattle
+from battle import GRANINA, BattleModel, DEN_MOTHER, ENEMIES, SHALEHORN, ShalehornBattle
 from classes import RIQIZAURKEIS
 from loot import PROFILES, roll_kill, roll_steal
 from research import (ECHO_ANALECT, LESSONS, initialize_research, lessons_for,
@@ -56,7 +56,8 @@ class ResearchRulesTests(TestCase):
         self.assertEqual(research_status(retri, echo, {}), "Ready")
 
     def test_independent_slots_fixed_drop_and_equipped_steal(self):
-        self.assertTrue(all(len(profile.drops) == 4 for profile in PROFILES.values()))
+        self.assertFalse(GRANINA.loot.drops)                # nobody beats him, so there is nothing to pick up
+        self.assertTrue(all(len(profile.drops) == 4 for profile in PROFILES.values() if profile is not GRANINA.loot))
         self.assertEqual(sum(roll_kill(ENEMIES[0].loot, rng_with(0, 0, 0, 0)).values()), 4)
         self.assertEqual(roll_kill(SHALEHORN.loot, rng_with(.99, .99, .99, .99)),
                          {"shalehorn_crook": 1})

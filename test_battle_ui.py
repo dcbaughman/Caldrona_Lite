@@ -355,12 +355,16 @@ class BattleIntegrationTests(unittest.TestCase):
             with self.subTest(foe=foe.name):
                 lab.index = index
                 app._draw_enemy_move_lab()
-                first = c.coords(lab.sprite_item)
-                lab.step(7)
-                self.assertNotEqual(c.coords(lab.sprite_item), first)
+                shown = lambda: (c.coords(lab.sprite_item), c.itemcget(lab.sprite_item, "image"))
+                first = shown()
+                for _ in range(4):                            # some stand still a moment first, or only breathe
+                    lab.step(7)
+                    if shown() != first:
+                        break
+                self.assertNotEqual(shown(), first)
                 self.assertTrue(lab.paused)
                 app._activate()
-                self.assertEqual(c.coords(lab.sprite_item), first)
+                self.assertEqual(shown(), first)
 
         for foe in (*GRASSLAND_ENEMIES, EMBERWRAITH, SILK_SARCOPHAGUS):
             native = replace(foe, sprite_scale=(1, 1))

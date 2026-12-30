@@ -348,20 +348,24 @@ class City(Underground):
         self.items["falling"] = self._image("", 0, 0)
         flames(False)
         c.tag_lower(TAG, a.player_item)
-        for name, image, x, row, tile in things:             # each goes just under the party, so over the last
+        for name, image, x, row, tile in things:
             if not under(tile):
                 item = put(name, image, x, row)
-                c.tag_lower(item, a.player_item)
                 self.standing.append(((row + 1) * TILE + (name[0] == "rail"), item))
         for i, (x, y) in enumerate(M.POSTS):                 # the lamp posts' flames, in their cups
             item = self._image(images[0], x * TILE - 8, (y + 1) * TILE - 41)
             self.flames.append([item, i * 410, 0])
-            c.tag_lower(item, a.player_item)
             self.standing.append(((y + 1) * TILE + .5, item))
         for key in self.progress["lamps"]:
             self._light_up(key)
-        self.standing.sort(key=lambda thing: thing[0])
+        self._stack_standing()
         self.sync()
+
+    def _stack_standing(self):
+        """Keep the canvas in the same order stand_among uses to place walkers between props."""
+        self.standing.sort(key=lambda thing: thing[0])
+        for _, item in self.standing:
+            self.app.canvas.tag_lower(item, self.app.player_item)
 
     def _shine(self, key):
         """A lit lamp's light on the paving round it, which goes under everything."""
@@ -372,7 +376,6 @@ class City(Underground):
         """The flame in a great lamp's glass."""
         (x, y), _ = M.GREAT_LAMPS[key]
         item = self._image(self.scaled("beacon-0"), (x + 1) * TILE, (y + 1) * TILE - 45, "center")
-        self.app.canvas.tag_lower(item, self.app.player_item)
         self.beacons.append(item)
         self.standing.append(((y + 1) * TILE + .5, item))
 
@@ -586,7 +589,7 @@ class City(Underground):
         self.hushed = False
         a.canvas.tag_lower(self._shine(key), TAG)
         self._light_up(key)
-        self.standing.sort(key=lambda thing: thing[0])
+        self._stack_standing()
         self.view = a.world_camera
         a._play_sfx(self.catch, volume=.8)
         a._update_world(force=True)
@@ -788,11 +791,9 @@ class City(Underground):
                                    fill="#fff2d0" if t >= 3.70 else "#ff4e3f",
                                    stipple="" if t >= 3.72 else "gray50", outline="",
                                    tags=(WAKE_FX_TAG, "city_wake_top"))
-        # Keep floor cracks underneath bells, lamp, and party; only the eruption beam rises over them.
-        c.tag_raise(WAKE_FX_TAG, TAG)
-        c.tag_raise(a.player_item, WAKE_FX_TAG)
-        for _, item in self.standing:
-            c.tag_raise(item, WAKE_FX_TAG)
+        # The drain image caps the floor layers. Move only the cracks above it so the
+        # party, bells and rails keep their depth order even after the effect is gone.
+        c.tag_raise(WAKE_FX_TAG, self.items["falling"])
         c.tag_raise("city_wake_top")
         c.tag_raise("hud")
         c.tag_raise("dialogue")
