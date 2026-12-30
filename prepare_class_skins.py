@@ -11,6 +11,9 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 CLASS_ART = ASSETS / "battle" / "classes"
 # Shadow, cloth, lit fold, and hardware/thread.
 NEW_COSTUMES = {
+    "corsair": ("#101b35", "#236582", "#58bdc0", "#ffdf82"),
+    "ensifer": ("#211c40", "#6466a8", "#b6ccf4", "#fff2b4"),
+    "warden": ("#172433", "#697e88", "#bfd0ca", "#df802d"),
     "weaver": ("#241b36", "#594171", "#9b79b7", "#dccfe6"),
     "riqizaurkeis": ("#24222c", "#45404d", "#817886", "#cb9768"),
     "tidecaller": ("#112e39", "#26717b", "#62aeb0", "#bce0ce"),
@@ -80,6 +83,9 @@ def draw_battle_costume(source, name, job, pose):
 
     x, y = shoulder
     panels = {
+        "corsair": ((x-1, y), (x, y), (x+1, y), (x+2, y+1)),
+        "ensifer": ((x-1, y+1), (x, y), (x+1, y-1), (x+2, y)),
+        "warden": ((x-1, y), (x, y-1), (x+1, y-1), (x+2, y), (x+2, y+1)),
         "weaver": ((x-1, y), (x, y), (x+1, y+1), (x+2, y+2)),
         "riqizaurkeis": ((x-1, y), (x, y-1), (x+1, y-1), (x+2, y), (x, y+1), (x+1, y+1)),
         "tidecaller": ((x-1, y), (x, y), (x+1, y), (x+2, y+1), (x+1, y+2)),

@@ -10,13 +10,15 @@ from unittest.mock import Mock, patch
 import Caldrona_Lite as game
 from battle import (BattleModel, DEN_MOTHER, DEPTHS_ENEMIES, DenMotherBattle, EMBERWRAITH, ENEMIES,
                     SILK_SARCOPHAGUS, SPIDERLING, depths_encounter)
-from consumables import SUPPLIES
+from consumables import KEY_ITEMS, SUPPLIES
 from classes import NOKTAKORO
-from depths import DEN_CHESTS, DEN_HEART_GATE, DEN_NEST_FOOTPRINT, DEN_SHRINE, EGG_SACS, SANCTUM
+from depths import (BROOD_DOOR, DEN_CHESTS, DEN_HEART_GATE, DEN_NEST_FOOTPRINT, DEN_SHRINE, DUG_BOX, EGG_SACS,
+                    SANCTUM, SILK_GALLERY, den_danger)
 from loot import BAZAAR
 from save_game import capture, validate
 from stats import RETRI, TEMUR, member
 import test_battle_ui
+import traders
 
 
 class DenMotherTests(unittest.TestCase):
@@ -58,9 +60,14 @@ class DenMotherTests(unittest.TestCase):
             self.assertEqual(battle.damage, 1)
 
         hero.update(job="Tidecaller", researched=["tidecaller_tide_dart"])
-        battle = BattleModel(EMBERWRAITH, party=[hero], rng=rng)
-        self.assertTrue(battle.command("Ability", ability_id="tidecaller_tide_dart"))
-        self.assertEqual(battle.damage, 21)
+        self.assertEqual(EMBERWRAITH.water_damage_percent, 150)
+        for affinity, expected in ((100, 14), (150, 21)):
+            with self.subTest(water=affinity):
+                foe = replace(EMBERWRAITH, water_damage_percent=affinity)
+                battle = BattleModel(foe, party=[hero.copy()], rng=rng)
+                self.assertTrue(battle.command("Ability", ability_id="tidecaller_tide_dart"))
+                self.assertEqual(battle.damage, expected)
+                self.assertEqual("Weak to water" in battle.message, affinity > 100)
 
     def test_lost_spirits_use_finite_magic_and_have_distinct_fire_affinities(self):
         for foe, move, damage in ((EMBERWRAITH, "Broodfire", 10),
@@ -219,12 +226,17 @@ class DenLairTests(unittest.TestCase):
         self.assertNotIn(DEN_HEART_GATE, distance)
         self.assertTrue(SANCTUM.isdisjoint(distance))
         self.assertTrue(DEN_NEST_FOOTPRINT.isdisjoint(distance))
+        # From the shrine on, nothing roams: the walk down to Den Mother is quiet.
+        x, y = DEN_SHRINE
+        self.assertEqual(den_danger((x, y + 1)), 0)
+        self.assertTrue(all(den_danger((BROOD_DOOR[0][0], row)) == 0 for row in range(y + 5, BROOD_DOOR[1][1])))
 
-        self.move_to((61, 52), "down")
+        self.move_to(BROOD_DOOR[0], "down")
         self.assertEqual(a.canvas.itemcget(a.den_spider_item, "image"), str(a.canvas._image(a.den_gaze_frames[0])))
         a.keys = {"down"}
         self.case.tick()
-        self.assertEqual(a._world_tile(), (61, 53))
+        a._finish_field_step()
+        self.assertEqual(a._world_tile(), BROOD_DOOR[1])
         self.assertEqual(a.screen, "den_intro")
         self.assertFalse(a.dialogue.active)
         self.assertFalse(a.keys)
@@ -253,7 +265,7 @@ class DenLairTests(unittest.TestCase):
         a._update_battle_transition(time.monotonic() + 2)
         self.assertTrue(a.cave_story["den_cleared"])
         self.assertIsNone(a.den_intro_camera)
-        self.assertFalse(a._start_den_intro((62, 53), time.monotonic()))
+        self.assertFalse(a._start_den_intro(BROOD_DOOR[1], time.monotonic()))
         self.assertFalse(a.boss_cleared)
         self.assertEqual(a.canvas.itemcget(a.den_spider_item, "state"), "hidden")
         self.assertEqual(a.gear_inventory["broodguard_seal"], 1)
@@ -268,13 +280,13 @@ class DenLairTests(unittest.TestCase):
         self.assertEqual(a.astral_scene.stone, NOKTAKORO)
         self.assertEqual(a.astral_scene.phase, "reveal")
         self.assertEqual(a.party[0]["rp"], rp + 4)
-        self.assertEqual(a.canvas.itemcget(a.den_stone_item, "state"), "normal")
+        self.assertEqual(a.canvas.itemcget(a.stones["noktakoro"].item, "state"), "normal")
         saved = validate(capture(a))
         a._load_journey(saved)
         self.assertTrue(a.cave_story["black_stone_attuned"])
         self.assertTrue(a._interact_den())
         self.assertEqual(a.party[0]["rp"], rp + 4)
-        self.assertEqual(a.canvas.itemcget(a.den_stone_item, "state"), "normal")
+        self.assertEqual(a.canvas.itemcget(a.stones["noktakoro"].item, "state"), "normal")
         story = saved["cave_story"]
         story["black_stone_claimed"] = story.pop("black_stone_attuned")
         a._load_journey(saved)
@@ -284,10 +296,27 @@ class DenLairTests(unittest.TestCase):
         self.assertFalse(a._in_den())
         self.assertEqual(a._area_music(), game.CAVERN_MUSIC)
 
+    def test_saves_from_the_old_lair_wake_by_the_shrine(self):
+        a = self.app
+        a.cave_story.update(den_unsealed=True)
+        saved = validate(capture(a))
+        # Where the Brood Chamber was, before the lair was dug again: rock now.
+        old = (60, 45)
+        self.assertTrue(DUG_BOX[0] <= old[0] < DUG_BOX[2] and DUG_BOX[1] <= old[1] < DUG_BOX[3])
+        self.assertNotIn(old, game.DEN_FLOOR)
+        self.assertNotIn(old, a.cavern_map.public_floor)
+        saved["x"], saved["y"] = ((v + .5) * game.TILE for v in old)
+        saved["outdoors"] = False
+        saved.setdefault("cave_story", {}).update(den_unsealed=True)
+        a._load_journey(saved)
+        self.assertTrue(a._in_den())
+        self.assertEqual(a._world_tile(), (DEN_SHRINE[0], DEN_SHRINE[1] + 1))
+
     def test_noktakoro_chest_loot_persists_and_only_drops_once(self):
         a = self.app
         a.cave_story.update(den_unsealed=True, den_cleared=True)
-        tile = (81, 59)
+        tile = next(t for t, (key, _) in DEN_CHESTS.items() if key == "noktakoro_lockbox")
+        self.assertIn(tile, SANCTUM)
         x, y = tile
         self.move_to((x - 1, y), "right")
         a._activate()
@@ -301,15 +330,18 @@ class DenLairTests(unittest.TestCase):
     def test_roaming_battle_is_repeatable_and_deep_shrine_is_accessible(self):
         a = self.app
         a.cave_story["den_unsealed"] = True
-        self.move_to((71, 24), "right")
+        start = (70, 27)
+        self.assertTrue({start, (start[0] + 1, start[1])} <= SILK_GALLERY)
+        self.move_to(start, "right")
         self.assertTrue(a._in_den())
         for backdrop in a.battle.depths_backgrounds:
-            self.move_to((71, 24), "right")
+            self.move_to(start, "right")
             a.keys = {"right"}
             a.next_step_at = 0
             with patch.object(a.encounters, "step", return_value=True) as roll:
                 self.case.tick()
-                roll.assert_called_once_with(chance=.16)
+                a._finish_field_step()
+                roll.assert_called_once_with(chance=.16, kept_off=False)
             a._update_battle_transition(time.monotonic() + 2)
             self.assertNotIsInstance(a.battle.model, DenMotherBattle)
             self.assertTrue(set(a.battle.model.enemies).issubset(DEPTHS_ENEMIES))
@@ -391,8 +423,8 @@ class DenLairTests(unittest.TestCase):
         a = self.app
         a.materials_sold = {"Spider Silk": 3, "Echo Wing": 2, "Shale Chip": 3}
         a.gold = 200
-        a._open_merren_shop()
-        a.shop_tab = 2
+        a._open_shop(traders.MERREN)
+        a._change_shop_tab(a._shop_tabs().index("BAZAAR"))
         for key in ("silkweave_coat", "embersteel_blade"):
             a.shop_selection = tuple(BAZAAR).index(key)
             a._buy_supply()
@@ -456,12 +488,12 @@ class DenLairTests(unittest.TestCase):
     def test_merren_sells_a_pitch_torch_on_supplies(self):
         a = self.app
         a.gold = 20
-        a._open_merren_shop()
+        a._open_shop(traders.MERREN)
         self.assertEqual(a.shop_tab, 0)
-        from consumables import KEY_ITEMS
         self.assertNotIn("Pitch Torch", SUPPLIES)
         self.assertIn("Pitch Torch", KEY_ITEMS)
         self.assertEqual(KEY_ITEMS["Pitch Torch"][0], 8)
+        self.assertTrue(KEY_ITEMS["Pitch Torch"][1])
         a.shop_selection = tuple(a._shop_stock()).index("Pitch Torch")
         a._buy_supply()
         self.assertEqual(a.key_items.get("Pitch Torch"), 1)

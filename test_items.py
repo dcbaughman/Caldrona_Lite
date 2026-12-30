@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import Caldrona_Lite as game
-from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply
+from consumables import RARE_SUPPLIES, SECOND_STAGE, SUPPLIES, apply_supply, supply_names
 from display_settings import DisplayConfig
 from item_slots import BLACK, GOLD, GLINT_TAG, SLOT_TAG, SlotGlint, draw_item_slot
 from items import supply_icon
@@ -35,6 +35,32 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(apply_supply("Potion", member)[0])
         self.assertEqual(member["hp"], min(60, 40 + POTION_HEAL))
 
+    def test_the_second_stage_bottles_fill_more(self):
+        self.assertEqual(SECOND_STAGE, ("Greater Potion", "Greater Ether"))
+        for name, plain, was, key in (("Greater Potion", "Potion", 10, "hp"), ("Greater Ether", "Ether", 1, "mp")):
+            filled = []
+            for bottle in (plain, name):
+                who = {"name": "Retri", "hp": 10, "max_hp": 252, "mp": 1, "max_mp": 44}
+                self.assertTrue(apply_supply(bottle, who)[0])
+                filled.append(who[key] - was)
+            self.assertGreaterEqual(filled[1], filled[0] * 2, name)
+            self.assertGreater(SUPPLIES[name][0], SUPPLIES[plain][0] * 2)
+            self.assertNotEqual(supply_icon(name), supply_icon(plain))
+        for most, got in ((172, 100), (252, 100), (390, 130)):              # a hundred, or a third
+            who = {"name": "Temur", "hp": 1, "max_hp": most}
+            self.assertEqual(apply_supply("Greater Potion", who), (True, f"Temur recovered {got} HP."))
+        full = {"name": "Retri", "hp": 60, "max_hp": 60, "mp": 30, "max_mp": 44}
+        self.assertEqual(apply_supply("Greater Potion", full), (False, "Retri already has full HP."))
+        self.assertEqual(apply_supply("Greater Ether", full), (True, "Retri recovered 14 MP."))
+        self.assertFalse(apply_supply("Greater Potion", {"name": "Retri", "hp": 0, "max_hp": 60})[0])
+
+    def test_only_owned_supplies_have_rows_in_catalog_order(self):
+        self.assertEqual(supply_names({"Remedy": 2}, 1), ("Potion", "Remedy"))
+        self.assertEqual(supply_names({"Greater Potion": 0}, 0), ())
+        self.assertEqual(supply_names(dict.fromkeys(SECOND_STAGE, 1), 1),
+                         ("Potion", "Greater Potion", "Greater Ether"))
+        self.assertEqual(supply_names({"Pitch Torch": 1, "Ember Talisman": 1}, 0), ("Ember Talisman",))
+
 
 class MenuIconTests(unittest.TestCase):
     def test_items_page_draws_icons_and_feather_does_not_spend_a_potion(self):
@@ -57,7 +83,7 @@ class MenuIconTests(unittest.TestCase):
         self.assertTrue(any("Potion" in text and "x3" in text for text in labels))
         self.assertTrue(any("Ember Feather" in text for text in labels))
         menu.navigate("down", 1)
-        menu.navigate("down", 2)
+        self.assertEqual(menu._item_entries()[menu.item_index][0], "Ember Feather")
         menu.activate()
         menu.activate()
         self.assertEqual(app.party[0]["hp"], app.party[0]["max_hp"])
@@ -124,6 +150,7 @@ class SlotFrameTests(unittest.TestCase):
                   if app.canvas.type(item) == "text"]
         self.assertFalse(any("Ember Talisman" in label for label in labels))
         self.assertFalse(any("Pitch Torch" in label for label in labels))
+        self.assertFalse(any("Greater" in label for label in labels))
         selected = menu.glint.after_id
         self.assertTrue(_after_alive(app.canvas, selected))
         menu.navigate("down", 1)

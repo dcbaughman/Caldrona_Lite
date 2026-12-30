@@ -4,27 +4,37 @@ The road north from the Sunrest grasslands comes in at the south edge. The map i
 terraces joined by stairs through stone retaining walls:
     the mill ridge (north)      the great tower mill and three houses along a dirt lane
     the inn square (middle)     the inn, a dark flagstone market square with the well, two shops
-    the road field (south)      the road in from Sunrest, the bakery, a fenced hay field
+    the road field (south)      the road in from Sunrest, The Roost and its yard, a fenced hay field, and the lane
+                                that goes from the road to the stable's doors
+
+Hanne bakes in the inn's yard, at an oven of her own. The Roost (roost.py) is where the sheep-birds are
+stabled, and the only door in town two tiles wide.
+
+Every side is closed where you can see why: the wood comes down round the ridge and along both flanks
+(WOODS), and a garden wall with a hedge behind it runs along the south, open only at the gateposts,
+where the road leaves. test_windehus.py checks there is no edge the party can walk up to and stop at.
 
 ground_ops() is the flat layer and things() everything standing on it, back to front;
 draw_ops() is both in order, for the art preview. The game bakes the flat layer into its world
 chunks and sorts the party in among the things (windehus_town.py). floor() is where the party
 can stand.
 """
-from math import cos, sin
-
-WIDTH, HEIGHT = 40, 36
+WIDTH, HEIGHT = 40, 43
 TILE = 16
+SOUTH = HEIGHT - 2            # the row of the garden wall. Its hedge is the last row of all
+SQUARE = 16                   # the inn square's first row, under the great wall. Above that is the ridge
 PAVINGS = ("dirt", "cobble", "brick", "flag")   # later pavings lie over earlier ones at shared edges
 CODES = {"dirt": "d", "cobble": "c", "brick": "b", "flag": "f"}   # the letters used in the ground map
 WALLISH = ("W", "S")
-BUILDINGS = ("inn", "house-red", "house-slate", "cottage", "shop-arms", "shop-goods", "bakery")
+BUILDINGS = ("inn", "house-red", "house-slate", "cottage", "shop-arms", "shop-goods", "roost")
 # Houses raised on a cellar plinth, with the tile column of their door. A stoop of steps
 # stands out from the door onto the row below the house.
 STOOPS = {"cottage": 1, "house-slate": 0, "shop-goods": 2}
 # Houses on the street, with the tile column of their door: the door sits on the footing,
 # 5 px up, with a two-step doorstep out onto the row below.
-DOORSTEPS = {"inn": 3, "house-red": 2, "shop-arms": 1, "bakery": 1}
+DOORSTEPS = {"inn": 3, "house-red": 2, "shop-arms": 1}
+# Doors a bird can walk in at, level with the ground: the tile columns they fill.
+BARN_DOORS = {"roost": (1, 2)}
 # The town's one tree, in three greens. Most pines are the deep green; now and then one is
 # bluer or mossier.
 PINE_GREENS = ("deep", "deep", "fir", "deep", "moss")
@@ -36,14 +46,33 @@ MILL_SAILS = "windmill-sails-0"
 # The road from Sunrest meets the town's south edge on these columns. Stepping south off them
 # leads back to the grasslands; a party coming up the road arrives on ARRIVAL.
 ROAD_OUT = (18, 19, 20, 21)
-ARRIVAL = (19, 35)
+ARRIVAL = (19, HEIGHT - 1)
 # What the party cannot walk through. A building, and a prop that is all ground (a well, a
 # stall, a hay mound), fills its whole tile rect. Other props and trees stand on their bottom
 # row only; the rows above are behind them. Flowers are walked over. The mill tower stands on
 # its middle five columns, and its capstan wheel and millstones take one more tile each side
 # at its foot.
 DEEP_PROPS = ("well", "stall-red", "stall-blue", "haystack")
+# What the birds of the hay pen are called, and the tiles they stand on. Only the last of them bites.
+PEN_BIRDS = ("sheepbird-left-0", "sheepbird-down-1", "sheepbird-right-2")
+# And the ones that come down the Drovers' Road with them, once it is lit: (picture, left tile, bottom row).
+HOME_BIRDS = (("sheepbird-right-1", 27, 30), ("sheepbird-left-2", 31, 31), ("sheepbird-down-0", 33, 32), ("sheepbird-right-0", 27, 33),
+              ("sheepbird-down-2", 35, 30))
 MILL_TOWER = range(2, 7)
+
+
+def _woods():
+    """The wood round the town: over the ridge behind the houses, and down both flanks between the
+    terraces' walls. prepare_town_edges.py plants it."""
+    rows = [(y, 0, WIDTH) for y in (0, 1)]                                     # the crest, behind the mill too
+    rows += [(2, 0, 27), (2, 36, WIDTH)]
+    rows += [(3, 0, 5), (3, 10, 16), (3, 22, 26), (3, 37, WIDTH), (4, 0, 3), (4, 12, 15), (4, 37, WIDTH), (5, 37, WIDTH)]
+    for top, bottom in ((3, 14), (16, 26), (28, HEIGHT)):
+        rows += [(y, x0, x1) for y in range(top, bottom) for x0, x1 in ((0, 2), (WIDTH - 2, WIDTH))]
+    return frozenset((x, y) for y, x0, x1 in rows for x in range(x0, x1))
+
+
+WOODS = _woods()
 
 
 def _grid(value):
@@ -67,7 +96,7 @@ def _layout():
     _fill(struct, 19, 14, 21, 16, "S")
     # The inn square: a cobbled high street, the flagstone market square, a brick inn yard.
     _fill(ground, 19, 16, 21, 18, "c")
-    _fill(ground, 1, 22, 39, 24, "c")
+    _fill(ground, 2, 22, 38, 24, "c")
     _fill(ground, 12, 17, 28, 25, "f")
     _fill(ground, 2, 22, 10, 24, "b")
     _fill(ground, 17, 24, 23, 26, "c")
@@ -77,15 +106,28 @@ def _layout():
     # The lower retaining wall and its broad stair down to the road.
     _fill(struct, 0, 26, WIDTH, 28, "W")
     _fill(struct, 17, 26, 23, 28, "S")
-    # The road field: the road in from Sunrest, the bakery's brick step, the hay field.
+    # The road field: the road in from Sunrest, the brick in front of The Roost, the hay field.
     _fill(ground, 18, 28, 22, HEIGHT, "d")
-    _fill(ground, 3, 35, 9, 36, "b")
+    _fill(ground, 3, 35, 9, 37, "b")
     _fill(struct, 26, 29, 38, 30, "F")
     struct[29][31] = "G"
     _fill(struct, 26, 34, 38, 35, "F")
     for y in range(30, 34):
         struct[y][26] = struct[y][37] = "|"
-    _fill(struct, 9, 33, 15, 34, "w")
+    # The Roost's yard: trodden earth under the terrace, between two walls too high for a Ramoa (prepare_yard.py; each
+    # is one picture, in OBJECTS), with a gate as wide as a bird. Whichever of the party's own aren't out are in here.
+    _fill(ground, 10, 28, 14, 33, "d")
+    _fill(ground, 11, 33, 13, 36, "d")
+    # The lane, from the road past the post and the yard's gate to The Roost's doors.
+    _fill(ground, 9, 36, 18, 38, "d")
+    for y in range(28, 34):
+        struct[y][9] = struct[y][14] = "y"
+    struct[33][10] = struct[33][13] = "y"
+    # The south side: a garden wall with a hedge behind it, open where the road goes out.
+    for x0, x1 in ((2, 17), (23, WIDTH - 2)):
+        _fill(struct, x0, SOUTH, x1, SOUTH + 1, "w")
+        _fill(struct, x0, SOUTH + 1, x1, HEIGHT, "h")
+    struct[SOUTH + 1][17] = struct[SOUTH + 1][22] = "h"                         # and on behind the gateposts
     return ground, struct
 
 
@@ -96,35 +138,40 @@ GROUND, STRUCT = _layout()
 # its first flame frame; the renderer flickers it through the rest.
 OBJECTS = (
     # Ridge: a wood along the top, the houses on the lane, the mill at the east end.
-    ("pine", 0, 3, 4), ("pine", 2, 6, 5), ("pine", 13, 3, 4), ("pine", 20, 4, 4), ("pine", 24, 3, 4),
-    ("pine", 7, 4, 4), ("bush", 18, 4), ("flowers-2", 11, 5), ("stump", 16, 3),
+    ("pine", 2, 6, 4), ("pine", 20, 5, 4), ("pine", 7, 4, 3), ("bush", 18, 4), ("flowers-2", 11, 5),
+    ("stump", 17, 4),
     ("windmill", 27, 11), ("cottage", 4, 11), ("house-slate", 9, 11), ("house-red", 15, 11),
-    ("haystack", 24, 11), ("pine", 0, 12, 4), ("pine", 1, 13, 3), ("pine", 22, 10, 5), ("pine", 36, 11, 4),
-    ("pine", 38, 8, 4), ("pine", 38, 13, 3), ("azalea-0", 24, 13), ("bush", 2, 13), ("barrel", 8, 11),
+    ("haystack", 24, 11), ("pine", 22, 10, 4), ("pine", 36, 11, 4), ("azalea-0", 24, 13), ("bush", 2, 13), ("barrel", 8, 11),
     ("crate", 14, 11), ("flowers-0", 21, 11), ("flowers-2", 25, 7),
     # Inn square.
     ("inn", 2, 21), ("shop-arms", 30, 21), ("shop-goods", 34, 21), ("well", 19, 21),
     ("stall-red", 13, 20), ("stall-blue", 24, 20), ("lamp-0", 11, 21), ("lamp-0", 28, 21), ("lamp-0", 11, 24),
-    ("lamp-0", 28, 24), ("bench", 15, 24), ("bench", 23, 24), ("barrel", 9, 21), ("barrel", 10, 21),
+    ("lamp-0", 28, 24), ("bench", 15, 24), ("bench", 23, 24), ("barrel", 10, 21),
+    # Hanne's oven, against the end of the inn, with her table and her flour.
+    ("bread-oven-0", 8, 22), ("bread-table", 7, 24), ("sacks", 9, 24),
     ("crate", 29, 21), ("gourds", 15, 20), ("crates", 12, 18), ("planter-0", 31, 23), ("planter-1", 32, 23), ("planter-2", 33, 23),
-    ("planter-0", 34, 23), ("pine", 0, 25, 3), ("azalea-1", 38, 25), ("flowers-1", 1, 17), ("flowers-0", 39, 18),
+    ("planter-0", 34, 23), ("azalea-1", 37, 25), ("bush", 2, 25), ("flowers-1", 10, 17), ("flowers-0", 37, 17),
     # Road field.
-    ("bakery", 3, 34), ("town-stone", 23, 32), ("signpost", 16, 32), ("haystack", 30, 33), ("stump", 35, 33),
+    ("roost", 3, 34), ("town-stone", 23, 32), ("signpost", 16, 32), ("haystack", 30, 33), ("stump", 35, 33),
     # Sheep-birds in the hay pen: one at the hay, two idling. Each is a 32 x 32 idle frame;
     # the renderer cycles frames 0-1-2 of the same facing.
     ("sheepbird-left-0", 32, 33), ("sheepbird-down-1", 28, 31), ("sheepbird-right-2", 34, 31),
-    ("pine", 12, 32, 4), ("pine", 0, 35, 4), ("pine", 38, 31, 4), ("bush", 24, 35), ("azalea-0", 15, 35),
-    ("flowers-2", 10, 32), ("flowers-1", 13, 31), ("barrel", 8, 34), ("sacks", 1, 34),
+    ("gatepost", 17, SOUTH), ("gatepost", 22, SOUTH), ("bush", 24, SOUTH - 1), ("azalea-0", 16, SOUTH - 1), ("flowers-2", 24, 29),
+    # South of the lane: grass, and what grows along the wall.
+    ("bush", 2, SOUTH - 1), ("flowers-1", 6, SOUTH - 1), ("flowers-0", 12, 39), ("flowers-2", 28, 37), ("flowers-1", 34, 39),
+    ("azalea-1", 37, SOUTH - 1),
+    ("roost-trough", 7, 34), ("hay", 2, 34),
+    # The Roost's yard. Its gate swings in for whoever comes up to it, and to again behind them. The front wall is
+    # taller than a person, so the bales and the rain butt keep everybody out of the corners behind it.
+    ("yard-wall-l", 9, 33), ("yard-wall-r", 13, 33), ("yard-gate-0", 11, 33), ("yard-hay", 10, 32), ("yard-butt", 13, 32),
 )
+# Who opens the yard's gate: anybody on these tiles.
+YARD_GATE = frozenset((x, y) for x in range(10, 14) for y in range(31, 35))
 
 
-def grass_index(x, y):
-    """The overworld's own meadow pick, so town grass matches the fields around Sunrest."""
-    variation = ((x * 73856093) ^ (y * 19349663)) & 0xffffffff
-    roll = (variation ^ (variation >> 13) ^ (variation >> 23)) & 255
-    if sin(x * 0.43 + y * 0.24) + cos(y * 0.48 - x * 0.21) > 0.8:
-        return 3 if roll < 100 else 4 if roll < 205 else 5
-    return 0 if roll < 110 else 1 if roll < 195 else 2 if roll < 225 else 5
+def tile_code(x, y):
+    """The structure on a tile (STRUCT's letters), or None."""
+    return STRUCT[y][x] if 0 <= x < WIDTH and 0 <= y < HEIGHT else None
 
 
 def _at(grid, x, y):
@@ -167,6 +214,8 @@ def structure_piece(x, y):
         return "fence-v"
     if code == "w":
         return f"lowwall-{_run_end(x, y, ('w',))}"
+    if code == "h":
+        return f"hedge-{_run_end(x, y, ('h',))}"
     return None
 
 
@@ -218,12 +267,11 @@ def building_shade(sizes):
 
 def ground_ops(sizes):
     """The flat layer, in drawing order. sizes = {sprite: (w, h)} from the tileset index.
-    Steps: ("grass", index, px, py) | ("paving", name, mask, sub, px, py) | ("sprite", name, px, py)."""
+    It lies on the meadow (prepare_meadow.py). Steps: ("paving", name, mask, sub, px, py) | ("sprite", name, px, py)."""
     ops = []
     for y in range(HEIGHT):
         for x in range(WIDTH):
             px, py = x * TILE, y * TILE
-            ops.append(("grass", grass_index(x, y), px, py))
             if STRUCT[y][x] in WALLISH:
                 continue
             for paving in PAVINGS:
@@ -283,12 +331,12 @@ def draw_ops(sizes):
 
 def blocked(sizes):
     """Tiles the party cannot stand on (see DEEP_PROPS for the rules)."""
-    tiles = {(x, y) for y in range(HEIGHT) for x in range(WIDTH) if STRUCT[y][x] not in (None, "S")}
+    tiles = {(x, y) for y in range(HEIGHT) for x in range(WIDTH) if STRUCT[y][x] not in (None, "S")} | WOODS
     for name, tx, bottom, *_ in OBJECTS:
         if name == "pine":
             tiles |= {(tx, bottom), (tx + 1, bottom)}
             continue
-        if name.startswith("flowers"):
+        if name.startswith(("flowers", "yard-gate")):
             continue
         w, h = (-(-v // TILE) for v in sizes[name])
         if name == "windmill":

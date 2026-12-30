@@ -26,3 +26,36 @@ same 16-pixel grid.
 | Ashmane Wolf | Game asset design, ORIGINAL classic retro 16-bit RPG native low resolution pixel art battle sprite, single Ashmane wolf, shaggy dark slate fur, thorned rust-orange mane tips, restrained russet accents at shoulder and ear, braced on four legs in a low three-quarter prowl aimed towards SCREEN RIGHT. Inspired by the attached creature's colors only. Deliberate hard edged pixel clusters, limited palette, strong readable outline, designed to reduce to 64x56. Centered with margin on genuinely transparent background, no base or text. |
 | Torshield Ram | Game asset design, ORIGINAL classic retro 16-bit RPG low resolution pixel art battle sprite, single stocky Torshield Ram, curled sandstone horns, dark moss-green and charcoal rocky wool, broad shoulders and four short black hooves, braced facing SCREEN RIGHT in a three-quarter view. Clear silhouette distinct from a wolf and an insect. Limited olive, slate, ochre and off-white palette; chunky pixel clusters, hard edges, designed to reduce to 56x48. Transparent backdrop, full body centered with safe margin, no text or props. |
 | Sunrest battle stage | Original retro 16-bit JRPG side-view battle stage with airy widescreen composition, aspect ratio 3:1, Sunrest grasslands mountain pass, green and ochre grass underfoot, cool slate geology and distant rolling western ridge in the upper third, pale cool sky, warm muted colors, crisp coarse pixel clusters, understated, no characters, no buildings, no text, foreground open flat grassy battlefield for overlaying sprites. Landscape. |
+
+## The ground
+
+`meadow.png` (512 × 512, seamless, larger than the screen) and `fields.png` (the whole field, with its roads)
+are painted by `prepare_meadow.py`, which also paints `assets/opening-trail/ground.png`. The grass is cut from
+`meadow0.png` to `meadow5.png`: small scraps of their plain grass are quilted together, and the clumps, dashes and
+flowers from their middles are strewn, so nothing lines up with the 16 px grid. Edit those tiles to change the
+grass itself, or the painter to change how it is spread. The game no longer draws the tiles one by one, nor
+`road*.png` and `road-edge-*.png`: every road is Windehus's dirt (`prepare_town_tiles.dirt_texture`).
+
+After changing the meadow run `prepare_meadow.py`, then `prepare_town_tiles.py`, which bakes the town on it.
+
+## The fence round the shelter
+
+`fence-west.png`, `fence-east.png`, `fence-side.png`, `fence-gate.png` and `fence-gate-open.png` are drawn by
+`prepare_fences.py`: split rails on sawn posts, in the wood of the Roost Posts, with the watch's red round the two
+posts of the gate. A front run is one picture. It stands on the ground: whoever is north of it goes behind, whoever is
+south of it goes in front (`Cordon.cover_walkers`). Run `prepare_woods.py` after it; the panel across the old trail is
+built from the same posts.
+
+## Living grass
+
+The grass that moves in the Sunrest fields, on the Mill Road, in Windehus and on the Drovers' Road is not a picture. `living_grass.py` grows every tuft by
+rule on the green parts of the painted ground, and bends it in the wind and round people's legs. `field_grass.py` says where
+it is long: by the `"` tiles of the Mill Road's map, and in drifts out in the open in the fields and on the moor. The moor has its own: thin
+and cold, with sprigs of heather standing on the painted cushions of it, and bog cotton for daisies. Windehus has a lawn, with daisies
+and flower beds. How hard the wind blows in each, and how fast a gust goes by, is in `WEATHER` there: open country has all of it and
+the town less than half, and close to a wood or a wall there is less again (`lee`). Repaint the ground, the river
+or the woods and the grass follows them; there is nothing to generate again. The pines round the fields and along the
+Mill Road are grown the same way and stand in the same wind (`living_trees.py`; where they stand is in `pines.txt`, in `assets/woods`,
+`assets/mill-road`, `assets/town` and `assets/drovers`). The Drovers' Road has its own kind of them, grey and bent by the weather, and
+Windehus a deep green one, upright and full. `python grass_lab.py` opens a small meadow to
+try changes in. Where it can't be drawn (it needs Windows and pygame), the game uses the breeze in `grass_wind.py`.

@@ -1,4 +1,4 @@
-"""Astral binding, party navigation, and legacy class compatibility."""
+"""Astral binding, party navigation, and legacy class compatibility. The Sync book itself is test_sync_book.py's."""
 import random
 import tkinter as tk
 import unittest
@@ -7,7 +7,7 @@ from pathlib import Path
 from astral_scene import AstralScene
 from battle import BattleModel, ENEMIES
 from classes import BLUE_STONE, NOKTAKORO, RIQIZAURKEIS, SENBRANKA, STONE_PATHS, bind_job, current_job
-from classes import DESCRIPTIONS
+from class_page import NOTES
 from display_settings import ScaledCanvas
 from game_menu import GameMenu
 from stats import RETRI, TEMUR, grow, member
@@ -78,25 +78,13 @@ class SyncMenuTests(unittest.TestCase):
         self.scene.confirm()
         self.assertEqual((current_job(self.party[1]), self.party[1]["attuned_stone"]), ("Ensifer", SENBRANKA))
 
-    def test_existing_menu_routes_unlocked_sync_to_shared_scene(self):
+    def test_the_menu_opens_the_book_and_binds_nobody(self):
         menu = GameMenu(self.canvas, self.font, lambda: None)
         menu.roster = lambda: self.party
-        menu.sync_unlocked = lambda: True
         menu.open()
-        menu.selection = 8
+        menu.selection = [name for name, _ in menu.OPTIONS].index("Sync")
         self.assertEqual(menu.activate(), "sync")
         self.assertTrue(all("job" not in p for p in self.party))
-
-    def test_undiscovered_stone_cannot_bind_from_menu(self):
-        menu = GameMenu(self.canvas, self.font, lambda: None)
-        menu.roster = lambda: self.party
-        menu.sync_unlocked = lambda: False
-        menu.open()
-        menu.selection = 8
-        self.assertIsNone(menu.activate())
-        menu.activate()
-        self.assertNotIn("job", self.party[0])
-        self.assertIn("stone", menu.feedback.lower())
 
     def test_legacy_names_keep_effects_and_are_locked(self):
         for name in ("Saint", "Saint Warrior"):
@@ -135,17 +123,17 @@ class SyncMenuTests(unittest.TestCase):
             self.scene.draw()
             images = [self.canvas.itemcget(i, "image") for i in self.canvas.find_withtag(self.scene.TAG)
                       if self.canvas.type(i) == "image"]
-            self.assertEqual(len(images), permanent_count + 1)
-            self.assertIn(str(self.scene.silhouettes[job]), images)
-            self.assertIn(str(self.scene.icons[job]), images)
+            self.assertEqual([other for other in self.scene.silhouettes if str(self.scene.silhouettes[other]) in images], [job])
+            self.assertEqual(images.count(str(self.scene.icons[job])), 2)            # its tab, and its page
+            words = " ".join(self.canvas.itemcget(i, "text") for i in self.canvas.find_withtag(self.scene.TAG)
+                             if self.canvas.type(i) == "text")
+            self.assertEqual([other for other, (_, plays, _) in NOTES.items() if plays in words], [job])
         for item in self.canvas.find_withtag(self.scene.TAG):
             if self.canvas.type(item) != "text":
                 continue
             text = self.canvas.itemcget(item, "text")
             x1, y1, x2, y2 = self.canvas.bbox(item)
             self.assertTrue(20 <= x1 < x2 <= 940 and 15 <= y1 < y2 <= 525, text)
-            if text in DESCRIPTIONS.values():
-                self.assertLess(y2 - y1, 50, text)
         self.scene.selection = len(self.scene.paths)
         self.scene.draw()
         images = [i for i in self.canvas.find_withtag(self.scene.TAG)
@@ -162,15 +150,13 @@ class SyncMenuTests(unittest.TestCase):
             preview = next(i for i in self.canvas.find_withtag(self.scene.TAG)
                            if self.canvas.type(i) == "image"
                            and self.canvas.itemcget(i, "image") == str(self.scene.silhouettes[job]))
-            self.assertLessEqual(self.canvas.bbox(preview)[3], 237, job)
+            self.assertLessEqual(self.canvas.bbox(preview)[2], 222, job)              # beside the page, never under it
         for item in self.canvas.find_withtag(self.scene.TAG):
             if self.canvas.type(item) != "text":
                 continue
             text = self.canvas.itemcget(item, "text")
             x1, y1, x2, y2 = self.canvas.bbox(item)
             self.assertTrue(20 <= x1 < x2 <= 940 and 15 <= y1 < y2 <= 525, text)
-            if text in DESCRIPTIONS.values():
-                self.assertLess(y2 - y1, 50, text)
 
     def test_stars_twinkle_without_rebuilding_the_screen(self):
         self.scene.start(self.party, 0, reveal=False)
@@ -205,7 +191,7 @@ class SyncMenuTests(unittest.TestCase):
                       if canvas.type(item) == "image"}
             item = images[str(scene.silhouettes[job])]
             self.assertEqual(canvas.coords(item), blue_position)
-            self.assertLessEqual(canvas.bbox(item)[3], 237)
+            self.assertLessEqual(canvas.bbox(item)[2], 222)
             self.assertIn(str(scene.icons[job]), images)
 
     def test_both_stones_have_an_opaque_black_pixel_outline(self):

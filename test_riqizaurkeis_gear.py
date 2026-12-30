@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from classes import JOBS, OUTFIT_JOBS, RIQIZAURKEIS
-from equipment import (CATALOG, RIQIZAURKEIS_GEAR, RIQIZAURKEIS_JOB, SIGNATURE, can_wear, class_kit,
+from equipment import (CATALOG, LIVE_ARMS, RIQIZAURKEIS_GEAR, RIQIZAURKEIS_JOB, SIGNATURE, can_wear, class_kit,
                        equip, stat_value)
 from items import gear_icon
 
@@ -66,9 +66,13 @@ class RiqizaurkeisGearTests(unittest.TestCase):
                 self.assertEqual(ok, job == RIQIZAURKEIS, (job, item_id, message))
 
     def test_live_magic_bonuses(self):
-        member = {"name": "Tester", "job": RIQIZAURKEIS, "hp": 10, "magic": 9, "defense": 4}
+        member = {"name": "Tester", "job": RIQIZAURKEIS, "hp": 10, "magic": 9, "defense": 4, "strength": 5}
+        stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility", "accuracy")
+        before = {s: stat_value(member, s, 0) for s in stats}
         member["equipment"] = {"weapon": "sepulchre_wand", "shield": "black_reliquary"}
-        self.assertGreater(stat_value(member, "magic"), 9)
+        after = {s: stat_value(member, s, 0) for s in before}
+        live = [LIVE_ARMS[item][0] for item in member["equipment"].values()]
+        self.assertEqual({s: before[s] + sum(b.get(s, 0) for b in live) for s in before}, after)
         for item in RIQIZAURKEIS_GEAR.values():
             self.assertTrue(item.bonuses, item.id)
 

@@ -19,7 +19,7 @@ import random
 import pygame
 
 import prepare_town_tiles as T
-from prepare_town_tiles import (BARK, BLOOMS, BRICK, FIRE, FLAG, GLASS, GLOW, INK, IRON, LEAF, PLASTER, RUBBLE,
+from prepare_town_tiles import (BARK, BRICK, FIRE, FLAG, GLASS, GLOW, INK, IRON, LEAF, PLASTER, RUBBLE,
                                 RUBBLE_MORTAR, STRAW, TWINE, WOOD, ground_shadow, mix, noise, put, ramp,
                                 soft_outline, surface)
 import windehus_rooms as R
@@ -35,8 +35,10 @@ LINEN = ((140, 136, 126), (182, 178, 166), (216, 212, 200), (240, 238, 230))
 FLOUR = ((112, 104, 92), (158, 150, 136), (198, 192, 178), (230, 226, 216))
 QUILTS = (((90, 30, 34), (130, 46, 46), (168, 66, 58), (198, 96, 78)),
           ((40, 64, 50), (56, 90, 64), (78, 118, 80), (108, 146, 100)),
-          ((44, 52, 96), (60, 74, 130), (84, 102, 160), (118, 136, 188)))
+          ((44, 52, 96), (60, 74, 130), (84, 102, 160), (118, 136, 188)),
+          ((104, 66, 28), (148, 98, 38), (190, 136, 54), (218, 172, 88)))
 RUG = ((92, 24, 26), (138, 36, 34), (178, 58, 44), (214, 164, 72), (236, 206, 130))
+RUGS = {"red": RUG, "maroon": ((58, 18, 32), (92, 28, 46), (120, 40, 58), (198, 152, 84), (226, 200, 142))}
 SKY = ((120, 160, 196), (164, 196, 222), (206, 226, 240))
 POTIONS = ((176, 40, 48), (52, 92, 190), (60, 150, 80), (196, 160, 50), (150, 70, 170))
 
@@ -68,12 +70,36 @@ def _flags(x, y, seed):
     piece, along = divmod(x + int(noise(course, 1, seed) * w), w)
     if r == 11 or along == 0:
         return FLAG[0]
-    tone = 2.3 + (noise(piece, course, seed + 2) - .5) * 1.2 + (r == 0) * .6 + (along == 1) * .4 - (r == 10) * .5
-    return ramp(FLAG, tone + (noise(x, y, seed + 3) - .5) * .5)
+    if r == 0 or along == 1:
+        return FLAG[3]                                  # the lit edge
+    if noise(x // 2, y, seed + 3) > .975:
+        return FLAG[1]                                  # a chip here and there
+    return FLAG[2] if noise(piece, course, seed + 2) > .3 else mix(FLAG[1], FLAG[2], .5)
+
+
+def _barn(x, y, seed):
+    """Trodden earth and straw on wide old boards: bare where the birds go, deeper toward the walls."""
+    board, r = divmod(y, 6)
+    tone = 1.9 + (noise(board, (x + board * 17) // 40, seed) - .5) * .8 - (r == 5) * 1.0 + (r == 0) * .3
+    base = mix(ramp(FLOORWOOD, tone), (86, 66, 44), .35)
+    # Swept out to the edges: thick by the stalls and the walls, next to nothing down the middle.
+    swept = min(1, min(abs(y - 5 * TILE), x - TILE, 17 * TILE - x, 10 * TILE - y) / 26)
+    drift = noise(x // 14, y // 9, seed + 8) * .06
+    if noise(x // 3, y, seed + 4) > .84 + .14 * swept - drift + .02 or noise(x, y // 2, seed + 5) > .95 + .04 * swept:
+        return mix(ramp(T.STRAW, 1.6 + noise(x, y, seed + 6) * 2), base, .3)
+    return mix(base, (40, 28, 22), .18 * (noise(x // 2, y // 2, seed + 7) > .8))
 
 
 def _wall_face(room, x, y, seed):
     """The back wall's face, y counted down from the coping (0) to the floor (31)."""
+    if room.wall == "barn":
+        if y < 3:
+            return ramp(BEAM, 3.6 - y * .8)
+        if y in (15, 16):
+            return WOOD[3 if y == 15 else 1]                # a rail along the middle
+        board, r = divmod(x, 7)
+        tone = 2.3 + (noise(board, 0, seed) - .5) * 1.0 - (r == 6) * 1.4 + (r == 0) * .5 - (y < 7) * .7 - (y > 28) * .8
+        return mix(ramp(WOOD, tone + (noise(x, y // 5, seed + 1) - .5) * .4), (74, 62, 56), .28)
     if room.wall == "plaster":
         if y < 3:
             return ramp(BEAM, 3.6 - y * .8)             # the head beam
@@ -83,7 +109,7 @@ def _wall_face(room, x, y, seed):
             if y in (21, 30):
                 return WOOD[4] if y == 21 else WOOD[1]
             return ramp(WOOD, 2.6 - ((x % 6) == 5) * 1.0 - (y > 27) * .4)  # plank wainscot
-        return ramp(PLASTER, 2.2 + (noise(x // 2, y // 2, seed) - .5) * .7 - (y < 6) * .8)
+        return PLASTER[1 if y < 6 or noise(x // 3, y // 2, seed) > .95 else 2]                  # smooth, with a scuff or two
     if room.wall == "stone":
         if y < 3:
             return ramp(BEAM, 3.6 - y * .8)
@@ -96,14 +122,16 @@ def _wall_face(room, x, y, seed):
         block = ((x + (course % 2) * 6) // 12, course)
         tone = 2.3 + (noise(*block, seed) - .5) * 1.2 + (row == 0) * .8 + (bx == 0) * .3 - (row == 3) * .5
         return ramp(FLAG, tone - (y < 7) * .7)
-    # Rubble, like the mill tower outside.
+    # Rubble, like the mill tower outside, but indoors and out of the sun: its four colours only just show.
     if y < 2:
         return ramp(BEAM, 3.2 - y)
-    cell = (x // 7 + (y // 5) * 3, y // 5)
-    pal = RUBBLE[int(noise(*cell, seed) * len(RUBBLE))]
-    if (x + (y // 5) * 3) % 7 == 0 or y % 5 == 4:
-        return mix(RUBBLE_MORTAR, INK, .35)
-    return ramp(pal, 2.2 + (y % 5 == 0) * .8 - (y < 8) * .7 + (noise(x, y, seed + 1) - .5) * .6)
+    course, row = divmod(y - 2, 6)
+    block, along = divmod(x + course * 5, 10)
+    if along == 0 or row == 5:
+        return FLAG[0]
+    pal = RUBBLE[int(noise(block, course, seed) * len(RUBBLE))]
+    tone = 2 + (row == 0) - (row == 4)
+    return mix(mix(ramp(pal, tone), ramp(FLAG, tone), .6), INK, .3 if y < 8 else .12)
 
 
 def _window(g, x0, y0):
@@ -132,62 +160,84 @@ def _window(g, x0, y0):
 def _decor(g, piece, x0, y0):
     """Something hung on the back wall, in a 16 px column, y0 the top of the wall face."""
     if piece == "notice":
-        for y in range(y0 + 8, y0 + 22):
-            for x in range(x0 + 1, x0 + 15):
-                edge = x in (x0 + 1, x0 + 14) or y in (y0 + 8, y0 + 21)
-                g.set_at((x, y), WOOD[1] if edge else ramp(WOOD, 3.2 + (noise(x, y, 40) - .5)))
-        for px, py, w, h in ((3, 10, 5, 6), (9, 11, 4, 5), (5, 15, 6, 4)):
+        for y in range(y0 + 12, y0 + 22):
+            for x in range(x0 + 2, x0 + 14):
+                edge = x in (x0 + 2, x0 + 13) or y in (y0 + 12, y0 + 21)
+                g.set_at((x, y), WOOD[4 if y == y0 + 12 else 1] if edge else ramp(WOOD, 3.2 + (noise(x, y, 40) - .5)))
+        for px, py, w, h in ((4, 14, 3, 5), (8, 13, 4, 4), (8, 18, 3, 2)):
             for y in range(y0 + py, y0 + py + h):
                 for x in range(x0 + px, x0 + px + w):
-                    g.set_at((x, y), LINEN[3] if y == y0 + py else LINEN[2] if (y - py) % 2 else LINEN[1])
+                    g.set_at((x, y), LINEN[3] if (y - py - y0) % 2 == 0 else LINEN[1])
             g.set_at((x0 + px + w // 2, y0 + py), (170, 40, 40))
-    elif piece in ("plaque-swords", "plaque-shield"):
-        cx = x0 + 8
-        for y in range(y0 + 6, y0 + 24):
-            half = 6 if y < y0 + 16 else 6 - (y - y0 - 16)
-            for x in range(cx - half, cx + half):
-                edge = x in (cx - half, cx + half - 1) or y == y0 + 6
-                if piece == "plaque-shield":
-                    quarter = (x < cx) != (y < y0 + 14)
-                    color = (150, 40, 40) if quarter else GOLD[2]
-                    g.set_at((x, y), STEEL[3] if edge else mix(color, INK, .25 * (x >= cx)))
-                else:
-                    g.set_at((x, y), WOOD[1] if edge else ramp(WOOD, 3.4 - (x >= cx) * .8))
-        if piece == "plaque-swords":
-            for i in range(14):
-                for sx, d in ((cx - 7, 1), (cx + 6, -1)):
-                    x, y = sx + i * d, y0 + 5 + i
-                    g.set_at((x, y), STEEL[4] if i < 10 else GOLD[2])
-                    if i == 10:
-                        for k in (-1, 1):
-                            g.set_at((x + k, y + k * d * 0), GOLD[1])
+    elif piece == "plaque-shield":
+        _picture(g, x0 + 4, y0 + 11, ("hhhhssss", "hrrRGggm", "hrrRGggm", "hrrRGggm", "hGGGrrRm", "hGGgrrRm", "sGGgrrRm", ".sGgrRm.", "..sgRm..", "...sm..."),
+                 {**METAL, "r": (164, 48, 46), "R": (128, 34, 38)})
+    elif piece == "plaque-swords":
+        _picture(g, x0 + 3, y0 + 10, ("h........h", "sh.bbbb.hs", ".shBBBBhs.", "..shBBhs..", ".bBshhsBv.", ".bBBshmBv.", ".bBshmshv.", ".gshBBmsg.", ".ogBBBvgo.", "l.og.vgo.l", "...bBBv..."),
+                 {**METAL, "b": WOOD[4], "B": WOOD[2], "v": WOOD[1], "l": BARK[2]})
+    elif piece == "skeins":
+        # A peg rail with thread wound on it, a skein for each of the stones' colors.
+        for x in range(x0, x0 + 16):
+            for y, tone in ((y0 + 8, 4), (y0 + 9, 2)):
+                g.set_at((x, y), WOOD[tone])
+        for i, (light, mid, dark) in enumerate((((124, 164, 222), (72, 108, 180), (42, 62, 118)), ((122, 104, 150), (78, 62, 104), (48, 36, 68)),
+                                                ((236, 232, 220), (200, 194, 182), (150, 142, 134)), ((206, 96, 96), (150, 44, 58), (94, 26, 41)))):
+            cx = x0 + 2 + 4 * i
+            for y in range(y0 + 10, y0 + 19 - i % 2):
+                for x, ink in ((cx - 1, light), (cx, mid if (y + i) % 3 else dark), (cx + 1, dark)):
+                    g.set_at((x, y), ink)
+            g.set_at((cx, y0 + 14), GOLD[2])
+    elif piece == "tack":
+        # Bridles and a coil of rein on pegs.
+        for x in range(x0 + 1, x0 + 15):
+            g.set_at((x, y0 + 8), WOOD[5])
+            g.set_at((x, y0 + 9), WOOD[2])
+        for cx, long, ink in ((x0 + 3, 11, (150, 86, 48)), (x0 + 11, 9, (176, 52, 44))):
+            for y in range(long):
+                half = 2 if 1 < y < long - 2 else 1
+                for side in (-1, 1):
+                    g.set_at((cx + side * half, y0 + 10 + y), mix(ink, INK, .35 * (side > 0)))
+            for x in (-1, 0, 1):
+                g.set_at((cx + x, y0 + 10 + long), GOLD[2] if x == 0 else ink)
+        for x, y in ((6, 10), (7, 9), (8, 10), (6, 11), (8, 11), (6, 12), (8, 12), (7, 13), (7, 11)):
+            g.set_at((x0 + x, y0 + y + 2), TWINE[2])
+    elif piece == "line-board":
+        # The Order's courier line, painted on a board two tiles wide. The lamps on it are lit as the posts are (roost.py).
+        for y in range(y0 + 4, y0 + 27):
+            for x in range(x0 + 1, x0 + 47):
+                rim = x in (x0 + 1, x0 + 46) or y in (y0 + 4, y0 + 26)
+                g.set_at((x, y), WOOD[5 if y == y0 + 4 or x == x0 + 1 else 1] if rim else
+                         mix(T.SIGN_GREEN[1], T.SIGN_GREEN[0], .8 * (noise(x // 3, y // 2, 41) > .7)))
+        T.horn_mark(g, x0 + 4, y0 + 7, light=T.HORN[1])
+        for x in range(x0 + 16, x0 + 30):
+            if x % 2:
+                g.set_at((x, y0 + 9), T.HORN[0])
+        spots = [(x0 + R.LINE_LAMPS[key][0], y0 + R.LINE_LAMPS[key][1]) for key in R.LINE_ORDER]
+        for (ax, ay), (bx, by) in zip(spots, spots[1:]):
+            steps = max(abs(bx - ax), abs(by - ay))
+            for i in range(steps):
+                x, y = round(ax + (bx - ax) * i / steps), round(ay + (by - ay) * i / steps)
+                if (x + y) % 3:
+                    g.set_at((x, y), T.HORN[0])
+        for x, y in spots:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    if abs(dx) + abs(dy) < 2:
+                        g.set_at((x + dx, y + dy), (20, 26, 28) if dx == dy == 0 else (74, 88, 84))
     elif piece == "herbs":
-        for i, cx in enumerate((x0 + 3, x0 + 8, x0 + 12)):
-            for y in range(y0 + 3, y0 + 5):
+        for i, cx in enumerate((x0 + 3, x0 + 8, x0 + 13)):
+            for y in range(y0 + 7, y0 + 9):
                 g.set_at((cx, y), TWINE[1])
-            for y in range(y0 + 5, y0 + 13 + i % 2 * 2):
-                spread = (y - y0 - 5) // 3
-                for x in range(cx - 1 - spread, cx + 2 + spread):
-                    if noise(x, y, 41 + i) > .35:
-                        g.set_at((x, y), ramp(LEAF, 3.4 - (x - cx) * .5) if i != 1 else ramp(STRAW, 2.4 - (x - cx) * .4))
-    elif piece == "lantern":
-        cx = x0 + 8
-        for x in range(cx - 1, cx + 2):
-            g.set_at((x, y0 + 8), IRON[2])
-        for y in range(y0 + 9, y0 + 17):
-            for x in range(cx - 3, cx + 3):
-                edge = x in (cx - 3, cx + 2) or y in (y0 + 9, y0 + 16)
-                g.set_at((x, y), IRON[1] if edge else (FIRE[2] if y < y0 + 13 else FIRE[1]))
-        for y in range(y0 + 6, y0 + 22):
-            for x in range(cx - 8, cx + 8):
-                d = sqrt((x + .5 - cx) ** 2 + (y + .5 - y0 - 13) ** 2)
-                if 4 < d < 8:
-                    g.set_at((x, y), mix(g.get_at((x, y))[:3], (240, 180, 90), .14 * (1 - (d - 4) / 4)))
+            for y in range(y0 + 9, y0 + 14 + i % 2):
+                spread = (y - y0 - 8) // 3
+                for x in range(cx - spread, cx + 1 + spread):
+                    g.set_at((x, y), ramp(LEAF, 3.6 - (x - cx) - (x + y) % 2) if i != 1 else ramp(STRAW, 3 - (x - cx) - (x + y) % 2))
 
 
-def _rug(g, x0, y0, x1, y1):
+def _rug(g, x0, y0, x1, y1, cloth="red"):
     """A woven rug: a red field with a gold and cream border, a diamond medallion, and
     fringe at its ends."""
+    RUG = RUGS[cloth]
     px0, py0, px1, py1 = x0 * TILE + 3, y0 * TILE + 3, (x1 + 1) * TILE - 3, (y1 + 1) * TILE - 3
     cx, cy = (px0 + px1) / 2, (py0 + py1) / 2
     for y in range(py0, py1):
@@ -220,6 +270,9 @@ def _beam_band(g, x0, y0, w, h, vertical):
             g.set_at((x, y), ramp(BEAM, tone))
 
 
+FLOORS = {"planks": _planks, "flag": _flags, "barn": _barn}
+
+
 def room_ground(room):
     """The room's flat layer, opaque."""
     rows = R.grid(room)
@@ -236,9 +289,9 @@ def room_ground(room):
             if ch in (R.FLOOR, R.DOORWAY):
                 for y in range(ty * TILE, (ty + 1) * TILE):
                     for x in range(tx * TILE, (tx + 1) * TILE):
-                        g.set_at((x, y), (_planks if room.floor == "planks" else _flags)(x, y, seed))
+                        g.set_at((x, y), FLOORS[room.floor](x, y, seed))
     for rug in room.rugs:
-        _rug(g, *rug)
+        _rug(g, *rug, room.cloth)
     # Shade where the back and left walls stand over the floor.
     for y in range(3 * TILE, 3 * TILE + 8):
         for x in range(TILE, (w - 1) * TILE):
@@ -256,13 +309,41 @@ def room_ground(room):
         _decor(g, piece, col * TILE, TILE)
     # Wall tops: the coping along the back, the side walls, the front wall with its doorway.
     _beam_band(g, TILE - 6, TILE - 6, (w - 2) * TILE + 12, 6, False)
-    _beam_band(g, TILE - 6, TILE - 6, 6, (h - 1) * TILE + 6, True)
-    _beam_band(g, (w - 1) * TILE, TILE - 6, 6, (h - 1) * TILE + 6, True)
+    _beam_band(g, TILE - 6, TILE - 6, 6, (h - 2) * TILE + 12, True)
+    _beam_band(g, (w - 1) * TILE, TILE - 6, 6, (h - 2) * TILE + 12, True)
     dx = R.doorway(room)[0] * TILE
-    for x0, x1 in ((TILE - 6, dx), (dx + TILE, (w - 1) * TILE + 6)):
+    for x0, x1 in ((TILE - 6, dx), (dx + room.door_wide * TILE, (w - 1) * TILE + 6)):
         _beam_band(g, x0, (h - 1) * TILE, x1 - x0, 6, False)
-    _doorway(g, dx, (h - 1) * TILE)
+    if room.above:
+        _stairhead(g, dx, (h - 1) * TILE)
+    else:
+        for tile in range(room.door_wide):
+            _doorway(g, dx + tile * TILE, (h - 1) * TILE)
+        if room.door_wide > 1:                               # one opening, with a jamb at either end of it only
+            for tile in range(1, room.door_wide):
+                x = dx + tile * TILE
+                for y in range((h - 1) * TILE - 4, (h - 1) * TILE + 9):
+                    for xx in (x - 1, x):
+                        g.set_at((xx, y), g.get_at((x - 4 - (xx + y) % 2, y)))
     return g
+
+
+def _stairhead(g, x0, y0):
+    """The top of the stairs, looking down them: the flight stairs_up() draws, going away into the dark below."""
+    for y in range(y0, y0 + TILE):
+        step, row = divmod(y - y0, 4)
+        for x in range(x0, x0 + 2 * TILE):
+            k = x - x0
+            ink = WOOD[(5, 4, 2, 0)[row]]
+            if 8 <= k < 24:
+                ink = RUG[(2, 2, 0, 0)[row]] if 9 <= k < 23 else RUG[3] if row < 2 else GOLD[0]
+            if k in (0, 1, 30, 31):
+                ink = WOOD[4 if k in (0, 30) else 2]
+            g.set_at((x, y), mix(ink, VOID, min(.95, (y - y0) / 17)))
+    for left in (x0 - 2, x0 + 2 * TILE - 2):                     # a newel post either side
+        for y in range(y0 - 7, y0 + 6):
+            for k in range(4):
+                g.set_at((left + k, y), WOOD[5 if y == y0 - 7 else 4 if k == 0 else 1 if k == 3 else 3])
 
 
 def _doorway(g, x0, y0):
@@ -325,25 +406,29 @@ def _mill_ground(g, room, seed):
     cx, cy, rx, ry = cx * TILE, cy * TILE, rx * TILE + 4, ry * TILE + 4
     face_h = 2 * TILE
     W, H = g.get_size()
+    dusty = [((tx + (1.5 if name.startswith("mill") else 1)) * TILE, (bottom + 1) * TILE, 30 if name.startswith("mill") else 24)
+             for name, tx, bottom in room.things if name.startswith(("millstones", "flour-sacks"))]
     for y in range(H):
         for x in range(W):
             dx = (x + .5 - cx) / rx
             d = dx * dx + ((y + .5 - cy) / ry) ** 2
             if d <= 1:
                 c = _planks(x, y, seed)
-                if noise(x // 2, y // 2, seed + 7) > .94:
-                    c = mix(c, FLOUR[2], .3)                      # a little flour dust
+                near = max(1 - sqrt((x - fx) ** 2 + ((y - fy) * 1.7) ** 2) / reach for fx, fy, reach in dusty)
+                if near > 0 and noise(x, y, seed + 7) < near * .5:
+                    c = mix(c, FLOUR[2], .45)                     # flour, where it is ground and where it is stacked
                 g.set_at((x, y), mix(c, INK, max(0.0, d - .55) * .9))
                 continue
             if abs(dx) < 1:
                 arc = cy - ry * sqrt(1 - dx * dx)
                 if arc - face_h <= y + .5 < arc:
-                    g.set_at((x, y), _wall_face(room, x, int(y + .5 - (arc - face_h)), seed))
+                    round_wall = int(asin(dx) * rx + 400)              # measured along the wall, so its courses follow it
+                    g.set_at((x, y), _wall_face(room, round_wall, int(y + .5 - (arc - face_h)), seed))
                     continue
             # The coping: a band just outside the floor and over the face.
             outer = (dx / 1.06) ** 2 + ((y + .5 - cy + (face_h * .5 if y < cy else 0)) / (ry + (face_h * .5 if y < cy else 0) + 6)) ** 2
             if outer <= 1:
-                g.set_at((x, y), ramp(BEAM, 2.6 - (y < cy) * .4 + (noise(x // 4, y // 4, 9) - .5) * .5))
+                g.set_at((x, y), BEAM[2])
     for col in room.windows:
         _curved_window(g, col * TILE + 8, cx, cy, rx, ry, face_h)
     for piece, col in room.decor:
@@ -371,598 +456,638 @@ def _box(s, x0, y0, w, depth, h, top, front, seed=0, lip=True):
             s.set_at((x, y), ramp(front, tone + (noise(x, y // 3, seed + 1) - .5) * .4))
 
 
-def stool():
+def _picture(s, x0, y0, rows, inks):
+    """Set down a small drawing given as rows of letters; anything without an ink is see-through."""
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch in inks:
+                put(s, x0 + x, y0 + y, inks[ch])
+
+
+METAL = {"h": STEEL[4], "s": STEEL[3], "m": STEEL[2], "d": STEEL[1], "k": STEEL[0], "i": INK, "g": GOLD[2], "G": GOLD[3], "o": GOLD[1]}
+PAPER = {"W": LINEN[3], "w": LINEN[2], "v": LINEN[1], "~": (168, 158, 146), "r": (150, 44, 44)}
+
+
+def stool(cx=11):
+    """A stool drawn up to the table on its right, or with cx = 5 to one on its left."""
     s = surface(16, 16)
-    ground_shadow(s, 9.5, 13.8, 5, 1.3)
-    for x, top in ((4, 9), (11, 9), (8, 10)):
-        for y in range(top, 14):
-            s.set_at((x, y), WOOD[2] if x != 11 else WOOD[1])
-    for y in range(4, 10):
-        for x in range(2, 14):
-            dx, dy = (x + .5 - 8) / 6, (y + .5 - 6.5) / 2.6
+    ground_shadow(s, cx + 1, 14.2, 3.8, 1)
+    for x, tone in ((cx - 3, 2), (cx, 2), (cx + 2, 1)):
+        for y in range(10, 14):
+            s.set_at((x, y), WOOD[tone])
+    for y in range(6, 11):
+        for x in range(cx - 4, cx + 4):
+            dx, dy = (x + .5 - cx) / 4, (y + .5 - 8.4) / 2
             if dx * dx + dy * dy <= 1:
-                s.set_at((x, y), ramp(WOOD, 4.2 - dx * .9 - (dy > .4) * 1.6))
+                s.set_at((x, y), WOOD[2 if dy > .5 else 5 if dy < -.4 and dx < .3 else 4 if dx < .4 else 3])
     soft_outline(s)
     return s
 
 
-def table():
-    """A tavern table: a round top of boards with mugs, a plate of bread and a candle, on a
-    stout trestle."""
-    s = surface(32, 24)
-    ground_shadow(s, 18, 21.5, 13, 2)
-    for x in (9, 22):
-        for y in range(12, 21):
-            s.set_at((x, y), WOOD[2] if x == 9 else WOOD[1])
-            s.set_at((x + 1, y), WOOD[1])
-    for x in range(8, 24):
-        s.set_at((x, 19), WOOD[2])
-    for y in range(1, 14):
-        for x in range(1, 31):
-            dx, dy = (x + .5 - 16) / 15, (y + .5 - 6.5) / 5.5
-            if dx * dx + dy * dy > 1:
-                continue
-            edge = dx * dx + dy * dy > .7 and dy > .2
-            board = (x // 5) % 2
-            tone = 3.9 - dx * .8 - board * .3 - (x % 5 == 0) * .6
-            if edge:
-                tone = 2.0 - dx * .5
-            s.set_at((x, y), ramp(WOOD, tone))
-    # A pair of mugs with foam, a plate of bread, a candle.
-    for mx in (7, 20):
-        for y in range(3, 7):
-            for x in range(mx, mx + 3):
-                s.set_at((x, y), STEEL[3] if x == mx else STEEL[2] if y > 3 else LINEN[3])
-        s.set_at((mx + 3, 4), STEEL[1])
-    for y in range(6, 9):
-        for x in range(12, 18):
-            if (x - 14.5) ** 2 / 9 + (y - 7.5) ** 2 / 2 <= 1:
-                s.set_at((x, y), LINEN[2] if y > 6 else LINEN[3])
-    for x, y, c in ((13, 7, (186, 126, 62)), (14, 7, (206, 150, 80)), (15, 6, (186, 126, 62))):
-        s.set_at((x, y), c)
-    for y in range(2, 5):
-        s.set_at((25, y), LINEN[3])
-    s.set_at((25, 1), FIRE[2])
+def table(laid=0):
+    """A round tavern table on one stout leg, up to the waist: laid for one (0), or cleared but for a jug and two cups (1)."""
+    s = surface(32, 20)
+    ground_shadow(s, 17, 17.6, 7, 1.4)
+    for y in range(11, 17):                                      # the leg, and its splayed foot
+        reach = 2 if y < 15 else 3 if y == 15 else 5
+        for x in range(16 - reach, 16 + reach):
+            s.set_at((x, y), WOOD[3 if x < 16 - reach + 1 or y == 15 else 2 if x < 17 else 1])
+    for drop in (2, 1, 0):                                       # the top, two pixels thick
+        for y in range(1, 13):
+            for x in range(4, 28):
+                dx, dy = (x + .5 - 16) / 11.5, (y + .5 - 6 - drop) / 4.2
+                if dx * dx + dy * dy <= 1:
+                    rim = dx * dx + dy * dy > .78
+                    s.set_at((x, y), WOOD[2 if x < 19 else 1] if drop else WOOD[5 if rim and dx + dy < -.3 else 4 if rim or (y - 2) % 4 else 3])
+    if laid == 0:
+        _picture(s, 14, 1, (".f.", ".c.", ".c.", "ooo"), {"f": FIRE[2], "c": LINEN[3], "o": GOLD[1]})
+        _picture(s, 20, 4, ("WW", "sm", "md"), {**METAL, **PAPER})
+        _picture(s, 8, 5, (".WWW.", "wbBbw", ".vvv."), {**PAPER, "b": (186, 126, 62), "B": (218, 166, 96)})
+    else:
+        _picture(s, 15, 2, (".p.", "Ppq", "Ppq", ".qq"), {"P": CLAY_POT[3], "p": CLAY_POT[2], "q": CLAY_POT[1]})
+        for x, y in ((10, 5), (21, 6)):
+            _picture(s, x, y, ("sm", "md"), METAL)
     soft_outline(s)
     return s
 
 
-def counter(n):
-    """A shop counter n tiles long: a lit top with a ledger and a bell on it, and a front of
-    framed panels."""
-    w = n * TILE
-    s = surface(w, 24)
-    ground_shadow(s, w / 2 + 3, 22.5, w / 2 + 1, 1.5)
-    _box(s, 0, 2, w, 7, 13, WOOD, WOOD, seed=n)
-    for x in range(0, w):
-        for y in range(10, 22):
-            panel = (x % 16) in (0, 15) or y in (10, 21)
-            if panel:
-                s.set_at((x, y), WOOD[1] if (x % 16) == 15 or y == 21 else WOOD[4])
-    for y in range(3, 7):
-        for x in range(w - 22, w - 14):
-            s.set_at((x, y), (120, 40, 36) if y > 3 else LINEN[3])
-    s.set_at((w - 19, 4), LINEN[2])
-    for x, y, c in ((7, 4, GOLD[3]), (8, 4, GOLD[2]), (7, 5, GOLD[1]), (8, 5, GOLD[1]), (6, 5, GOLD[2])):
-        s.set_at((x, y), c)
-    soft_outline(s)
-    return s
+def _bottle(s, x, foot, color, tall=5):
+    """A stoppered bottle two pixels across, standing on foot."""
+    for y in range(foot - tall, foot):
+        if y < foot - tall + 2:
+            put(s, x, y, (150, 112, 70) if y == foot - tall else color)
+        else:
+            put(s, x, y, mix(color, (255, 255, 255), .35))
+            put(s, x + 1, y, color)
 
 
 def bar_shelf():
-    """The shelving behind the bar: bottles, mugs and a cask on three shelves."""
-    s = surface(64, 40)
+    """The shelving behind the bar: two rows of bottles and mugs, and a cask on its cradle below."""
+    s = surface(64, 32)
+    _shelf(s, 64, 26, (9, 17, 24))
     rng = random.Random(51)
-    for y in range(0, 40):
-        for x in range(0, 64):
-            frame = x in (0, 1, 62, 63) or y in (0, 1)
-            if frame:
-                s.set_at((x, y), WOOD[3] if x in (0, 1) or y in (0, 1) else WOOD[1])
-            else:
-                s.set_at((x, y), mix(WOOD[1], INK, .3))
-    for sy in (12, 24, 36):
-        for x in range(1, 63):
-            s.set_at((x, sy), WOOD[4])
-            s.set_at((x, sy + 1), WOOD[2])
-            s.set_at((x, sy + 2), mix(WOOD[1], INK, .4))
-    for shelf_y in (12, 24):
+    for foot in (9, 17):
         x = 3
         while x < 59:
-            kind = rng.random()
-            if kind < .55:
-                color = rng.choice(((60, 110, 60), (110, 40, 40), (60, 70, 120), (150, 110, 50)))
-                for y in range(shelf_y - 8, shelf_y):
-                    neck = y < shelf_y - 5
-                    for xx in range(x + neck, x + 3 - neck):
-                        s.set_at((xx, y), mix(color, (255, 255, 255), .4) if xx == x + neck and not neck else color)
-                x += 4
+            if rng.random() < .62:
+                _bottle(s, x, foot, rng.choice(((70, 120, 70), (140, 54, 50), (72, 84, 140), (170, 126, 58))), rng.choice((5, 6)))
+                x += 3
             else:
-                for y in range(shelf_y - 5, shelf_y):
-                    for xx in range(x, x + 3):
-                        s.set_at((xx, y), STEEL[3] if xx == x else STEEL[2])
-                s.set_at((x + 3, shelf_y - 4), STEEL[1])
-                x += 5
-    # A cask on its cradle on the bottom shelf.
-    for y in range(26, 36):
-        for x in range(20, 44):
-            dy = (y + .5 - 31) / 5
-            if abs(dy) <= 1:
-                tone = 3.6 - dy * 1.4 - ((x - 20) % 6 == 0) * .6
-                s.set_at((x, y), IRON[2] if x in (24, 39) else ramp(WOOD, tone))
-    for y in range(28, 34):
-        for x in range(17, 20):
-            s.set_at((x, y), ramp(WOOD, 4.4 - (y - 28) * .5))
-    s.set_at((18, 34), IRON[2])
-    soft_outline(s)
+                _picture(s, x, foot - 3, ("ss.", "smd", "sm."), METAL)
+                x += 4
+    for y in range(19, 24):                                      # the cask, lying down
+        for x in range(23, 41):
+            s.set_at((x, y), IRON[2] if x in (26, 37) else WOOD[(4, 5, 3, 3, 2)[y - 19]])
+    for y in range(20, 23):
+        s.set_at((22, y), WOOD[4])
+    put(s, 21, 22, GOLD[2])
+    for x in (6, 11, 47, 52):
+        _picture(s, x, 20, (".pp.", "Pppq", "Pppq", ".pq."), {"P": CLAY_POT[3], "p": CLAY_POT[2], "q": CLAY_POT[1]})
+    _against_the_wall(s, 26)
     return s
 
 
+def _against_the_wall(s, h):
+    """Finish a piece h tall that stands with its back to the wall: its rim, and its shade on the floor in front."""
+    soft_outline(s)
+    for x in range(s.get_width()):
+        if s.get_at((x, h - 1))[3]:
+            put(s, x, h, INK)
+            for y in (h + 1, h + 2):
+                if not s.get_at((x, y))[3]:
+                    put(s, x, y, T.SHADE)
+
+
 def hearth(frame):
-    """A stone fireplace: its chimney breast up the wall, a mantel beam with a pot and a
-    candlestick, the firebox with logs and a fire (frame 0-2 of its flicker), and a
-    hearthstone on the floor."""
+    """A stone fireplace: its chimney breast up the wall, a mantel at head height with a pot and a candlestick, the
+    firebox with logs and a fire (frame 0-2 of its flicker), and a hearthstone on the floor."""
     s = surface(32, 48)
     for y in range(0, 40):
-        for x in range(2, 30):
+        for x in range(4, 28):
             course, row = divmod(y, 5)
             bx = (x + (course % 2) * 4) % 8
             joint = row == 4 or bx == 7
-            tone = 2.6 - (x - 2) / 28 * 1.0 + (row == 0) * .6 + (noise((x + (course % 2) * 4) // 8, course, 61) - .5) * 1.0
+            tone = 2.6 - (x - 4) / 24 * 1.0 + (row == 0) * .6 + (noise((x + (course % 2) * 4) // 8, course, 61) - .5) * 1.0
             s.set_at((x, y), FLAG[0] if joint else ramp(FLAG, tone))
-    for x in range(0, 32):
-        for y, tone in ((20, 4.4), (21, 3.4), (22, 2.0)):
-            s.set_at((x, y), ramp(WOOD, tone - (x > 26) * .6))
-    for x, y, c in ((5, 18, IRON[1]), (6, 18, IRON[2]), (5, 19, IRON[1]), (6, 19, IRON[1]), (4, 19, IRON[0]),
-                    (25, 16, GOLD[2]), (25, 17, GOLD[1]), (25, 18, GOLD[1]), (24, 19, GOLD[1]), (26, 19, GOLD[1]),
-                    (25, 15, LINEN[3]), (25, 14, FIRE[2])):
-        s.set_at((x, y), c)
-    # The firebox.
-    for y in range(26, 40):
-        for x in range(7, 25):
-            arch = y < 28 and (x < 9 or x > 22)
-            if not arch:
-                s.set_at((x, y), mix(INK, (60, 20, 10), (y - 26) / 14 * .6))
-    for x in range(8, 24):
-        s.set_at((x, 38), ramp(BARK, 2.6 - (x % 5 == 0)))
-        s.set_at((x, 37), ramp(BARK, 3.2 - (x % 5 == 0)))
+    for x in range(2, 30):
+        for y, tone in ((25, 5), (26, 3), (27, 2)):
+            s.set_at((x, y), WOOD[tone - (x > 25 and tone > 2)])
+    _picture(s, 6, 22, (".ii.", "Iiik", ".ik."), {"I": IRON[2], "i": IRON[1], "k": IRON[0]})
+    _picture(s, 23, 20, (".f.", ".c.", ".c.", ".g.", "ggo"), {**METAL, "f": FIRE[2], "c": LINEN[3]})
+    for y in range(30, 40):                                      # the firebox
+        for x in range(9, 23):
+            if not (y == 30 and x in (9, 22)):
+                s.set_at((x, y), mix(INK, (60, 20, 10), (y - 30) / 10 * .6))
+    for x in range(11, 21):
+        s.set_at((x, 38), BARK[2 - (x % 5 == 0)])
+        s.set_at((x, 37), BARK[3 - (x % 5 == 0)])
     rng = random.Random(70 + frame)
-    for tongue in range(5):
-        fx = 10 + tongue * 3 + rng.choice((-1, 0, 1))
-        height = rng.randint(4, 9) if tongue in (1, 2, 3) else rng.randint(3, 5)
+    for tongue in range(4):
+        fx = 12 + tongue * 2 + rng.choice((0, 1))
+        height = rng.randint(4, 6) if tongue in (1, 2) else rng.randint(2, 4)
         for i in range(height):
-            y = 36 - i
-            wobble = round(sin(i * .9 + frame * 2.1 + tongue) * .8)
-            core = i < height * .5
-            for x in range(fx + wobble - (i < height - 2), fx + wobble + 1 + (i < height - 2)):
+            y, core = 36 - i, i < height * .5
+            wobble = round(sin(i * .9 + frame * 2.1 + tongue) * .6)
+            for x in range(fx + wobble, fx + wobble + 1 + (i < height - 1)):
                 put(s, x, y, FIRE[2 if core else 1] if i < height - 1 else FIRE[0])
-    for x in range(10, 22):
+    for x in range(12, 20):
         if noise(x, frame, 72) > .4:
             s.set_at((x, 36), FIRE[3])
-    # The hearthstone.
-    for y in range(40, 47):
-        for x in range(0, 32):
-            s.set_at((x, y), ramp(FLAG, 4.2 - (y - 40) * .4 - (x > 27) * .7 - (x % 10 == 9) * .8 if y < 45 else 1.4))
-    for y in range(40, 44):
-        for x in range(8, 24):
+    for y in range(40, 46):                                      # the hearthstone
+        for x in range(3, 29):
+            s.set_at((x, y), ramp(FLAG, 4.2 - (y - 40) * .4 - (x > 24) * .7 - (x % 9 == 8) * .8 if y < 44 else 1.4))
+    for y in range(40, 43):
+        for x in range(10, 22):
             s.set_at((x, y), mix(s.get_at((x, y))[:3], FIRE[1], .18 - (y - 40) * .04))
     soft_outline(s)
     return s
 
 
 def forge(frame):
-    """A smith's forge: a brick hearth under a stone hood that narrows up into the wall,
-    coals glowing on its bed (frame 0-2), the bellows on its left and tongs hung on its
-    right."""
+    """A smith's forge: a waist-high brick hearth under a stone hood that narrows up into the wall, coals glowing on
+    its bed (frame 0-2), the bellows on its left and tongs hung on its right."""
     s = surface(32, 48)
-    for y in range(0, 26):
-        inset = max(0, 8 - y // 3) if y < 24 else 0
-        for x in range(4 + inset - 4, 28 - inset + 4):
-            if not 2 <= x < 30:
-                continue
-            tone = 2.4 - (x - 2) / 28 * 1.2 + (y % 6 == 0) * .5 - (y % 6 == 5) * .7
+    for y in range(0, 24):                                       # the hood, wider as it comes down
+        half = 6 + max(0, y - 6) // 3
+        for x in range(16 - half, 16 + half):
+            tone = 2.4 - (x - 4) / 24 * 1.2 + (y % 6 == 0) * .5 - (y % 6 == 5) * .7
             s.set_at((x, y), ramp(FLAG, tone + (noise(x // 5, y // 6, 81) - .5) * .7))
-    for y in range(24, 26):
-        for x in range(2, 30):
-            s.set_at((x, y), FLAG[4] if y == 24 else FLAG[1])
-    # The brick hearth block, its top a bed of coals.
-    for y in range(26, 44):
-        for x in range(2, 30):
-            if y < 32:
-                d = abs(x + .5 - 16) / 12
-                heat = (noise(x, y, 82 + frame) + (1 - d)) / 2
-                if y == 26:
-                    s.set_at((x, y), BRICK[4])
-                    continue
-                s.set_at((x, y), FIRE[3] if heat > .82 else FIRE[2] if heat > .66 else FIRE[1] if heat > .5 else
-                         (120, 40, 24) if heat > .35 else (60, 26, 20))
-                continue
-            course, row = divmod(y - 32, 3)
-            joint = row == 2 or (x + course * 3) % 6 == 5
-            s.set_at((x, y), BRICK[0] if joint else ramp(BRICK, 3.2 - (x - 2) / 28 * 1.2 + (row == 0) * .6))
-    for x in range(2, 30):
-        s.set_at((x, 32), BRICK[5])
-        s.set_at((x, 44), BRICK[0])
-    # Bellows on the left, tongs hung on the right.
-    for y in range(34, 42):
-        for x in range(0, 6):
-            if abs(x - 2.5) <= (y - 33) / 2.5:
-                s.set_at((x, y), (92, 56, 40) if (y - 34) % 2 else (122, 78, 54))
-    for y in range(28, 34):
-        s.set_at((1, y), WOOD[3])
-    for y in range(28, 42):
-        s.set_at((29, y), IRON[3] if y < 36 else IRON[2])
-        s.set_at((30, y), IRON[1])
-    # Glow on the hood's underside.
-    for y in range(18, 26):
+    for x in range(4, 28):
+        s.set_at((x, 24), FLAG[4])
+        s.set_at((x, 25), FLAG[1])
+    for y in range(26, 32):                                      # under it, the sooty back wall in the coals' light
         for x in range(6, 26):
-            if s.get_at((x, y))[3]:
-                s.set_at((x, y), mix(s.get_at((x, y))[:3], FIRE[1], (.12 + frame * .04) * (y - 17) / 8))
+            s.set_at((x, y), mix(INK, FIRE[0], .06 + (y - 26) * (.05 + frame * .012)))
+    for y in range(32, 45):                                      # the hearth: a bed of coals, and the bricks it stands on
+        for x in range(4, 28):
+            if y < 37:
+                heat = (noise(x, y, 82 + frame) + 1 - abs(x + .5 - 16) / 12) / 2
+                rim = y in (32, 36) or x in (4, 27)
+                s.set_at((x, y), BRICK[4 if y == 36 or x == 4 else 2] if rim else FIRE[3] if heat > .82 else FIRE[2] if heat > .66 else
+                         FIRE[1] if heat > .5 else (150, 48, 26) if heat > .35 else (66, 28, 22))
+                continue
+            course, row = divmod(y - 37, 3)
+            joint = row == 2 or (x + course * 3) % 6 == 5
+            s.set_at((x, y), BRICK[0] if joint or y == 44 else ramp(BRICK, 3.2 - (x - 4) / 24 * 1.2 + (row == 0) * .6))
+    _picture(s, 0, 36, ("..w.", "..w.", "LLlk", "llkk", "LLlk", "llkk", ".lk."), {"w": WOOD[4], "L": (140, 92, 62), "l": (112, 70, 50), "k": (76, 46, 36)})
+    _picture(s, 28, 35, ("s.s", "s.s", ".s.", "m.m", "m.m", "m.m", "d.d"), METAL)
     soft_outline(s)
     return s
 
 
 def stairs_up():
-    """Stairs up to the inn's upper floor, climbing along the back wall into the dark of the
-    stairwell, with a rail on the open side."""
+    """The inn's stairs: one straight flight, the same width from the floor to the dark at the top, up through an
+    opening in the back wall, with a string and a newel post either side."""
     s = surface(32, 48)
-    for step in range(9):
-        y0 = 44 - step * 5
-        x0 = 2 + step
-        for y in range(y0 - 5, y0):
-            for x in range(x0, 30):
-                tread = y < y0 - 3
-                tone = (4.2 if y == y0 - 5 else 3.6) if tread else 2.0
-                s.set_at((x, y), ramp(WOOD, tone - (x > 24) * .7 - step * .12))
-    for y in range(0, 6):
-        for x in range(10, 30):
-            s.set_at((x, y), mix(INK, BEAM[1], y / 8))
-    for i in range(46):
-        x, y = 30, 46 - i
-        if y >= 0:
-            s.set_at((x, y), WOOD[4])
-            s.set_at((x + 1, y), WOOD[1])
-        if i % 8 == 4 and y > 3:
-            for k in range(1, 5):
-                put(s, 28 + (k % 2), y - k, WOOD[2])
+    for y in range(0, 47):
+        for x in range(0, 32):
+            if y < 34 and (x in (0, 31) or y < 3):               # the opening's posts and lintel
+                s.set_at((x, y), BEAM[4 if x == 0 or y == 0 else 2])
+            elif y < 34 and x in (1, 30):
+                s.set_at((x, y), BEAM[1])
+    for y in range(3, 47):                                       # eleven steps, each a lit tread and a shaded riser
+        step, row = divmod(46 - y, 4)
+        fade = max(0.0, (step - 3) / 8) ** 1.1                    # and the upper ones lost in the stairwell
+        for x in range(2, 30):
+            ink = WOOD[(0, 2, 4, 5)[row]]
+            if 8 <= x < 24:                                      # a runner up the middle, gold at its edges
+                ink = RUG[(0, 0, 2, 2)[row]] if 9 <= x < 23 else RUG[3] if row > 1 else GOLD[0]
+            if x in (2, 29):
+                ink = WOOD[1]
+            s.set_at((x, y), mix(ink, INK, min(.96, fade + (x > 26) * .12)))
+    for left in (0, 29):                                         # the strings, and the posts at the foot
+        for y in range(34, 47):
+            for k in range(3):
+                s.set_at((left + k, y), WOOD[4 if k == 0 else 1 if k == 2 else 3])
+        for k in range(3):
+            s.set_at((left + k, 32), WOOD[5])
+            s.set_at((left + k, 33), WOOD[2])
     soft_outline(s)
     return s
 
 
 def bed(quilt):
-    """A bed head to the wall: a carved headboard, a white pillow, a quilt with its fold,
-    and a footboard."""
+    """A bed with its head to the wall, a little longer than whoever sleeps in it: a carved headboard, a pillow, a
+    quilt with its sheet turned down, and a footboard."""
     s = surface(16, 32)
     pal = QUILTS[quilt]
-    for y in range(0, 7):
+    for y in range(0, 26):
         for x in range(1, 15):
-            s.set_at((x, y), ramp(WOOD, 3.8 - (y > 4) * 1.6 - (x > 12) * .6 + (y == 0) * .6))
-    for x in (1, 14):
-        for y in range(0, 31):
-            s.set_at((x, y), WOOD[3] if x == 1 else WOOD[1])
-    for y in range(7, 12):
-        for x in range(3, 13):
-            if not (y in (7, 11) and x in (3, 12)):
-                s.set_at((x, y), LINEN[3] if y < 9 and x < 10 else LINEN[2] if y < 11 else LINEN[1])
-    for y in range(12, 28):
-        for x in range(2, 14):
-            tone = 2.6 - (x - 2) / 12 * .9 + (y == 12) * 1.2 + (y == 13) * .5
-            if (x + y * 2) % 7 == 0 and y > 14:
-                tone -= .6                                     # stitching
-            s.set_at((x, y), ramp(pal, tone))
-    for x in range(2, 14):
-        s.set_at((x, 12), LINEN[3])
-    for y in range(28, 31):
-        for x in range(1, 15):
-            s.set_at((x, y), ramp(WOOD, 3.4 - (y - 28) * .8 - (x > 12) * .5))
-    soft_outline(s)
+            if y < 5:
+                ink = WOOD[5 if y == 0 else 2 if y == 4 or x > 12 else 4]
+            elif x in (1, 14):
+                ink = WOOD[4 if x == 1 else 1]
+            elif y < 9:
+                ink = LINEN[1] if x in (2, 13) else LINEN[3] if y < 7 and x < 10 else LINEN[2]
+            elif y == 9:
+                ink = LINEN[0]
+            elif y < 12:
+                ink = LINEN[3 if y == 10 else 2]
+            elif y < 23:
+                ink = ramp(pal, 2.6 - (x - 2) / 12 * .9 + (y == 12) * .8 - ((x + y * 2) % 6 == 0) * .7)
+            else:
+                ink = WOOD[4 if y == 23 else 3 if y == 24 else 1]
+            s.set_at((x, y), ink)
+    _against_the_wall(s, 26)
     return s
 
 
-def partition(n):
-    """A low plank partition n tiles long, with a capping rail."""
-    w = n * TILE
-    s = surface(w, 24)
-    _box(s, 0, 2, w, 3, 18, WOOD, WOOD, seed=90 + n)
-    for x in range(0, w):
-        for y in range(6, 20):
-            if x % 5 == 4:
-                s.set_at((x, y), WOOD[1])
-    soft_outline(s)
+def nightstand():
+    """A stand by a bed, with a candle and a book on it."""
+    s = surface(16, 22)
+    _picture(s, 4, 7, ("55555554", "44444443", "44444443", "22222221", "33333332", "3111111v", "31333312", "313gg312", "31111112", "22222221"),
+             {**{str(n): WOOD[n] for n in range(6)}, "v": WOOD[2], "g": GOLD[2]})
+    _picture(s, 5, 3, (".f.", ".c.", ".c.", "ooo"), {"f": FIRE[2], "c": LINEN[3], "o": GOLD[1]})
+    _picture(s, 8, 7, ("RRR", "www"), {"R": QUILTS[2][1], "w": LINEN[2]})
+    _against_the_wall(s, 17)
+    return s
+
+
+def wardrobe():
+    """A two-door wardrobe, taller than a person by a hat."""
+    s = surface(32, 26)
+    for y in range(0, 20):
+        for x in range(5, 27):
+            if y < 2:
+                ink = WOOD[5 if y == 0 else 2]
+            elif y > 17:
+                ink = WOOD[1 if y == 18 else 0]
+            elif x in (5, 26):
+                ink = WOOD[4 if x == 5 else 1]
+            elif x in (15, 16):
+                ink = WOOD[1 if x == 15 else 4]
+            else:
+                col = (x - 6) if x < 15 else (x - 17)
+                sunk = 1 <= col <= 7 and (4 <= y <= 9 or 11 <= y <= 16)
+                edge = sunk and (y in (4, 11) or col == 1)
+                ink = WOOD[1 if edge else 2 if sunk else 3]
+            s.set_at((x, y), ink)
+    for x in (14, 17):
+        s.set_at((x, 10), GOLD[2])
+    _against_the_wall(s, 20)
+    return s
+
+
+def bookcase():
+    """Two shelves of books people have left behind, and a stack nobody has put away."""
+    s = surface(32, 30)
+    _shelf(s, 32, 24, (8, 15, 22))
+    rng = random.Random(63)
+    spines = ((150, 52, 46), (64, 92, 138), (80, 118, 74), (178, 134, 62), (116, 72, 120), (188, 176, 150))
+    for foot in (8, 15, 22):
+        x = 3
+        while x < 29:
+            if rng.random() < .12:
+                x += 2
+                continue
+            ink, tall = rng.choice(spines), rng.choice((4, 5, 5))
+            for wide in range(rng.choice((1, 2, 2))):
+                for y in range(foot - tall, foot):
+                    put(s, x + wide, y, mix(ink, INK, .3 * wide) if y != foot - tall + 1 else mix(ink, (255, 236, 190), .45))
+            x += wide + 1
+    _against_the_wall(s, 24)
     return s
 
 
 def anvil():
+    """An anvil on its stump, at the hip: the horn to the left, a flat face, a narrow waist and spread feet."""
     s = surface(16, 16)
-    ground_shadow(s, 9.5, 14, 6, 1.4)
-    for y in range(9, 15):
-        for x in range(5, 11):
-            s.set_at((x, y), ramp(BARK, 3.2 - (x - 5) * .4))
-    for y in range(3, 9):
-        for x in range(1, 15):
-            if y < 6 or 5 <= x <= 10:
-                if y == 3 and x < 3:
-                    continue
-                tone = 3.6 - (y > 5) * 1.4 - (x > 11) * .6 + (y == 3) * .8
-                s.set_at((x, y), ramp(STEEL, tone - 1.0))
+    ground_shadow(s, 9, 14, 5, 1.2)
+    _picture(s, 2, 4, (
+        "....hhhhhhh.",
+        ".hhsssssssm.",
+        "...dsssmd...",
+        "....msmd....",
+        "...hsssmd...",
+        "..tttttttt..",
+        "..uTTTTTTv..",
+        "..uuvuuvuv..",
+        "..xxvxxvxx.."), {**METAL, "t": BARK[4], "T": BARK[3], "u": BARK[2], "v": BARK[1], "x": BARK[1]})
     soft_outline(s)
     return s
 
 
 def grindstone():
+    """A round grindstone turning in its trough, with a crank to work it."""
     s = surface(16, 16)
-    ground_shadow(s, 9.5, 14, 6, 1.4)
-    for y in range(9, 15):
-        for x in (3, 12):
-            s.set_at((x, y), WOOD[3] if x == 3 else WOOD[1])
-    for x in range(2, 14):
-        s.set_at((x, 10), WOOD[3])
-        s.set_at((x, 14), WOOD[2])
-    for y in range(1, 13):
-        for x in range(4, 12):
-            dy = (y + .5 - 7) / 6
-            if abs(dy) <= 1 and abs(x + .5 - 8) <= 3.5 * sqrt(1 - dy * dy) + .5:
-                s.set_at((x, y), ramp(FLAG, 3.6 - dy * 1.3 - (x > 9) * .8 - ((y + 0) % 3 == 0) * .4))
-    for x, y in ((13, 6), (14, 6), (14, 5)):
-        s.set_at((x, y), WOOD[3])
+    ground_shadow(s, 9, 14.2, 5.5, 1.1)
+    for y in range(2, 13):
+        for x in range(2, 12):
+            d = sqrt((x + .5 - 7) ** 2 + (y + .5 - 7) ** 2)
+            if d <= 4.2:
+                light = (x + .5 - 7) + (y + .5 - 7)
+                s.set_at((x, y), FLAG[5 if light < -3 else 3 if light < 3 else 2] if d > 3.1 else FLAG[1] if d > 2.5 else FLAG[3 if light < 1 else 2])
+    _picture(s, 6, 6, ("sm....", "mddddh", ".....b"), {**METAL, "b": WOOD[4]})
+    _picture(s, 2, 10, ("Bbbbbbbbbb", "BaAaaaAaac", "Bccccccccc", "B........c"),
+             {"B": WOOD[4], "b": WOOD[3], "c": WOOD[1], "a": (70, 104, 128), "A": (128, 164, 184)})
     soft_outline(s)
     return s
 
 
-def _blade(s, x, top, length, hilt):
-    for y in range(top, top + length):
-        s.set_at((x, y), STEEL[4] if y < top + 2 else STEEL[3])
-        s.set_at((x + 1, y), STEEL[2])
-    for dx in (-1, 0, 1, 2):
-        s.set_at((x + dx, top + length), GOLD[2] if hilt else STEEL[2])
-    for y in range(top + length + 1, top + length + 4):
-        s.set_at((x, y), WOOD[2])
-        s.set_at((x + 1, y), WOOD[1])
-    s.set_at((x, top + length + 4), GOLD[3] if hilt else STEEL[3])
-
-
 def rack_swords():
-    """A weapon rack against the wall: two uprights, a bar with sword hilts hung from it and
-    their blades standing point down in the slotted foot."""
-    s = surface(32, 32)
-    ground_shadow(s, 18, 29.5, 13, 1.6)
-    for x in (2, 28):
-        for y in range(4, 30):
-            s.set_at((x, y), WOOD[4] if x == 2 else WOOD[2])
-            s.set_at((x + 1, y), WOOD[2] if x == 2 else WOOD[1])
-    for x in range(2, 30):
-        for y, c in ((6, WOOD[4]), (7, WOOD[2]), (24, WOOD[4]), (25, WOOD[3]), (26, WOOD[3]), (27, WOOD[1])):
-            s.set_at((x, y), c)
-    for i, x in enumerate((7, 12, 17, 22)):
-        # Point down: hilt at the top bar, blade into the foot.
-        s.set_at((x, 4), GOLD[3] if i % 2 else STEEL[3])
-        for y in range(5, 8):
-            s.set_at((x, y), WOOD[2])
-            s.set_at((x + 1, y), WOOD[1])
-        for dx in (-1, 0, 1, 2):
-            s.set_at((x + dx, 8), GOLD[2] if i % 2 else STEEL[2])
-        for y in range(9, 24):
-            s.set_at((x, y), STEEL[4] if y < 11 else STEEL[3])
-            s.set_at((x + 1, y), STEEL[2])
+    """Five swords stood point down in a rack to the waist: pommel, grip and guard above the rail, the blades below it."""
+    s = surface(32, 26)
+    for x in range(3, 29):
+        for y in range(11, 19):
+            s.set_at((x, y), mix(WOOD[1], INK, .35))                                  # the back board, in shade
+        for y, tone in ((9, 5), (10, 2), (19, 4), (20, 2)):
+            s.set_at((x, y), WOOD[tone])
+    for x in (1, 28):
+        for y in range(7, 21):
+            for k in range(3):
+                s.set_at((x + k, y), WOOD[5 if y == 7 else 4 if k == 0 else 1 if k == 2 else 3])
+    for i, x in enumerate((4, 9, 14, 19, 24)):
+        fine = i % 2 == 0
+        inks = {**METAL, "p": GOLD[3] if fine else STEEL[4], "q": GOLD[2] if fine else STEEL[2], "l": BARK[2] if fine else (70, 60, 92), "e": BARK[1] if fine else (48, 42, 66)}
+        _picture(s, x, 4, (".p..", ".l..", ".e..", "pqqq", *(".hm.",) * 11), inks)
+    for x in range(3, 29):
+        s.set_at((x, 19), WOOD[4])
+    _against_the_wall(s, 21)
+    return s
+
+
+def rack_axes():
+    """Two axes, a war hammer and a mace hung on a board, heads up, the board standing to the shoulder."""
+    s = surface(32, 26)
+    for x in range(3, 29):
+        for y in range(6, 19):
+            s.set_at((x, y), mix(WOOD[1], INK, .35))
+        for y, tone in ((5, 5), (6, 2), (12, 4), (13, 2), (19, 4), (20, 2)):
+            s.set_at((x, y), WOOD[tone])
+    for x in (1, 28):
+        for y in range(4, 21):
+            for k in range(3):
+                s.set_at((x + k, y), WOOD[5 if y == 4 else 4 if k == 0 else 1 if k == 2 else 3])
+    haft = {"w": BARK[4], "W": BARK[3], "l": BARK[1], "g": GOLD[2]}
+    heads = ((5, ("hsswW..", "hsmwW..", "ssmwW..", ".smwW..", "...wW..")), (10, (".hsssm.", ".hssmd.", ".ggggg.", "...wW..", "...wW..")),
+             (16, ("..hsm..", ".hssmd.", ".hsmmd.", "..smd..", "...wW..")), (22, ("hsswWsh", "hsmwWsm", "ssmwWmm", ".smwWm.", "...wW..")))
+    for x, rows in heads:
+        _picture(s, x, 2, (*rows, *("...wW..",) * 8, "...ll..", "...ll..", "...gg.."), {**METAL, **haft})
+    for x in range(3, 29):
+        if s.get_at((x, 13))[:3] == WOOD[2][:3] or x % 6 != 3:
+            put(s, x, 19, WOOD[4])
+    _against_the_wall(s, 21)
+    return s
+
+
+def coal_bin():
+    """Charcoal for the forge, in a low plank bin."""
+    s = surface(16, 16)
+    ground_shadow(s, 9, 14.2, 5.5, 1.1)
+    for y in range(4, 10):
+        for x in range(2, 14):
+            if (x - 8) ** 2 / 36 + (y - 9) ** 2 / 26 <= 1:
+                lump = noise(x // 2, y // 2, 171)
+                s.set_at((x, y), (78, 78, 90) if lump > .8 and (x + y) % 2 else (48, 46, 56) if lump > .4 else (28, 26, 34))
+    for y in range(9, 14):
+        for x in range(2, 14):
+            s.set_at((x, y), WOOD[5 if y == 9 else 1 if y == 11 or x == 13 else 3 if y < 11 else 2])
+    for x in (2, 13):
+        s.set_at((x, 8), WOOD[4])
+    soft_outline(s)
+    return s
+
+
+def quench_trough():
+    """The trough beside the anvil. A blade is only as good as the water it goes into."""
+    s = surface(16, 16)
+    ground_shadow(s, 9, 14.2, 5.8, 1.1)
+    for y in range(6, 14):
+        for x in range(1, 15):
+            if y < 10:
+                rim = x in (1, 2, 13, 14) or y == 6
+                s.set_at((x, y), WOOD[5 if y == 6 or x == 1 else 3] if rim else (70, 112, 140) if y > 7 else (44, 74, 98))
+            else:
+                s.set_at((x, y), WOOD[5 if y == 10 else 1 if y == 13 or x == 14 else 3 if y == 11 else 2])
+    for x, y in ((5, 8), (6, 8), (9, 9), (10, 9)):
+        s.set_at((x, y), (156, 196, 212))
+    for x in (4, 11):
+        for y in range(10, 14):
+            s.set_at((x, y), IRON[3 if x == 4 else 2])
     soft_outline(s)
     return s
 
 
 def rack_spears():
-    """A tall rack of spears and a halberd, heads up."""
-    s = surface(16, 40)
-    ground_shadow(s, 10, 38, 6, 1.4)
-    for y in range(20, 38):
-        for x in range(1, 15):
-            if y in (24, 25, 35, 36) or x in (1, 14):
-                s.set_at((x, y), WOOD[4] if y in (24, 35) or x == 1 else WOOD[2])
-    for i, x in enumerate((4, 8, 11)):
-        for y in range(6 + i % 2 * 2, 37):
-            s.set_at((x, y), ramp(WOOD, 3.4 - (y > 30) * .5))
-        top = 6 + i % 2 * 2
-        for k in range(5):
-            for dx in range(-max(0, 1 - abs(k - 2) // 1) , 2):
-                put(s, x + dx, top - 5 + k, STEEL[4] if dx <= 0 else STEEL[2])
-        if i == 1:
-            for y in range(top + 1, top + 5):
-                put(s, x + 1, y, STEEL[3])
-                put(s, x + 2, y, STEEL[2] if y < top + 4 else STEEL[1])
+    """Two spears and a halberd in a stand, heads up, a head taller than whoever carries one."""
+    s = surface(16, 28)
+    for y, tone in ((13, 4), (14, 2), (20, 4), (21, 2)):
+        for x in range(2, 14):
+            s.set_at((x, y), WOOD[tone])
+    for x in (1, 13):
+        for y in range(12, 23):
+            s.set_at((x, y), WOOD[4 if x == 1 else 3])
+            s.set_at((x + 1, y), WOOD[2 if x == 1 else 1])
+    for x, top, head in ((4, 5, ("h..", "sm.", "sm.")), (7, 0, (".h..", ".sh.", ".ssm", ".smd", ".sm.")), (12, 5, ("h..", "sm.", "sm."))):
+        for y in range(top + 3, 21):
+            s.set_at((x, y), WOOD[4])
+        _picture(s, x - (len(head[0]) == 4), top, head, METAL)
+    for x in range(2, 14):
+        s.set_at((x, 14), WOOD[2])
+        s.set_at((x, 21), WOOD[2])
+    _against_the_wall(s, 23)
+    return s
+
+
+def _cask(s, cx, foot):
+    """A barrel to the hip, seen from above and in front: a lid in its chime ring, bowed staves and three hoops."""
+    tall, ry = 7.6, 1.7
+    top = foot - tall
+    half = lambda y: 3.9 + .9 * sin(pi * max(0.0, min(1.0, (y - top) / tall)))
+    for y in range(int(top - ry), int(foot + ry) + 1):
+        for x in range(int(cx - 5), int(cx + 6)):
+            yy = y + .5
+            dx = (x + .5 - cx) / half(yy)
+            if abs(dx) >= 1:
+                continue
+            arc = ry * sqrt(1 - dx * dx)
+            lid = ((x + .5 - cx) / half(top)) ** 2 + ((yy - top) / ry) ** 2
+            if lid <= 1:
+                put(s, x, y, WOOD[(5 if yy < top else 2) if lid > .5 else 4 - ((x - int(cx)) % 3 == 1)])
+            elif top + arc <= yy <= foot + arc:
+                down = round(yy - top - arc)
+                if down in (1, 4, 7):
+                    put(s, x, y, IRON[3 if dx < -.3 else 2 if dx < .3 else 1])
+                else:
+                    put(s, x, y, WOOD[max(1, min(4, int(3.6 - dx * 1.5)) - (x % 3 == 0))])
+
+
+def barrel():
+    s = surface(16, 16)
+    ground_shadow(s, 9.5, 14, 4.6, 1.2)
+    _cask(s, 8, 12.4)
     soft_outline(s)
     return s
 
 
 def weapon_barrel():
-    """A barrel stuffed with swords and an axe, hilts up."""
-    base = T.barrel()
-    s = surface(16, 24)
-    s.blit(base, (0, 8))
-    for x, top, hilt in ((5, 2, True), (8, 0, False), (11, 3, True)):
-        for y in range(top, top + 4):
-            s.set_at((x, y), WOOD[2])
-        s.set_at((x - 1, top + 4), GOLD[2] if hilt else STEEL[2])
-        s.set_at((x, top + 4), GOLD[2] if hilt else STEEL[2])
-        s.set_at((x + 1, top + 4), GOLD[1] if hilt else STEEL[1])
-        for y in range(top + 5, 12):
-            s.set_at((x, y), STEEL[3])
-    for y in range(1, 4):
-        for x in range(9, 12):
-            s.set_at((x, y), STEEL[3] if x < 11 else STEEL[1])
+    """A barrel stood full of blades somebody means to get to, hilts up."""
+    s = surface(16, 20)
+    ground_shadow(s, 9.5, 18, 4.6, 1.2)
+    _cask(s, 8, 16.4)
+    for x, y, rows, fine in ((4, 3, (".p.", ".l.", "qqq", ".s.", ".m."), True), (7, 1, (".p.", ".l.", ".l.", "qqq", ".s.", ".s.", ".m."), False),
+                             (10, 4, (".p.", ".l.", "qqq", ".m."), True)):
+        _picture(s, x - 1, y, rows, {**METAL, "p": GOLD[3] if fine else STEEL[4], "q": GOLD[2] if fine else STEEL[2], "l": BARK[2]})
     soft_outline(s)
     return s
 
 
-def _stand(s):
-    """A mannequin's cross-footed stand and post."""
-    for x in range(3, 13):
-        s.set_at((x, 30), WOOD[3] if x < 9 else WOOD[2])
-        s.set_at((x, 31), WOOD[1])
-    for y in range(18, 30):
-        s.set_at((7, y), WOOD[3])
-        s.set_at((8, y), WOOD[1])
+def crate():
+    """A crate to the hip, its lid showing."""
+    s = surface(16, 16)
+    ground_shadow(s, 9.5, 14.2, 5, 1.2)
+    T._crate(s, 3, 6, 10, 8, 4, 150)
+    soft_outline(s)
+    return s
+
+
+def crates():
+    """Three crates: a big one with a small one on its lid, and another beside it."""
+    s = surface(32, 24)
+    ground_shadow(s, 17, 22.2, 12, 1.4)
+    return _heap(s, (T._crate, 4, 12, 12, 10, 4, 151), (T._crate, 6, 5, 9, 6, 3, 152), (T._crate, 17, 14, 10, 8, 4, 153))
+
+
+_STAND = ("....WX....", "....WX....", "..WWWWXX..")
 
 
 def armor_mail():
-    """A hauberk of mail on a stand, under an open helm."""
-    s = surface(16, 32)
-    ground_shadow(s, 9.5, 30.5, 5, 1.2)
-    _stand(s)
-    for y in range(7, 22):
-        half = 5 if y < 10 else 4 if y < 20 else 5
-        for x in range(8 - half - (y < 10) * 1, 8 + half + (y < 10) * 1):
-            ring = (x + y) % 2
-            tone = 3.0 - (x - 2) / 12 * 1.4 + ring * .5 - (y > 18) * .4
-            s.set_at((x, y), ramp(STEEL, tone))
-    for x in range(4, 12):
-        s.set_at((x, 15), (100, 66, 40))                     # a belt
-    s.set_at((7, 15), GOLD[2])
-    for y in range(1, 7):
-        for x in range(5, 11):
-            if (x + .5 - 8) ** 2 / 9 + (y + .5 - 4.5) ** 2 / 12 <= 1:
-                s.set_at((x, y), ramp(STEEL, 3.6 - (x - 5) * .4 + (y < 3) * .6))
-    for x in range(6, 10):
-        s.set_at((x, 5), INK)
+    """A mail shirt on a stand, under an open helm: the size of the person it was made for."""
+    s = surface(16, 20)
+    ground_shadow(s, 8.8, 18, 4.4, 1)
+    _picture(s, 3, 1, (
+        "....hs....",
+        "...hssm...",
+        "..hsssmd..",
+        "..gggggo..",
+        "..siiimd..",
+        "...msmd...",
+        ".smsmsmdd.",
+        "smsmsmsmdd",
+        "ms.msmsd.d",
+        "sm.smsmd.d",
+        "...bbgbb..",
+        "..smsmsmd.",
+        "..msmsmdd.",
+        "..s.sm.dd.", *_STAND), {**METAL, "b": BARK[2], "W": WOOD[4], "X": WOOD[2]})
     soft_outline(s)
     return s
 
 
 def armor_plate():
-    """A suit of plate on a stand: a domed breastplate catching the light, pauldrons, and a
-    visored helm with a plume."""
-    s = surface(16, 32)
-    ground_shadow(s, 9.5, 30.5, 5, 1.2)
-    _stand(s)
-    for y in range(9, 23):
-        half = 4 if y < 20 else 3
-        for x in range(8 - half, 8 + half):
-            dx = (x + .5 - 8) / half
-            tone = 3.2 - dx * 1.6 + (abs(dx + .4) < .2) * 1.0 - (y > 16) * .5 - (y == 16) * 1.0
-            s.set_at((x, y), ramp(STEEL, tone))
-    for cx in (3, 12):
-        for y in range(8, 12):
-            for x in range(cx - 2, cx + 2):
-                if abs(x + .5 - cx) <= 2 - (y == 11):
-                    s.set_at((x, y), ramp(STEEL, 3.4 - (cx > 8) * 1.2 + (y == 8) * .6))
-    for y in range(2, 9):
-        for x in range(5, 11):
-            if (x + .5 - 8) ** 2 / 9 + (y + .5 - 5.5) ** 2 / 12 <= 1:
-                s.set_at((x, y), ramp(STEEL, 3.4 - (x - 5) * .4 + (y < 4) * .6))
-    for x in range(6, 10):
-        s.set_at((x, 5), INK if x % 2 else STEEL[1])
-    for y, x in ((0, 9), (1, 8), (1, 9), (0, 10)):
-        s.set_at((x, y), (170, 40, 44))
+    """A suit of plate on a stand: a visored helm with a plume, pauldrons, and a breastplate catching the light."""
+    s = surface(16, 20)
+    ground_shadow(s, 8.8, 18, 4.4, 1)
+    _picture(s, 3, 1, (
+        "....hsrr..",
+        "...hssmrr.",
+        "..hsssmdr.",
+        "..iigiimd.",
+        "..hsgsmd..",
+        "...msmd...",
+        "hss.gg.mmd",
+        "hsmhhssmsd",
+        ".mdhhssdmd",
+        "...hhsmd..",
+        "...hssmd..",
+        "...gggoo..",
+        "..hsmsmmd.",
+        "..sm.ds.d.", *_STAND), {**METAL, "r": (184, 48, 50), "W": WOOD[4], "X": WOOD[2]})
     soft_outline(s)
     return s
 
 
 def shield_rack():
-    """Shields leaning on a low rail: a round wooden one with a boss, a kite shield with a
-    gold chevron, and a small steel buckler."""
-    s = surface(32, 24)
-    ground_shadow(s, 18, 22, 13, 1.5)
+    """Three shields stood along a rail, each as big as the arm it goes on: a round one of boards with an iron boss, a
+    kite shield with a chevron, and a steel one."""
+    s = surface(32, 22)
     for x in range(1, 31):
-        s.set_at((x, 9), WOOD[4])
-        s.set_at((x, 10), WOOD[2])
-    for x in (2, 29):
-        for y in range(9, 22):
-            s.set_at((x, y), WOOD[3] if x == 2 else WOOD[1])
-    for y in range(6, 22):                                   # the round shield
-        for x in range(3, 14):
-            d = sqrt((x + .5 - 8.5) ** 2 + (y + .5 - 14) ** 2)
-            if d <= 5.6:
-                s.set_at((x, y), IRON[2] if d > 4.8 else STEEL[4] if d < 1.2 else ramp(WOOD, 3.4 - (x - 3) * .2 - (x % 3 == 0) * .6))
-    for y in range(4, 22):                                   # the kite shield
-        half = 5 if y < 12 else max(0, 5 - (y - 12) // 2)
-        for x in range(19 - half, 19 + half):
-            edge = x in (19 - half, 19 + half - 1) or y == 4
-            chevron = abs(abs(x + .5 - 19) - (y - 6) * .7) < 1 and y < 14
-            s.set_at((x, y), STEEL[3] if edge else GOLD[2] if chevron else (60, 74, 130) if x < 19 else (44, 54, 100))
-    for y in range(13, 22):                                  # the buckler
-        for x in range(23, 31):
-            d = sqrt((x + .5 - 27) ** 2 + (y + .5 - 17.5) ** 2)
-            if d <= 4:
-                s.set_at((x, y), ramp(STEEL, 3.4 - (x - 23) * .3 + (d < 1.5) * 1.0))
-    soft_outline(s)
+        for y, tone in ((7, 5), (8, 2), (15, 4), (16, 2)):
+            s.set_at((x, y), WOOD[tone])
+    for x in (1, 29):
+        for y in range(5, 17):
+            s.set_at((x, y), WOOD[4 if x == 1 else 3])
+            s.set_at((x + 1, y), WOOD[2 if x == 1 else 1])
+    rings = lambda inks: {**METAL, **inks}
+    _picture(s, 4, 6, ("..hhss..", ".hbbcbs.", "hbbhhcbm", "hbbhscbm", "sbbsmcbm", "sbbccbbd", ".sbbcbd.", "..mmdd.."),
+             rings({"b": WOOD[4], "c": WOOD[2]}))
+    _picture(s, 12, 4, ("hhhhssss", "hBBBNNNm", "hBBGGNNm", "hBGGGGNm", "hGGBNGGm", "hGBBNNGm", "sBBBNNNm", ".sBBNNm.", "..sBNm..", "...sm..."),
+             rings({"B": QUILTS[2][1], "N": QUILTS[2][0]}))
+    _picture(s, 20, 6, ("..hhss..", ".hssmms.", "hssssmmm", "hssGgmmd", "ssmgomdd", "ssmmmmdd", ".smmmdd.", "..mddd.."), METAL)
+    _against_the_wall(s, 17)
     return s
 
 
 def _shelf(s, w, h, shelves):
-    """An open shelving unit against the wall, its back in shade."""
+    """An open shelving unit against the wall, h tall, its back in shade."""
     for y in range(h):
         for x in range(w):
-            frame = x in (0, 1, w - 2, w - 1) or y in (0, 1)
-            if frame:
-                s.set_at((x, y), WOOD[3] if x in (0, 1) or y in (0, 1) else WOOD[1])
+            if x == 0 or y == 0:
+                ink = WOOD[4]
+            elif x == w - 1:
+                ink = WOOD[1]
             else:
-                s.set_at((x, y), mix(WOOD[1], INK, .3))
+                ink = mix(WOOD[1], INK, .4)
+            s.set_at((x, y), ink)
     for sy in shelves:
         for x in range(1, w - 1):
             s.set_at((x, sy), WOOD[4])
             s.set_at((x, sy + 1), WOOD[2])
-            if sy + 2 < h:
-                s.set_at((x, sy + 2), mix(WOOD[1], INK, .4))
 
 
 def helm_shelf():
-    """A shelf of helms (a nasal helm, a kettle hat, a great helm) with gauntlets below."""
-    s = surface(32, 40)
-    _shelf(s, 32, 40, (16, 30, 38))
-    for cx, kind in ((7, 0), (16, 1), (25, 2)):
-        for y in range(7, 16):
-            for x in range(cx - 4, cx + 4):
-                dx, dy = (x + .5 - cx) / 4, (y + .5 - 12) / 4.5
-                inside = dx * dx + dy * dy <= 1 if kind != 2 else abs(dx) <= .9 and y >= 8
-                if kind == 1 and y >= 13:
-                    inside = abs(dx) <= 1.2
-                if inside:
-                    s.set_at((x, y), ramp(STEEL, 3.4 - dx * 1.2 + (dy < -.5) * .6))
-        if kind == 0:
-            for y in range(12, 16):
-                s.set_at((cx, y), STEEL[1])
-        if kind == 2:
-            for x in range(cx - 3, cx + 3):
-                s.set_at((x, 11), INK)
-    for cx in (9, 20):
-        for y in range(23, 30):
-            for x in range(cx - 3, cx + 3):
-                s.set_at((x, y), ramp(STEEL, 3.0 - (x - cx + 3) * .3 - (y > 27) * .6))
-    soft_outline(s)
+    """Helms on a shelf (a nasal helm, a kettle hat, a great helm), and folded gambesons, gauntlets and boots below."""
+    s = surface(32, 30)
+    _shelf(s, 32, 24, (8, 15, 22))
+    _picture(s, 3, 2, ("..hs..", ".hssm.", "hsssmm", "gggggo", "siismd", ".s.sm."), METAL)
+    _picture(s, 12, 3, ("..hssm..", "..hssm..", "..ggoo..", "hsssssmd", ".kkkkkk."), METAL)
+    _picture(s, 23, 2, (".hssm.", "hsgsmd", "iigiid", "hsgsmd", "sisimd", ".smmd."), METAL)
+    cloth = {**METAL, "P": QUILTS[0][2], "p": QUILTS[0][3], "N": QUILTS[2][1], "n": QUILTS[2][2], "v": LINEN[0], "V": LINEN[2], "b": BARK[3], "B": BARK[2], "c": BARK[1]}
+    _picture(s, 3, 10, ("ppppppp", "PPPPPPP", "VVVVVVV", "vvvvvvv", "nnnnnnn"), cloth)
+    _picture(s, 3, 19, ("VVVVVVV", "ppppppp", "PPPPPPP"), cloth)
+    for x in (13, 18, 24):
+        _picture(s, x, 10, ("s.sm", "hssm", ".hs.", "gggo", "hsmd"), cloth)
+    for x in (13, 21):
+        _picture(s, x, 18, ("bB.bB.", "bB.bB.", "bB.bB.", "bBBbBB"), cloth)
+    _against_the_wall(s, 24)
     return s
 
 
+def _heap(s, *pieces):
+    """Set pieces down one in front of another, each with its own rim: (draw, where it goes...)."""
+    for draw, *where in pieces:
+        one = surface(*s.get_size())
+        draw(one, *where)
+        soft_outline(one)
+        s.blit(one, (0, 0))
+    return s
+
+
+def _pot(s, x, foot, lid=False):
+    """A clay crock, or a lidded jar of something green."""
+    inks = {"P": CLAY_POT[3], "p": CLAY_POT[2], "q": CLAY_POT[1]} if not lid else {"P": (166, 196, 172), "p": (110, 142, 118), "q": (70, 96, 82), "l": WOOD[4]}
+    _picture(s, x, foot - 4 - lid, ("lll.",) * lid + ((".pp.", "Pppq", "Pppq", ".pq.") if not lid else ("Ppq.", "Ppq.", "Ppq.", "Ppq.")), inks)
+
+
 def shelf_jars():
-    """General goods: crocks and jars, a cheese wheel, loaves and a coil of rope."""
-    s = surface(32, 40)
-    _shelf(s, 32, 40, (14, 27, 38))
-    rng = random.Random(55)
-    for shelf in (14, 27):
+    """General goods: crocks and jars, loaves, a cheese, and a box and a coil of rope at the bottom."""
+    s = surface(32, 30)
+    _shelf(s, 32, 24, (8, 15, 22))
+    bread = {"b": (218, 164, 92), "B": (176, 118, 60), "g": GOLD[3], "G": GOLD[2], "o": GOLD[1], "h": GOLD[0]}
+    for foot, row in ((8, "jjc.cjL"), (15, "cLKjcj")):
         x = 3
-        while x < 27:
-            kind = rng.choice(("jar", "crock", "loaf", "cheese"))
-            if kind == "jar":
-                for y in range(shelf - 7, shelf):
-                    for xx in range(x, x + 4):
-                        s.set_at((xx, y), (120, 70, 40) if y == shelf - 7 else ramp(((60, 80, 70), (90, 120, 100), (150, 180, 160)), 1.6 - (xx - x) * .4 + (y < shelf - 4) * .6))
-                x += 5
-            elif kind == "crock":
-                for y in range(shelf - 6, shelf):
-                    for xx in range(x, x + 5):
-                        if abs(xx + .5 - x - 2.5) <= 2.5 - (y == shelf - 6):
-                            s.set_at((xx, y), ramp(CLAY_POT, 2.6 - (xx - x) * .4 + (y == shelf - 5) * .8))
-                x += 6
-            elif kind == "loaf":
-                for y in range(shelf - 3, shelf):
-                    for xx in range(x, x + 5):
-                        s.set_at((xx, y), (206, 150, 80) if y == shelf - 3 else (168, 112, 56))
-                x += 6
-            else:
-                for y in range(shelf - 4, shelf):
-                    for xx in range(x, x + 6):
-                        s.set_at((xx, y), GOLD[3] if y == shelf - 4 else GOLD[2] if xx < x + 4 else GOLD[1])
-                x += 7
-    for y in range(30, 37):
-        for x in range(18, 27):
-            if 2 <= sqrt((x + .5 - 22.5) ** 2 + ((y + .5 - 33.5) * 1.3) ** 2) <= 4.2:
-                s.set_at((x, y), ramp(STRAW, 3.0 - (x - 18) * .2 - ((x + y) % 2) * .5))
-    soft_outline(s)
+        for ch in row:
+            if ch in "jc":
+                _pot(s, x, foot, ch == "j")
+            elif ch == "L":
+                _picture(s, x, foot - 2, (".bb.", "bBBB"), bread)
+            elif ch == "K":
+                _picture(s, x, foot - 3, ("gggg", "GGho", "GGGo"), bread)
+            x += 2 if ch == "." else 4 + (ch != "j")
+    _picture(s, 3, 18, ("bbbbbbb", "BBBBBBv", "vvvvvvv", "BBBBBBv"), {"b": WOOD[5], "B": WOOD[3], "v": WOOD[1]})
+    _picture(s, 14, 18, ("..RRRR..", ".RqqqqQ.", "RrRRRrrQ", ".QqqqQQ."), {"R": STRAW[4], "r": STRAW[2], "q": STRAW[0], "Q": STRAW[1]})
+    _pot(s, 25, 22)
+    _against_the_wall(s, 24)
     return s
 
 
@@ -970,44 +1095,82 @@ CLAY_POT = ((90, 46, 30), (128, 70, 44), (166, 100, 62), (196, 132, 86))
 
 
 def shelf_potions():
-    """Potions and tonics in stoppered flasks of red, blue and green, with boxes below."""
-    s = surface(32, 40)
-    _shelf(s, 32, 40, (14, 27, 38))
-    rng = random.Random(57)
-    for shelf in (14, 27):
-        x = 3
-        while x < 28:
-            color = rng.choice(POTIONS)
-            tall = rng.random() < .5
-            h = 8 if tall else 6
-            for y in range(shelf - h, shelf):
-                neck = y < shelf - h + 3
-                for xx in range(x + neck, x + 4 - neck):
-                    if y == shelf - h:
-                        s.set_at((xx, y), (140, 100, 60))
-                    else:
-                        lit = xx == x + 1 and not neck
-                        s.set_at((xx, y), mix(color, (255, 255, 255), .5) if lit else color if xx < x + 3 else mix(color, INK, .35))
-            x += 5
-    for x0 in (4, 17):
-        for y in range(31, 38):
-            for x in range(x0, x0 + 11):
-                s.set_at((x, y), ramp(WOOD, 3.8 - (y > 32) * 1.2 - (x > x0 + 8) * .6))
-    soft_outline(s)
+    """Potions and tonics in stoppered flasks, with boxes below."""
+    s = surface(32, 30)
+    _shelf(s, 32, 24, (8, 15, 22))
+    for foot, row in ((8, (0, 1, 2, 0, 3, 1, 4)), (15, (1, 2, 4, 0, 0, 3, 2))):
+        for i, which in enumerate(row):
+            color = POTIONS[which]
+            _picture(s, 3 + i * 4, foot - 5, (".k.", ".n.", "hpp", "ppd", "ppd"),
+                     {"k": (160, 118, 72), "n": mix(color, (255, 255, 255), .25), "h": mix(color, (255, 255, 255), .6), "p": color, "d": mix(color, INK, .35)})
+    for x in (3, 12, 21):
+        _picture(s, x, 18, ("bbbbbbb", "BBBgBBv", "BBBBBBv", "vvvvvvv"), {"b": WOOD[5], "B": WOOD[3], "v": WOOD[1], "g": GOLD[2]})
+    _against_the_wall(s, 24)
     return s
 
 
-def chest():
+def gourds():
+    """Three yellow gourds in a heap, ribbed, with curled stalks."""
     s = surface(16, 16)
-    ground_shadow(s, 9.5, 14.2, 6.5, 1.3)
-    _box(s, 1, 3, 14, 4, 8, WOOD, WOOD, seed=95)
-    for y in range(3, 15):
-        for x in (3, 12):
-            s.set_at((x, y), IRON[2] if y < 7 else IRON[1])
-    for x in range(1, 15):
-        s.set_at((x, 7), IRON[2])
-    for x, y, c in ((7, 8, GOLD[3]), (8, 8, GOLD[2]), (7, 9, GOLD[1]), (8, 9, GOLD[1])):
-        s.set_at((x, y), c)
+    ground_shadow(s, 8.8, 14, 5.4, 1.2)
+    inks = {str(n): T.GOURD[n] for n in range(5)}
+    inks["g"], inks["G"] = (84, 96, 40), (62, 74, 32)
+    one = ("...G.", "..g..", ".343.", "34321", "33221", ".211.")
+    return _heap(s, *((_picture, x, y, one, inks) for x, y in ((6, 4), (3, 8), (9, 8))))
+
+
+def sacks():
+    """Two sacks of meal, one stood in front of the other."""
+    s = surface(16, 16)
+    ground_shadow(s, 8.6, 14, 6.6, 1.2)
+    return _heap(s, (_sack, 6, 2, T.BURLAP), (_sack, 1, 5, T.BURLAP))
+
+
+# What each shop keeps on its counter, either side of whoever is behind it: (x, top, rows).
+SCALES = (".....G.....", ".ggggggggg.", ".o...g...o.", "ggg..g..ggg", ".o...g...o.", ".....g.....", "...ooooo...")
+ON_TOP = {
+    "inn": ((4, 3, ("WWW.", "smd.", "smdd", "smd.")), (9, 5, ("WWW.", "smd.", "smdd", "smd.")),
+            (33, 5, (".WWWWvWWWW.", "W~~~WvW~~~W", "WWWWWvWWWWW", "rrrrrrrrrrr"))),
+    "arms": ((3, 5, ("..hsm......", "..smdbbbbbb", "..smd......")), (36, 0, ("WWWWWWW", "W~~~~~W", "WWWWWWW", "W~~~~WW", "WWWWWrW", "WWWWWWw", "vvvvvvv"))),
+    "armour": ((4, 3, ("ppppppp.", "PPPPPPPp", "nnnnnnn.", "NNNNNNNn", "vvvvvvv.")), (35, 4, (".hsssm.", "hsggsmd", "ssoosmd", ".mmddd."))),
+    "goods": ((3, 3, SCALES), (34, 1, (".CC.", "jJJj", "JJjk", "JJjk", "Jjjk", ".jk.")), (40, 6, (".Gg", "Ggo"))),
+    # Emeric's bench: a lens on its stand, a bit of each stone's glass, and the end of somebody's thread.
+    "glass": ((3, 1, (".ggg.", "gCCCg", "gCCWg", "gCCCg", ".ggg.", "..o..", ".ooo.")),
+              (12, 5, (".aA.", "aaAA", "aAAz", ".Az.")), (18, 6, (".e.", "eEE", "EEf")), (23, 5, (".W.", "WWC", "WCC", ".C.")), (28, 6, (".q.", "qQQ", "Qxx")),
+              (34, 4, ("..WWWWW.", "..W~~~W.", "..WW~WW.", "q.WWWWW.", ".q......", "..qqqqqq"))),
+    # Nessa's: the licence ledger lying open, a stamp, and a hand bell.
+    "roost": ((4, 5, (".WWWWvWWWW.", "W~~~WvW~~~W", "WWWWWvWWWWW", "rrrrrrrrrrr")), (20, 5, (".qQ.", ".qQ.", "qQQx")), (35, 3, ("..o..", ".gGo.", ".gGo.", "gGGoo", ".mmm."))),
+}
+
+
+def counter(shop):
+    """A shop counter three tiles long and waist high: whoever serves behind it shows from the belt up."""
+    w, top, deep, tall = 3 * TILE, 5, 8, 8
+    s = surface(w, 23)
+    ground_shadow(s, w / 2, 21.6, w / 2 - 1, 1.3)
+    for x in range(1, w - 1):
+        for y in range(top, top + deep):
+            s.set_at((x, y), WOOD[5 if y == top or x == 1 else 3 if y == top + 4 else 4])        # two boards
+        for y in range(top + deep, top + deep + tall):
+            row, col = y - top - deep, (x - 1) % 15
+            if row == 0:
+                ink = WOOD[5]                                                                      # the lip
+            elif row == tall - 1:
+                ink = WOOD[0]
+            elif col == 0 or x == w - 2 or row == 1:
+                ink = WOOD[2]
+            else:
+                ink = WOOD[1] if row == 2 or col == 1 else WOOD[3] if row == tall - 2 or col == 14 else WOOD[2]    # a sunk panel
+            s.set_at((x, y), ink)
+    inks = {**METAL, **PAPER, "b": WOOD[2], "P": QUILTS[0][2], "p": QUILTS[0][3], "N": QUILTS[2][1], "n": QUILTS[2][2],
+            "C": LINEN[2], "J": CLAY_POT[3], "j": CLAY_POT[2], "k": CLAY_POT[1],
+            "a": (150, 206, 244), "A": (72, 122, 206), "z": (40, 66, 132), "e": (134, 118, 168), "E": (74, 60, 104), "f": (44, 34, 64),
+            "q": (214, 92, 92), "Q": (164, 40, 52), "x": (100, 24, 38)}
+    for x, y, rows in ON_TOP[shop]:
+        for dx in range(max(map(len, rows))):                                                      # what it stands in
+            if y + len(rows) < top + deep and dx < len(rows[-1]) and rows[-1][dx] != ".":
+                put(s, x + dx + 1, y + len(rows), WOOD[3])
+        _picture(s, x, y, rows, inks)
     soft_outline(s)
     return s
 
@@ -1022,71 +1185,131 @@ NUT_X = 44            # the stone nut's centre, from the left of the (unflipped)
 
 
 def millstones(flip=False):
-    """A pair of millstones in their wooden tun on a low platform: the hopper above on its
-    horse frame feeding grain to the eye of the runner stone, a spout of meal into a sack at
-    the front, and the stone spindle rising from the tun to the stone nut, a small cog wheel
-    up at the height of the great spur wheel. Flipped, the spindle is on the left, so the
-    right-hand pair's nut meets the spur wheel too."""
+    """A pair of millstones in their wooden tun on a low platform, waist high: the hopper above on its horse frame
+    feeding grain to the eye of the runner stone, a spout of meal into a sack at the front, and the stone spindle rising
+    from the platform to the stone nut, a small cog wheel up at the height of the great spur wheel. Flipped, the spindle
+    is on the left, so the right-hand pair's nut meets the spur wheel too."""
     s = surface(48, 72)
-    oy = 32                                                     # where the old 40 px drawing starts
-    ground_shadow(s, 27, oy + 37.5, 22, 2.2)
-    _box(s, 2, oy + 26, 44, 4, 6, WOOD, WOOD, seed=101)
-    for y in range(oy + 14, oy + 30):
-        for x in range(6, 42):
-            dx = (x + .5 - 24) / 18
-            arc = 5 * sqrt(max(0.0, 1 - dx * dx))
-            if y + .5 < oy + 20 - arc or y + .5 > oy + 26 + arc:
+    ground_shadow(s, 27, 69.5, 21, 1.8)
+    _box(s, 2, 58, 44, 5, 5, WOOD, WOOD, seed=101)
+    cx, top, tall, rx, ry = 22, 52, 7, 13, 4
+    for y in range(top - ry - 1, top + tall + ry + 1):
+        for x in range(cx - rx, cx + rx):
+            dx = (x + .5 - cx) / rx
+            arc = ry * sqrt(max(0.0, 1 - dx * dx))
+            if y + .5 < top - arc or y + .5 > top + tall + arc:
                 continue
-            if y + .5 < oy + 20 + arc:
-                rr = sqrt(dx * dx + ((y + .5 - oy - 20) / 5) ** 2)
-                if rr > .86:
-                    s.set_at((x, y), ramp(WOOD, 4.4 - dx * .8))       # the tun's rim
-                else:
-                    s.set_at((x, y), ramp(FLAG, 3.8 - dx * .8 - (int(rr * 6) % 2) * .5))  # the runner stone
+            if y + .5 < top + arc:
+                rr = sqrt(dx * dx + ((y + .5 - top) / ry) ** 2)
+                s.set_at((x, y), ramp(WOOD, 4.4 - dx * .8) if rr > .8 else ramp(FLAG, 3.8 - dx * .8 - (int(rr * 5) % 2) * .5))   # the tun's rim, the runner stone
             else:
-                board = int((asin(max(-1.0, min(1.0, dx))) + pi / 2) / .3)
-                s.set_at((x, y), ramp(WOOD, 3.0 - dx * 1.4 - (board % 2) * .4))
-    for x in range(22, 27):
-        s.set_at((x, oy + 20), INK)                                 # the eye
-    for y in range(oy + 28, oy + 33):
-        s.set_at((24, y), WOOD[2])
-        s.set_at((25, y), WOOD[1])
-    for y in range(oy + 31, oy + 38):
-        for x in range(20, 30):
-            if abs(x + .5 - 25) <= 3 + (y - oy - 31) * .4:
-                s.set_at((x, y), ramp(FLOUR, 2.6 - (x - 20) * .25))
-    # The stone spindle, up from the tun's side to the stone nut.
-    for y in range(4, oy + 18):
-        s.set_at((NUT_X, y), WOOD[3])
-        s.set_at((NUT_X + 1, y), WOOD[1])
-        if y % 12 == 0:
-            s.set_at((NUT_X, y), IRON[3])
-            s.set_at((NUT_X + 1, y), IRON[1])
-    # The horse frame, the hopper on it and the shoe.
-    for x in (12, 35):
-        for y in range(oy + 2, oy + 22):
-            s.set_at((x, y), WOOD[3] if x == 12 else WOOD[2])
+                board = int((asin(max(-1.0, min(1.0, dx))) + pi / 2) / .4)
+                hoop = round(y + .5 - top - arc) in (2, 6)
+                s.set_at((x, y), IRON[2 if dx < 0 else 1] if hoop else ramp(WOOD, 3.0 - dx * 1.4 - (board % 2) * .5))
+    for y in range(4, 61):                                       # the spindle, up from the platform to the stone nut
+        band = y % 12 == 0
+        s.set_at((NUT_X, y), IRON[3] if band else WOOD[3])
+        s.set_at((NUT_X + 1, y), IRON[1] if band else WOOD[1])
+    for x in (cx - 9, cx + 7):                                   # the horse frame, the hopper on it and the shoe
+        for y in range(40, 53):
+            s.set_at((x, y), WOOD[4 if x < cx else 3])
             s.set_at((x + 1, y), WOOD[1])
-    for y in range(oy + 4, oy + 14):
-        half = 9 - (y - oy - 4) * .7
-        for x in range(round(24 - half), round(24 + half)):
-            tone = 3.6 - (x - 24 + half) / (2 * half) * 1.4 + (y == oy + 4) * .8
-            s.set_at((x, y), ramp(WOOD, tone))
-    for x in range(17, 31):
-        s.set_at((x, oy + 5), ramp(STRAW, 3.4 - (x % 3 == 0)))      # grain in the hopper
-    for y in range(oy + 14, oy + 18):
-        s.set_at((25, y), WOOD[2])
+    for y in range(38, 46):
+        half = 8 - (y - 38) * .8
+        for x in range(round(cx - half), round(cx + half)):
+            s.set_at((x, y), WOOD[5] if y == 38 else STRAW[4 - (x % 3 == 0) - (y == 40)] if y < 41 and abs(x + .5 - cx) < half - 1 else
+                     ramp(WOOD, 3.6 - (x - cx + half) / (2 * half) * 1.4))
+    for y in range(46, 51):
+        s.set_at((cx, y), STRAW[3])
+        s.set_at((cx + 1, y), WOOD[2])
+    s.set_at((cx, 51), INK)
+    s.set_at((cx + 1, 51), INK)
+    _picture(s, cx - 4, 62, (                                    # the sack it runs into, its mouth rolled down
+        ".FFFFFf.", "3FFFFff1", "33222211", ".222111.", ".232211.", ".222111.", ".111100."),
+             {**{str(n): SACKING[n] for n in range(5)}, "F": FLOUR[3], "f": FLOUR[2]})
     # The stone nut: a small cog wheel on the spindle's head, seen from above.
     for y in range(0, 9):
         for x in range(NUT_X - 5, NUT_X + 7):
             dx, dy = (x + .5 - NUT_X - 1) / 5.5, (y + .5 - 3.5) / 2.6
             r = dx * dx + dy * dy
-            if r <= 1:
+            if r <= 1 and 0 <= x < 48:
                 s.set_at((x, y), ramp(WOOD, 3.8 - dx * 1.0 - (dy > .3) * 1.2))
-            elif r <= 1.5 and (x + y) % 2 == 0:
+            elif r <= 1.5 and (x + y) % 2 == 0 and 0 <= x < 48:
                 s.set_at((x, y), ramp(WOOD, 2.8 - dx))               # its cogs
     soft_outline(s)
     return pygame.transform.flip(s, True, False) if flip else s
+
+
+def hoist():
+    """The sack hoist's chain hanging down through the trap, with a full sack on its hook."""
+    s = surface(16, 48)
+    for y in range(0, 36):
+        s.set_at((8, y), IRON[3] if y % 3 else IRON[1])
+    for x, y in ((7, 35), (7, 36), (8, 37), (9, 36)):
+        s.set_at((x, y), IRON[2])
+    _sack(s, 4, 37)
+    soft_outline(s)
+    return s
+
+
+def _sack(s, x, y, cloth=None):
+    """A full sack to the hip, its neck gathered and tied: square in the shoulder, sagging at the foot."""
+    cloth = cloth or SACKING
+    _picture(s, x, y, (
+        "...3.42..",
+        "....tt...",
+        "..34432..",
+        ".3443322.",
+        ".3433332.",
+        ".3433322.",
+        "334333221",
+        "333333221",
+        ".3222211."), {**{str(n): cloth[n] for n in range(5)}, "t": TWINE[1]})
+
+
+def flour_sacks():
+    """Three full flour sacks: two stood side by side and one set on top."""
+    s = surface(32, 20)
+    ground_shadow(s, 16.5, 18, 11, 1.2)
+    return _heap(s, (_sack, 6, 9), (_sack, 16, 9), (_sack, 11, 1))
+
+
+SACKING = ((104, 92, 72), (146, 134, 110), (184, 174, 150), (214, 206, 184), (234, 230, 214))
+
+
+def wheelbarrow():
+    """A wooden barrow half full of grain, about as long as whoever pushes it is tall."""
+    s = surface(32, 16)
+    ground_shadow(s, 17, 14.2, 10, 1.1)
+    _picture(s, 5, 3, (
+        ".......GgGGgGg......",
+        ".....GgGGgGGgGgG....",
+        "WWWWBBBBBBBBBBBBB...",
+        "wwwwwbbbbbbbbbbbv...",
+        ".....wbbbbbbbbbv.kk.",
+        "......wbbbbbbbvBkwwk",
+        "......wvvvvvvvwwwxwk",
+        "......w......w.kwwk.",
+        "......w......w..kk.."), {"G": STRAW[4], "g": STRAW[2], "W": WOOD[5], "w": WOOD[2], "B": WOOD[5], "b": WOOD[3], "v": WOOD[1], "k": IRON[1], "x": IRON[3]})
+    soft_outline(s)
+    return s
+
+
+def fern():
+    """A fern in a clay pot, to the shoulder."""
+    s = surface(16, 18)
+    ground_shadow(s, 9, 16.4, 4, 1)
+    _picture(s, 4, 11, ("PPPpppqq", ".Pppqqq.", ".Pppqqq.", "..Pppq..", "..Pppq.."),
+             {"P": CLAY_POT[3], "p": CLAY_POT[2], "q": CLAY_POT[1]})
+    for reach, rise, tone in ((-6, 3.5, 2), (6, 3.5, 1), (-5, 7, 3), (5, 7, 2), (-2.5, 9.5, 4), (2.5, 9.5, 3), (0, 8.5, 3)):
+        for i in range(11):                                      # each frond goes up, over and down
+            t = i / 10
+            x, y = 8 + reach * t, 11 - rise * sin(t * pi * .72)
+            put(s, x, y, LEAF[min(5, tone + (t < .75))])
+            if .15 < t < .95:
+                put(s, x, y + 1, LEAF[tone if i % 2 else max(0, tone - 1)])
+    soft_outline(s)
+    return s
 
 
 def spurwheel(frame):
@@ -1158,6 +1381,110 @@ def ladder():
     return s
 
 
+def stall_back():
+    """The inside of a stall, three tiles wide: boards at its back and down one side, deep straw, a rack of hay."""
+    s = surface(48, 40)
+    for y in range(8, 40):
+        for x in range(48):
+            if y < 14:
+                s.set_at((x, y), mix(ramp(WOOD, 1.4 + (noise(x // 6, y, 81) - .5) - (x % 6 == 5)), INK, .3))
+            else:
+                deep = 2.5 + (noise(x, y, 82) - .5) * 2.4 - max(0, 18 - y) * .4 - (x < 8) * .7
+                s.set_at((x, y), ramp(T.STRAW, deep) if noise(x // 2, y // 2, 83) > .14 else FLOORWOOD[1])
+    for y in range(0, 38):                                   # the partition, end on, at the left
+        for x in range(4):
+            s.set_at((x, y), ramp(WOOD, (5 if y < 2 else 4, 3.4, 2.4, 1.2)[x]))
+    for y in range(9, 19):                                   # the hay rack
+        for x in range(32, 47):
+            if (x - 32) % 4 == 0 or y in (11, 18):
+                s.set_at((x, y), WOOD[3 if y != 18 else 1])
+            elif y > 9 or noise(x, y, 84) > .4:
+                s.set_at((x, y), ramp(T.STRAW, 2.6 + (noise(x, y, 85) - .5) * 2.4))
+    return s
+
+
+def stall_gate():
+    """The front of a stall: posts and three rails, with a slate on it for whoever lives there."""
+    s = surface(48, 20)
+    for y, tone in ((4, 5), (5, 3), (6, 1), (10, 4.6), (11, 2.6), (12, 1), (16, 4), (17, 2)):
+        for x in range(48):
+            s.set_at((x, y), ramp(WOOD, tone + (noise(x // 5, y, 86) - .5) * .7))
+    for px in (0, 44):
+        for y in range(1, 20):
+            for x in range(4):
+                s.set_at((px + x, y), ramp(WOOD, 5 if y < 3 else (4.4, 3.4, 2.6, 1.3)[x]))
+    for y in range(7, 13):
+        for x in range(18, 30):
+            s.set_at((x, y), WOOD[4] if y == 7 or x == 18 else WOOD[1] if y == 12 or x == 29 else (52, 60, 66))
+    for x in (20, 21, 23, 24, 25, 27):
+        s.set_at((x, 9 + x % 2), (188, 196, 192))
+    soft_outline(s)
+    return s
+
+
+def saddles():
+    """Two saddles side on over a rail, each with its cloth and a stirrup hanging."""
+    s = surface(32, 26)
+    ground_shadow(s, 17, 24.4, 14, 1.4)
+    for x in (2, 28):
+        for y in range(11, 25):
+            s.set_at((x, y), WOOD[4])
+            s.set_at((x + 1, y), WOOD[1])
+    for x in range(1, 31):
+        for y, tone in ((11, 5), (12, 3), (13, 1)):
+            s.set_at((x, y), WOOD[tone])
+    hide = {"h": (200, 136, 84), "l": (160, 98, 56), "m": (124, 72, 42), "d": (86, 48, 30), "g": GOLD[2], "i": IRON[3]}
+    side = ("..........h..", "hh.......hlm.", "hlh.....hllm.", ".hllhhhhllm..", "..mllllllmd..", ".crmmmmmmdrC.", ".crrmllmdrrC.", ".crrmllmdrrC.",
+            ".crrmllmdrrC.", ".crrrmmdrrrC.", ".crrrrdrrrrC.", ".ggggggggggg.", ".....d.......", ".....i.......", "....i.i......", "....iii......")
+    for x0, (red, deep) in ((3, ((178, 58, 44), (128, 38, 36))), (16, ((52, 100, 92), (34, 68, 66)))):
+        _picture(s, x0, 5, side, {**hide, "c": red, "r": red, "C": deep})
+    soft_outline(s)
+    return s
+
+
+def feed_bin():
+    """A lidded bin with the lid up and a scoop in the corn."""
+    s = surface(16, 20)
+    ground_shadow(s, 9.5, 18.6, 6.5, 1.3)
+    for y in range(2, 8):
+        for x in range(2, 14):
+            s.set_at((x, y), ramp(WOOD, 4.2 - (y == 7) * 2 - (x == 13) * 1.4 + (y == 2) * .8))
+    for y in range(8, 11):
+        for x in range(2, 14):
+            s.set_at((x, y), ramp(T.STRAW, 3.4 + (noise(x, y, 87) - .5) * 2.4))
+    for x, y in ((9, 8), (10, 7), (11, 6), (8, 9), (9, 9)):
+        s.set_at((x, y), IRON[3])
+    for y in range(11, 19):
+        for x in range(2, 14):
+            s.set_at((x, y), ramp(WOOD, 4.6 if y == 11 else (3.2, 2.8, 2.6, 1.4)[(x - 2) % 4] - (y == 18) * 1.4))
+    soft_outline(s)
+    return s
+
+
+def bales():
+    """Two bales and one on top."""
+    s = surface(32, 26)
+    ground_shadow(s, 17, 24.4, 14, 1.5)
+    for x0, top in ((1, 13), (16, 13), (8, 3)):
+        for y in range(top, top + 11):
+            for x in range(x0, x0 + 15):
+                r = y - top
+                tone = 4.2 if r < 3 else 2.7 - (r > 8) * .7
+                tone += (noise(x // 2, y, 88) - .5) * 1.5 - (x == x0 + 14) * .9
+                s.set_at((x, y), TWINE[1 if r > 2 else 2] if x - x0 in (4, 10) else ramp(T.STRAW, tone))
+    soft_outline(s)
+    return s
+
+
+def line_lamp():
+    s = surface(5, 5)
+    for x, y in ((2, 0), (0, 2), (4, 2), (2, 4), (1, 1), (3, 1), (1, 3), (3, 3)):
+        s.set_at((x, y), (232, 152, 62, 120))
+    for x, y, ink in ((2, 2, FIRE[3]), (1, 2, FIRE[2]), (3, 2, FIRE[1]), (2, 1, FIRE[2]), (2, 3, FIRE[1])):
+        s.set_at((x, y), ink)
+    return s
+
+
 def wall_lantern(frame):
     """A lantern hung from an iron bracket on the wall, its four-pane cage lit by a flame
     behind the middle bar. The frames are the town lamps' and the trail lanterns' loop (rest,
@@ -1166,41 +1493,38 @@ def wall_lantern(frame):
     and 14 down."""
     lean, height, bright = T.LAMP_FLAMES[frame]
     s = surface(32, 36)
-    fx, base = 16.0, 18
+    height *= .7
+    fx, base = 16.0, 17
     # The bracket: a plate on the wall and an arm out over the lantern.
-    for y in range(3, 9):
-        s.set_at((22, y), IRON[2] if y > 3 else IRON[3])
-        s.set_at((23, y), IRON[1])
-    for x in range(15, 23):
-        s.set_at((x, 4), IRON[3] if x < 18 else IRON[2])
-    s.set_at((16, 5), IRON[2])
+    for y in range(5, 10):
+        s.set_at((20, y), IRON[2] if y > 5 else IRON[3])
+        s.set_at((21, y), IRON[1])
+    for x in range(15, 21):
+        s.set_at((x, 6), IRON[3] if x < 18 else IRON[2])
+    s.set_at((16, 7), IRON[2])
     # The cap.
-    for y, x0, x1 in ((6, 15, 17), (7, 13, 19), (8, 12, 20)):
+    for y, x0, x1 in ((8, 15, 17), (9, 14, 18), (10, 13, 19)):
         for x in range(x0, x1):
             s.set_at((x, y), IRON[3] if x < 16 else IRON[1])
     # The cage and its panes.
-    for y in range(9, 20):
-        for x in range(12, 20):
-            if x in (12, 19) or y in (9, 19):
-                s.set_at((x, y), IRON[2] if x == 12 or y == 9 else IRON[0])
+    for y in range(11, 19):
+        for x in range(13, 19):
+            if x in (13, 18) or y in (11, 18):
+                s.set_at((x, y), IRON[2] if x == 13 or y == 11 else IRON[0])
                 continue
             d = sqrt((x + .5 - fx) ** 2 + ((y + .5 - (base - height / 2)) * .8) ** 2)
             s.set_at((x, y), ramp(GLOW, (3.4 - d * .6) * bright))
     for y in range(base - round(height) + 1, base + 1):
         rise = (base - y) / height
-        half = (1 - rise) * 1.9 + .45
+        half = (1 - rise) * 1.4 + .45
         cx = fx + lean * rise
-        for x in range(13, 19):
+        for x in range(14, 18):
             off = abs(x + .5 - cx)
             if off <= half:
                 core = off <= half * .45 and rise < .7
                 s.set_at((x, y), FIRE[3 if core and bright > 1 else 2 if core else 1 if off <= half * .8 else 0])
-    for y in range(10, 19):
-        s.set_at((16, y), mix(IRON[1], GLOW[2], .35 * bright))
-    for x in range(13, 19):
-        s.set_at((x, 20), IRON[1] if x < 17 else IRON[0])
-    s.set_at((15, 21), IRON[2])
-    s.set_at((16, 21), IRON[0])
+    for x in range(14, 18):
+        s.set_at((x, 19), IRON[1] if x < 16 else IRON[0])
     soft_outline(s)
     # Warm light on the wall round it, on the clear pixels only.
     for y in range(36):
@@ -1214,90 +1538,19 @@ def wall_lantern(frame):
     return s
 
 
-def hoist():
-    """The sack hoist's chain hanging down through the trap, with a full sack on its hook."""
-    s = surface(16, 48)
-    for y in range(0, 32):
-        s.set_at((8, y), IRON[3] if y % 3 else IRON[1])
-    for x, y in ((7, 32), (7, 33), (8, 34), (9, 33)):
-        s.set_at((x, y), IRON[2])
-    for y in range(34, 46):
-        for x in range(3, 13):
-            if abs(x + .5 - 8) <= 3 + min(y - 34, 6) * .35:
-                s.set_at((x, y), ramp(FLOUR, 2.8 - (x - 3) * .25 - (y > 43) * .6))
-    for x in range(6, 11):
-        s.set_at((x, 35), TWINE[1])
-    soft_outline(s)
-    return s
-
-
-def flour_sacks():
-    """Full flour sacks of pale sacking: two lying side by side and one stood up on them,
-    each with a seam down its middle and a tied neck, dusted with flour at their feet."""
-    s = surface(32, 24)
-    ground_shadow(s, 18, 22, 14, 1.6)
-    for x0, y0, w, h, upright in ((1, 12, 15, 10, False), (16, 12, 15, 10, False), (9, 1, 13, 14, True)):
-        for y in range(y0, y0 + h):
-            for x in range(x0, x0 + w):
-                u, v = (x + .5 - x0) / w * 2 - 1, (y + .5 - y0) / h * 2 - 1
-                if u * u * (1.6 if not upright else 1.0) + v * v * (1.0 if not upright else 1.6) > 1.25 or abs(u) > 1 or abs(v) > 1:
-                    continue
-                tone = 2.4 - u * 1.1 - v * .8 + ((x + y) % 2) * .25
-                if abs(u) < .07:
-                    tone -= .9                                  # the seam
-                s.set_at((x, y), ramp(SACKING, tone))
-        if upright:
-            cx = x0 + w // 2
-            for x, y, tone in ((cx - 1, y0 - 1, 3), (cx, y0 - 1, 2), (cx - 1, y0, 1), (cx, y0, 1)):
-                put(s, x, y, SACKING[tone] if tone > 1 else TWINE[1])
-    for x, y in ((2, 22), (29, 22), (14, 23), (20, 23)):
-        s.set_at((x, y), FLOUR[3])
-    soft_outline(s)
-    return s
-
-
-SACKING = ((104, 92, 72), (146, 134, 110), (184, 174, 150), (214, 206, 184), (234, 230, 214))
-
-
-def wheelbarrow():
-    """A wooden barrow with a spoked wheel, half full of grain."""
-    s = surface(32, 16)
-    ground_shadow(s, 17, 14.5, 13, 1.4)
-    for y in range(4, 12):
-        top = 4 + (y - 4)
-        for x in range(8 + (y - 4) // 2, 28 - (y - 4) // 2):
-            tone = 3.4 - (x - 8) / 20 * .8 - (y > 6) * 1.0
-            s.set_at((x, y), ramp(WOOD, tone))
-    for x in range(10, 26):
-        s.set_at((x, 4), ramp(STRAW, 3.6 - (x % 3 == 0)))
-    for x in range(1, 10):
-        s.set_at((x, 8 + (x < 4)), WOOD[3])
-    for y in range(8, 15):
-        for x in range(26, 32):
-            d = sqrt((x + .5 - 29) ** 2 + (y + .5 - 11.5) ** 2)
-            if d <= 3.2:
-                s.set_at((x, y), WOOD[1] if d > 2.4 else WOOD[3] if d < 1 else WOOD[2])
-    for x in (11, 23):
-        for y in range(11, 15):
-            s.set_at((x, y), WOOD[2])
-    soft_outline(s)
-    return s
-
-
 def furniture():
-    out = {"stool": stool(), "table": table(), "bar-shelf": bar_shelf(), "stairs-up": stairs_up(),
-           "anvil": anvil(), "grindstone": grindstone(), "rack-swords": rack_swords(), "rack-spears": rack_spears(),
+    out = {"stool": stool(), "stool-r": stool(5), "table": table(), "table-b": table(1), "bar-shelf": bar_shelf(), "stairs-up": stairs_up(),
+           "anvil": anvil(), "grindstone": grindstone(), "rack-swords": rack_swords(), "rack-spears": rack_spears(), "rack-axes": rack_axes(),
+           "coal-bin": coal_bin(), "quench-trough": quench_trough(),
            "weapon-barrel": weapon_barrel(), "armor-mail": armor_mail(), "armor-plate": armor_plate(),
            "shield-rack": shield_rack(), "helm-shelf": helm_shelf(), "shelf-jars": shelf_jars(),
-           "shelf-potions": shelf_potions(), "chest": chest(), "millstones": millstones(), "ladder": ladder(),
+           "shelf-potions": shelf_potions(), "millstones": millstones(), "ladder": ladder(),
            "millstones-r": millstones(flip=True), "hoist": hoist(), "flour-sacks": flour_sacks(),
            "wheelbarrow": wheelbarrow(),
-           # From the town, so the same barrel stands inside and out.
-           "barrel": T.barrel(), "crate": T.crate(), "crates": T.crates(), "sacks": T.sacks(),
-           "gourds": T.gourds(), "planter-1": T.planter(1)}
-    for n in (4, 5):
-        out[f"counter-{n}"] = counter(n)
-    out["partition-3"] = partition(3)
+           "barrel": barrel(), "crate": crate(), "crates": crates(), "sacks": sacks(), "gourds": gourds(), "fern": fern(),
+           "nightstand": nightstand(), "wardrobe": wardrobe(), "bookcase": bookcase(), **ROOST()}
+    for shop in ON_TOP:
+        out[f"counter-{shop}"] = counter(shop)
     for frame in range(3):
         out[f"hearth-{frame}"] = hearth(frame)
         out[f"forge-{frame}"] = forge(frame)
@@ -1306,9 +1559,30 @@ def furniture():
     for frame in range(len(T.LAMP_FLAMES)):
         out[f"lantern-{frame}"] = wall_lantern(frame)
     # A bed per quilt, so a row of beds isn't all one colour.
-    for i in range(3):
+    for i in range(len(QUILTS)):
         out[f"bed-{i}"] = bed(i)
     return out
+
+
+ROOST = lambda: {"stall-back": stall_back(), "stall-gate": stall_gate(), "saddles": saddles(), "feed-bin": feed_bin(), "bales": bales(),
+                 "line-lamp": line_lamp(), "counter-roost": counter("roost")}
+
+
+def add(pictures):
+    """Put these on the end of the atlas, or over what they were, leaving everything else in it where it is."""
+    path, index = OUT / "furniture.png", OUT / "furniture.json"
+    atlas, spots = pygame.image.load(str(path)), json.loads(index.read_text(encoding="utf-8"))
+    fresh = {name: art for name, art in pictures.items() if name not in spots or tuple(spots[name][2:]) != art.get_size()}
+    more, places = T.pack(fresh, atlas.get_width()) if fresh else (surface(1, 0), {})
+    foot = atlas.get_height() + 1 if fresh else atlas.get_height()
+    out = surface(atlas.get_width(), foot + more.get_height())
+    out.blit(atlas, (0, 0))
+    spots.update({name: [x, y + foot, w, h] for name, (x, y, w, h) in places.items()})
+    for name, art in pictures.items():
+        out.fill((0, 0, 0, 0), spots[name])
+        out.blit(art, spots[name][:2])
+    pygame.image.save(out, str(path))
+    index.write_text(json.dumps(spots, indent=1, sort_keys=True), encoding="utf-8")
 
 
 def main():
@@ -1323,4 +1597,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "roost" in sys.argv:                                  # only The Roost's room, added to the atlas as it stands
+        pygame.display.init()
+        pygame.display.set_mode((1, 1), pygame.HIDDEN)
+        pygame.image.save(room_ground(R.ROOMS["roost"]), str(OUT / "roost-ground.png"))
+        add(ROOST())
+    else:
+        main()

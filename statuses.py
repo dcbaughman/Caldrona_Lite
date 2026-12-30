@@ -20,6 +20,14 @@ AILMENTS={
     'bogged':Ailment('Bogged','BOG','#a08a5c',2),
     'sinking':Ailment('Sinking','SNK','#7d6a45',3),
 }
+
+def describe(member, active=None):
+    if member["hp"] <= 0:
+        return "KO"
+    active = member.get("ailments", {}) if active is None else active
+    return ", ".join(AILMENTS[name].label for name in active if name in AILMENTS) or "Healthy"
+
+
 # Bleed and Curse are not implemented in Lite; cure lists name them and filter here.
 def curable(statuses):
     return tuple(status for status in statuses if status in AILMENTS)

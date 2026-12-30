@@ -4,10 +4,14 @@ import unittest
 from collections import deque
 from copy import deepcopy
 
+import pygame
+
 import Caldrona_Lite as game
+import field_actors
 import test_battle_ui
 import lower_workings as w
 from battle import EMBER_WYVERN, EmberWyvernBattle
+from cave_story import ENTRY
 from depths import DEN_FLOOR
 from research import LESSONS, SELVAR_ANALECT, research_status
 from save_game import SaveError, capture, validate
@@ -106,8 +110,9 @@ class WorkingsPlayTests(unittest.TestCase):
 
     def test_larvel_starts_the_quest_and_the_stair_leads_down_and_back(self):
         a = self.a
-        self.stand((18, 16), "right")
-        self.assertFalse(a._can_walk_world(19.5 * TILE, 16.5 * TILE))
+        x, y = w.LARVEL_DRIFT
+        self.stand((x-1, y), "right")
+        self.assertFalse(a._can_walk_world((x+.5) * TILE, (y+.5) * TILE))
         a._update_interaction_hint()
         self.assertTrue(a.canvas.itemcget(a.interaction_hint, "text").startswith("TALK"))
         self.assertTrue(self.lw.interact())
@@ -115,7 +120,7 @@ class WorkingsPlayTests(unittest.TestCase):
         self.finish_dialogue()
         self.assertEqual(self.lw.stage, "started")
 
-        self.stand((16, 17), "up")
+        self.stand(w.DRIFT_RETURN, "up")
         a._update_interaction_hint()
         self.assertTrue(a.canvas.itemcget(a.interaction_hint, "text").startswith("DESCEND"))
         self.assertTrue(self.lw.interact())
@@ -172,7 +177,64 @@ class WorkingsPlayTests(unittest.TestCase):
         self.lw.interact()
         self.finish_dialogue()
         self.assertEqual(self.lw.stage, "rescued")
+        self.assertEqual(len(a._departure.walkers), 4)
+        for _, _, path, _ in a._departure.walkers:
+            self.assertTrue(w.DOOR_TILES.intersection(path))
+        # A miner waiting for their cue still occupies their starting tile.
+        routes = [(path, delay) for _, _, path, delay in a._departure.walkers]
+        for beat in range(max(delay + len(path) for path, delay in routes)):
+            tiles = [path[max(0, beat - delay)] for path, delay in routes if beat < delay + len(path)]
+            self.assertEqual(len(tiles), len(set(tiles)), (beat, tiles))
+        a._departure.update(a._departure.start + 4)
+        self.assertIsNone(a._departure)
         self.assertTrue(a._can_walk_world(31.5 * TILE, 67.5 * TILE))
+
+    def test_the_door_stays_in_the_wall_once_it_opens(self):
+        a, c, s = self.a, self.a.canvas, self.lw.state
+        door = self.lw.door_item
+        for stage, knocker, image in (("started", True, "selvar-door"), ("rescued", True, "selvar-door-open"),
+                                      ("complete", True, "selvar-door-open")):
+            s["stage"], s["knocker"] = stage, knocker
+            for tile, face in (((31, 69), "up"), ((31, 64), "down"), ((31, 67), "up")):
+                if stage == "started" and tile[1] < 68:
+                    continue
+                self.stand(tile, face)
+                self.lw.render(a.world_camera)
+                self.assertEqual(c.itemcget(door, "state"), "normal", (stage, tile))
+                self.assertEqual(c.itemcget(door, "image"), str(self.lw.images[image]), (stage, tile))
+        # The party is drawn over the open doorway as it walks through, and the lintel over the party.
+        for tile in sorted(w.DOOR_TILES):
+            self.stand(tile, "up")
+            stack = c.find_all()
+            self.assertLess(stack.index(door), stack.index(c.find_withtag("player")[0]), tile)
+            self.assertGreater(stack.index(self.lw.lintel_item), max(stack.index(i) for i in c.find_withtag("world_party")), tile)
+
+    def test_the_way_through_the_door_is_as_wide_as_the_tiles_they_walk_on(self):
+        """The player walked over its frame: the way in was one tile wide, between the two they could walk on."""
+        art = game.ASSETS / "mine-polish" / "workings"
+        opened, shut, lintel = (pygame.image.load(str(art / f"selvar-{name}.png")) for name in ("door-open", "door", "lintel"))
+        self.assertEqual(opened.get_size(), shut.get_size())
+        self.assertEqual(opened.get_width(), 2 * TILE + 2 * w.DOOR_PILLAR)
+        body = field_actors.SPRITE_SCALE * 16 / game.SCALE / 2                # half as wide as anybody is drawn
+        for x, _ in w.DOOR_TILES:
+            middle = w.DOOR_PILLAR + (x - w.DOOR[0] + .5) * TILE
+            for u in range(int(middle - body), int(middle + body) + 1):
+                self.assertLess(max(opened.get_at((u, v))[3] for v in range(28)), 200, (x, u))     # floor, in shade
+                self.assertEqual(min(shut.get_at((u, v))[3] for v in range(32)), 255, (x, u))
+        for u in range(w.DOOR_PILLAR):
+            self.assertEqual({p.get_at((n, v))[3] for p in (opened, shut) for v in range(32)
+                              for n in (u, opened.get_width() - 1 - u)}, {255})
+        self.assertGreater(lintel.get_width(), opened.get_width())            # it rests on both pillars
+        self.assertLess(w.LINTEL_RISE, 4)                                     # and doesn't hide who is in the refuge
+
+    def test_the_crew_go_out_under_the_lintel(self):
+        a, c = self.a, self.a.canvas
+        self.lw.state.update(stage="rescued", knocker=True)
+        self.stand((31, 69), "up")
+        self.lw._release_crew()
+        stack = c.find_all()
+        self.assertEqual(len(a._departure.walkers), 4)
+        self.assertGreater(stack.index(self.lw.lintel_item), max(stack.index(walker[0]) for walker in a._departure.walkers))
 
     def test_every_rubbing_binds_the_selvar_analect(self):
         s = self.lw.state
@@ -229,7 +291,7 @@ class WorkingsPlayTests(unittest.TestCase):
             self.assertEqual(a._area_music(), game.CAVERN_MUSIC)
         with patch.object(Path, "exists", return_value=True):
             self.assertEqual(a._area_music(), game.WORKINGS_MUSIC)
-        self.stand((18, 16), "right")
+        self.stand(w.DRIFT_RETURN, "up")
         with patch.object(Path, "exists", return_value=True):
             self.assertEqual(a._area_music(), game.CAVERN_MUSIC)
 
@@ -237,7 +299,9 @@ class WorkingsPlayTests(unittest.TestCase):
         a, s = self.a, self.lw.state
         s.update(stage="rescued", pages=list(w.PAGES), knocker=True)
         a.cave_story["entrance_collapsed"] = True
-        self.stand((18, 17), "right")
+        inside = {(x, y) for x, y in dict(w.ROOM_TILES)["Crew Refuge"]}
+        x, y = w.HESK_DRIFT
+        self.stand((x-1, y), "right")
         self.assertTrue(self.lw.interact())
         a._back()
         self.assertFalse(a.gear_inventory.get(w.PIT_LANTERN))
@@ -248,24 +312,40 @@ class WorkingsPlayTests(unittest.TestCase):
             a.dialogue.advance()
         self.assertTrue(any("slashed mark" in line for line in seen))
         self.assertTrue(any("Sunrest" in line for line in seen))
+        self.assertFalse(any("cave mouth" in line or "straight between" in line for line in seen))
         self.assertEqual(self.lw.stage, "complete")
+        self.assertEqual(len(a._departure.walkers), 2)
         self.assertEqual(a.gear_inventory.get(w.PIT_LANTERN), 1)
-        self.assertFalse(a.cave_story["entrance_collapsed"])
+        self.assertTrue(a.cave_story["entrance_collapsed"])                 # nobody digs through: the cave mouth stays buried
         self.assertEqual(a.canvas.itemcget(self.lw.larvel_item, "state"), "hidden")
-        self.assertTrue(a._can_walk_world(19.5 * TILE, 16.5 * TILE))
-        self.stand(w.ENTRANCE_LANDING, "up")
-        a._activate()
-        self.assertEqual(a._world_tile(), w.SHORTCUT_LANDING)
-        a._load_journey(validate(capture(a)))
-        self.stand(w.SHORTCUT_LANDING, "up")
-        a._activate()
-        self.assertEqual(a._world_tile(), w.ENTRANCE_LANDING)
+        self.assertTrue(a._can_walk_world((x+.5) * TILE, (y+.5) * TILE))
+        a._departure.close()
+        # There is no shortcut at either end, in this journey or in one saved while there was.
+        saved = validate(capture(a))
+        saved["cave_story"]["entrance_collapsed"] = False
+        for _ in range(2):
+            self.assertTrue(a.cave_story["entrance_collapsed"])
+            self.stand((ENTRY[0], ENTRY[1] + 1), "up")
+            a._activate()
+            self.assertIn("buried", self.shown())
+            self.finish_dialogue()
+            self.assertEqual(a._world_tile(), (ENTRY[0], ENTRY[1] + 1))
+            self.stand((32, 64), "up")
+            for tile in inside:
+                a.x, a.y = (tile[0] + .5) * TILE, (tile[1] + .5) * TILE
+                for a.direction in ("up", "down", "left", "right"):
+                    self.assertFalse(self.lw.interact(), (tile, a.direction))
+                    self.assertIsNone(self.lw.hint(a._facing_tile()))
+            self.assertTrue(all(self.lw.walkable(tile) for tile in inside))
+            a._load_journey(validate(deepcopy(saved)))
         self.assertEqual(a.gear_inventory.get(w.PIT_LANTERN), 1)
 
     def test_all_ember_wyvern_forms_fit_inside_the_battlefield(self):
         from battle import FIELD_HEIGHT
         scene = self.a.battle
-        model = EmberWyvernBattle(party=[member("Retri", RETRI)])
+        hero = member("Retri", RETRI)
+        hero.update(level=20, hp=300, max_hp=300, agility=20)
+        model = EmberWyvernBattle(party=[hero])
         scene.start(model, 0)
         buried_height = scene.enemy_image(0).height()
         for stage in range(1, 4):

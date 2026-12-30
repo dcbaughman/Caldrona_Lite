@@ -4,13 +4,12 @@ Add items to CATALOG with a unique id, one of the four SLOTS, and stat bonuses.
 The inventory stores total owned copies; equipment on party members reserves
 copies, so the same sword cannot be worn by two characters at once.
 
-Pack weapons are extra catalog rows. Their ATK, SPD, REACH, PEN, magic bonus,
-and suggested price are stored and are not added to ``bonuses``, so they do
-not change the damage, defense, or shop prices already in the game.
+Pack weapons gain combat bonuses from ATK, magic and supported hooks at load
+time. LIVE_ARMS gives the final numbers for the elemental arms of Windehus.
 
 Signature weapons from ``data/signature_lineup.json`` are four rungs per
 weapon type. Main hands use the weapon slot. Saint spellbooks, Sollers
-coshes, and Seer foci use the shield slot. Hooks are stored and not applied.
+coshes, and Seer foci use the shield slot.
 The borrowed bronze/iron pool stays in the catalog so old ids still resolve.
 It is not part of ``class_kit`` and the cave-exit stall does not sell it.
 """
@@ -45,7 +44,7 @@ class Equipment:
     characters: tuple[str, ...] = ()
     jobs: tuple[str, ...] = ()
     icon: str = ""
-    # Suggested pack numbers. Battle and menus do not read these.
+    # Pack values used to derive bonuses and prices.
     atk: int = 0
     spd: int = 0
     reach: str = ""
@@ -61,7 +60,7 @@ class Equipment:
     hook: str = ""
     element: str = ""
     status_immunities: tuple[str, ...] = ()
-    # Parsed placeholder. Each tuple is (kind, label, amount, qualifier).
+    # Each tuple is (kind, label, amount, qualifier).
     hook_parts: tuple = ()
     lineup_id: str = ""
     crit_bonus: int = 0
@@ -99,25 +98,118 @@ CATALOG = {
         Equipment("field_guard", "Field Guard", "shield", {"defense": 2}, "A light guard bound with spider silk.",
                   icon="armor/field_guard.png"),
         Equipment("quarry_mantle", "Quarry Mantle", "armor", {"defense": 3, "max_hp": 8}, "Tough cloth lined with brood silk.",
-                  icon="armor/padded_gambeson.png"),
+                  icon="armor/quarry_mantle.png"),
         Equipment("silkweave_coat", "Silkweave Coat", "armor", {"defense": 2, "magic_defense": 1},
                   "Webbing slides off the treated silk. Immune to Webbed.",
-                  icon="armor/linen_vest.png", status_immunities=("webbed",)),
+                  icon="armor/silkweave_coat.png", status_immunities=("webbed",)),
         Equipment("broodguard_seal", "Broodguard Seal", "accessory", {"defense": 2, "max_hp": 10},
                   "A dark brood crest. Immune to Webbed and Poison.",
-                  icon="goods/onyx.png", status_immunities=("webbed", "poison")),
+                  icon="accessories/broodguard_seal.png", status_immunities=("webbed", "poison")),
         Equipment("pit_lantern", "Pit Lantern", "accessory", {"accuracy": 3, "luck": 1},
                   "Larvel's lamp. Its flame holds in any dark. Immune to Darkness.",
                   icon="accessories/pit_lantern.png", status_immunities=("darkness",)),
         Equipment("embersteel_blade", "Embersteel Blade", "weapon", {"strength": 2},
                   "Its flame edge deals bonus damage to spiders.",
-                  icon="weapons/sunsteel_blade.png", basic_attack_fx="sword_strike", element="fire", weapon_type="sword"),
+                  icon="weapons/embersteel_blade.png", basic_attack_fx="sword_strike", element="fire", weapon_type="sword"),
         Equipment("pickpocket_dirk", "Pickpocket Dirk", "weapon", {"strength": 3, "agility": 1},
                   "Improves Steal odds to 80 / 30 / 6 percent.", jobs=("Sollers",), basic_attack_fx="sword_strike",
                   weapon_type="dagger", icon="weapons/pickpocket_dirk.png"),
         Equipment("shalehorn_crook", "Shalehorn Crook", "weapon", {"strength": 3, "magic": 3, "max_mp": 3},
                   "A Saint's weapon carved from Shalehorn's fallen horn.", jobs=("Saint",), basic_attack_fx="blunt_impact",
-                  weapon_type="staff"),
+                  weapon_type="staff", icon="weapons/shalehorn_crook.png"),
+        # Found in the Old Waterway.
+        Equipment("sluice_ring", "Sluice Ring", "accessory", {"max_mp": 5, "magic": 1},
+                  "A keeper's ring. Its blue stone is always wet.", icon="goods/sapphire.png"),
+        Equipment("barrel_buckler", "Barrel Buckler", "shield", {"defense": 3, "agility": -1},
+                  "A lid off one of the Dregs' barrels. FOUR GOLD is still chalked on it.",
+                  icon="armor/wooden_buckler.png"),
+        Equipment("siltwalkers", "Siltwalkers", "accessory", {"evasion": 3, "agility": 1},
+                  "Waxed boots for bad water. Immune to Poison.",
+                  icon="goods/leather_strips.png", status_immunities=("poison",)),
+        Equipment("mossheart_charm", "Mossheart Charm", "accessory", {"max_hp": 12, "magic_defense": 2},
+                  "Green stone from the drowned vault. The moss on it never dries.", icon="goods/emerald.png"),
+        Equipment("sumpmaw_hide", "Sumpmaw Hide", "armor", {"defense": 3, "magic_defense": 2},
+                  "Thick, damp and slow to burn. Cuts incoming fire damage by 25%.",
+                  icon="armor/leather_jerkin.png", fire_resistance=25),
+        # Found in the Keepers' Tomb.
+        Equipment("keepers_band", "Keeper's Band", "accessory", {"magic": 2, "max_mp": 6},
+                  "A ring of blue stone. One line of the keepers' song is cut inside it.", icon="goods/moonstone.png"),
+        Equipment("chisel_charm", "Chisel Charm", "accessory", {"strength": 2, "accuracy": 3},
+                  "A keeper's chisel on a cord, from the struck niche. It still bites.", icon="goods/rune_key.png"),
+        Equipment("lullaby_veil", "Lullaby Veil", "armor", {"defense": 4, "magic_defense": 3},
+                  "A singer's robe from Odra's vault. Immune to Silence.", icon="armor/blue_robe.png",
+                  status_immunities=("silence",)),
+        Equipment("odras_chime", "Odra's Chime", "accessory", {"max_hp": 16, "magic_defense": 3},
+                  "A little bronze bell that wakes nobody. Immune to Silence and Darkness.", icon="goods/music_box.png",
+                  status_immunities=("silence", "darkness")),
+        # Found in Velakanta, the sunken city (city_map.py).
+        Equipment("lampwrights_lantern", "Lampwright's Lantern", "accessory", {"magic": 3, "accuracy": 2},
+                  "Out for a hundred years, and the glass is still warm. Immune to Darkness.", icon="goods/lantern.png",
+                  status_immunities=("darkness",)),
+        Equipment("songhouse_mantle", "Songhouse Mantle", "armor", {"defense": 4, "magic_defense": 4, "max_mp": 8},
+                  "What the singers wore on the ring. It dries at once. Immune to Silence.", icon="armor/traveler_tunic.png",
+                  status_immunities=("silence",)),
+        Equipment("velakantan_mail", "Velakantan Mail", "armor", {"defense": 6, "magic_defense": 2, "agility": -1},
+                  "The river watch's own. Not a link of it has rusted.", icon="armor/chainmail.png"),
+        Equipment("riverglass", "Riverglass", "accessory", {"max_hp": 18, "magic_defense": 3},
+                  "A drop of the river gone hard. Hold it up and there's a street in it.", icon="goods/sapphire.png"),
+        Equipment("riverweave_sash", "Riverweave Sash", "accessory", {"evasion": 3, "agility": 2},
+                  "Blue, with the whole river woven down it. It hangs like water.", icon="goods/linen_thread.png"),
+        Equipment("ferrymans_knot", "Ferryman's Knot", "accessory", {"strength": 2, "defense": 1, "max_hp": 10},
+                  "Nobody has ever got it undone. Immune to Webbed.", icon="goods/rope_coil.png",
+                  status_immunities=("webbed",)),
+        # What the last ferryman left, for whoever knew his tune: on the bar off the landing (headwaters.py), and across the river
+        # from the towpath (towpath.py).
+        Equipment("ferrymans_penny", "Ferryman's Penny", "accessory", {"max_mp": 12, "magic": 3, "evasion": 2},
+                  "Worn flat by thumbs. He never once kept a fare from anybody who was cold. Immune to Frozen.",
+                  icon="accessories/ferrymans_penny.png", status_immunities=("frozen",)),
+        Equipment("ferrymans_oilskin", "Ferryman's Oilskin", "armor", {"defense": 7, "magic_defense": 5, "evasion": 2},
+                  "Forty years of weather have gone into it, and none has come through.", icon="armor/ferrymans_oilskin.png"),
+        # What came to the Glasshouse for people who had left it (glasshouse.py). The porter sells it, a little shyly.
+        Equipment("glassblowers_apron", "Glassblower's Apron", "armor", {"defense": 5, "magic_defense": 2, "strength": 1},
+                  "Somebody has kept a biscuit in the pocket. Halves fire.", icon="armor/glassblowers_apron.png", fire_resistance=50),
+        Equipment("chapter_robe", "Chapter Robe", "armor", {"defense": 5, "magic_defense": 6, "magic": 2},
+                  "Pale wool, and a gold hem. Worn once a year, to put things off in.", icon="armor/chapter_robe.png"),
+        Equipment("lamp_road_coat", "Lamp-Road Coat", "armor", {"defense": 8, "magic_defense": 3},
+                  "Lined twice, for whoever's turn it was to go up and see to the lamps.", icon="armor/lamp_road_coat.png"),
+        Equipment("answering_bead", "Answering Bead", "accessory", {"magic_defense": 4, "max_mp": 8},
+                  "The flame in it leans toward whoever is talking. Immune to Silence.", icon="accessories/answering_bead.png",
+                  status_immunities=("silence",)),
+        # Hung on the last of the watch's lamps, for whoever lit it (lamp_road.py).
+        Equipment("watch_badge", "Watch Badge", "accessory", {"defense": 3, "accuracy": 3, "max_hp": 14},
+                  "THE WATCH. ONE OF EIGHT. Whoever had it last polished the back as well. Immune to Darkness.", icon="accessories/watch_badge.png",
+                  status_immunities=("darkness",)),
+        # Found on the Drovers' Road.
+        Equipment("couriers_spurs", "Courier's Spurs", "accessory", {"agility": 3, "evasion": 2},
+                  "Brass, and blunt as a spoon. No courier ever used them on a bird.", icon="accessories/couriers_spurs.png"),
+        Equipment("roostwardens_horn", "Roostwarden's Horn", "accessory", {"max_hp": 14, "defense": 1, "magic_defense": 2},
+                  "They blew it at dusk, to say the lamps were lit. Immune to Silence.", icon="accessories/roostwardens_horn.png",
+                  status_immunities=("silence",)),
+        Equipment("drovers_hat", "Drover's Hat", "accessory", {"defense": 2, "luck": 3, "evasion": 1},
+                  "Keeps the sun, the rain and handfuls of peat out of the eyes. Immune to Darkness.", icon="accessories/drovers_hat.png",
+                  status_immunities=("darkness",)),
+        # From the Mill Road (mill_road.py): the watchtower, the hollow, and what the lost wagon was carrying.
+        Equipment("watchmans_compass", "Watchman's Compass", "accessory", {"accuracy": 3, "agility": 1},
+                  "The needle has been stuck on Windehus for years. That was all he needed it for.", icon="goods/compass.png"),
+        Equipment("harrow_tuft", "Tuft of Harrow", "accessory", {"max_hp": 12, "strength": 1},
+                  "It came off on the brambles. He has plenty more.", icon="goods/wolf_pelt.png"),
+        Equipment("lamplighters_glass", "Lamplighter's Glass", "accessory", {"magic_defense": 2, "luck": 2},
+                  "Out of the first lamp on the Mill Road. Half as many wild things come near whoever wears it.",
+                  icon="accessories/lamplighters_glass.png"),
+        Equipment("millguard_cuirass", "Millguard Cuirass", "armor", {"defense": 4, "max_hp": 6, "agility": -1},
+                  "Off a lost wagon. There's a tooth mark in it, and the tooth lost.", icon="armor/steel_cuirass.png"),
+        Equipment("carters_buckler", "Carter's Buckler", "shield", {"defense": 2, "evasion": 2},
+                  "Small enough to hang on a tailboard. Off a lost wagon.", icon="armor/iron_buckler.png"),
+        # From the deepest seam in the old mine, and from Brisa at the armourer's (ore_seams.py, townsfolk.py).
+        Equipment("seamheart", "Seamheart", "accessory", {"strength": 2, "max_hp": 14},
+                  "A warm lump of ore with something like a pulse in it. Cuts incoming fire damage by 10%.",
+                  icon="goods/ember_core.png", fire_resistance=10),
+        Equipment("leadlined_locket", "Lead-lined Locket", "accessory", {"magic_defense": 3, "luck": 2},
+                  "Made with what was left over from a certain little chest. Immune to Darkness.",
+                  icon="goods/music_box.png", status_immunities=("darkness",)),
+        # Seren's own, worn when she joins.
+        Equipment("order_mantle", "Order Mantle", "armor", {"defense": 3, "magic_defense": 4, "magic": 1},
+                  "The High Order's green cloak, its gold collar stitched with blue glass beads.", icon="armor/red_robe.png"),
         Equipment("toadstone_charm", "Toadstone Charm", "accessory",
                   {"magic_defense": 2, "max_mp": 3, "luck": 1},
                   "A grassland river-stone set in wire. Steadies magic.",
@@ -169,12 +261,6 @@ def equipment_crit_bonus(member):
                if (item := item_for(item_id)) is not None)
 
 
-def resist_fire(member, damage):
-    resistance = sum(item.fire_resistance for item_id in member.get("equipment", {}).values()
-                     if (item := item_for(item_id)) is not None)
-    return damage * max(0, 100 - resistance) // 100
-
-
 def preview_value(member, slot, item_id, stat):
     equipment = dict(member.get("equipment", {}))
     if item_id is None:
@@ -184,7 +270,13 @@ def preview_value(member, slot, item_id, stat):
     return stat_value(member, stat, equipment=equipment)
 
 
+# What each of them walked in carrying. It's theirs, whatever stone they are or aren't bound to.
+OWN = {"Seren": "starglass_rod", "Rando": "steel_dirk", "Larvel": "crowsbeak_watch_hammer"}
+
+
 def can_wear(member, item):
+    if OWN.get(member.get("name")) == item.id:
+        return True
     return ((not item.characters or member.get("name") in item.characters)
             and (not item.jobs or (current_job(member) or "Unbound") in item.jobs))
 
@@ -210,7 +302,6 @@ def equip(member, slot, item_id, owned, roster):
     else:
         equipment[slot] = item.id
         if item.hook_parts:
-            # TODO: no-op. Hook numbers stay on the item and do not change stats.
             apply_signature_hook(member, item)
     # Reducing maximum HP/MP never revives or heals a character.
     if "hp" in member:
@@ -341,8 +432,8 @@ def gear_traits(item):
         lines.append(f"Fire resist {item.fire_resistance}%")
     if item.id == "pickpocket_dirk":
         lines.append("Steal odds 80 / 30 / 22 percent")
-    if item.magic_bonus:
-        lines.append(f"Magic +{item.magic_bonus}")
+    if item.bonuses.get("magic"):
+        lines.append(f"Magic +{item.bonuses['magic']}")
     for kind, label, amount, extra in item.hook_parts:
         if kind == "ability":
             lines.append(f"+{amount}% {label}")
@@ -353,8 +444,6 @@ def gear_traits(item):
             lines.append(f"{amount}% {label}" + ("" if live else " (not in combat yet)"))
         elif kind in ("max_hp", "max_mp"):
             lines.append(f"+{amount} {label}")
-        elif kind == "magic":
-            lines.append("+MAG")
         elif kind == "note":
             lines.append(label)
     return tuple(lines)
@@ -401,10 +490,15 @@ def _live_bonuses(item):
 
 
 def _apply_live_catalog():
-    for item_id in list(CATALOG):
-        bonuses = _live_bonuses(CATALOG[item_id])
-        if bonuses != dict(CATALOG[item_id].bonuses):
-            CATALOG[item_id] = replace(CATALOG[item_id], bonuses=bonuses)
+    for item_id, item in CATALOG.items():
+        # The Windehus balance pass sets final values, including any element override.
+        if item_id in LIVE_ARMS:
+            bonuses, *word = LIVE_ARMS[item_id]
+            CATALOG[item_id] = replace(item, bonuses=bonuses, element=word[0] if word else item.element)
+        else:
+            bonuses = _live_bonuses(item)
+            if bonuses != item.bonuses:
+                CATALOG[item_id] = replace(item, bonuses=bonuses)
     practice = CATALOG.get("practice_sword")
     if practice is not None:
         CATALOG["practice_sword"] = replace(
@@ -416,7 +510,7 @@ def _apply_live_catalog():
         if live is not None:
             SIGNATURE[lineup_id] = live
     for bucket in (WEAPONS_BATCH_20261205, WEAPONS_BATCH_20261215, WEAPONS_BATCH_20261221,
-                   WARDEN_GEAR, RIQIZAURKEIS_GEAR, CLASS_WEAPONS_20261224):
+                   WARDEN_GEAR, RIQIZAURKEIS_GEAR, CLASS_WEAPONS_20261224, WEAPONS_BATCH_20261227):
         for item_id in list(bucket):
             if item_id in CATALOG:
                 bucket[item_id] = CATALOG[item_id]
@@ -448,8 +542,7 @@ def _load_weapons_batch_20261227():
     """Add the 12 wired items from ``data/weapons_batch_20261227.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
     no two-handed rule. Fans and katars use the weapon slot. Saint ward shields
     use the existing shield (off-hand) slot.
     """
@@ -505,8 +598,7 @@ def _load_weapons_batch_20261221():
     """Add the 8 wired items from ``data/weapons_batch_20261221.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
     no two-handed rule, so every item uses the weapon slot like any weapon.
     """
     path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261221.json"
@@ -562,8 +654,7 @@ def _load_weapons_batch_20261215():
     """Add the 28 wired items from ``data/weapons_batch_20261215.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
     no two-handed rule, so every item uses the weapon slot like any weapon.
     """
     path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261215.json"
@@ -642,8 +733,7 @@ def _load_weapons_batch_20261205():
     """Add the 44 batch items from ``data/weapons_batch_20261205.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied. Lite has
+    they were. _apply_live_catalog finalizes stats after loading. Lite has
     no two-handed rule, so greatswords use the weapon slot like any weapon.
     """
     path = Path(__file__).resolve().parent / "data" / "weapons_batch_20261205.json"
@@ -719,7 +809,7 @@ def _load_pack_equipment():
         # Shield slot, Saint only. No picture. The magic bonus stays 0.
         CATALOG["spellbook"] = Equipment(
             "spellbook", "Spellbook", "shield", {},
-            "A Saint's notes. Its magic bonus is stored and not applied.",
+            "A Saint's notes.",
             jobs=("Saint",), icon="weapons/spellbook.png",
         )
 
@@ -816,9 +906,7 @@ def _load_warden_gear():
     """Add the Warden polearms and off-hands from ``data/warden_gear.json``.
 
     These rows are separate from SIGNATURE so the 36-piece lineup and
-    ``class_kit`` stay as they were. Weapons store suggested numbers only.
-    Shields carry real bonuses, like the Wooden Shield. Hooks are parsed and
-    stored; none are applied.
+    ``class_kit`` stay as they were. Shields carry their own bonuses.
     """
     path = Path(__file__).resolve().parent / "data" / "warden_gear.json"
     if not path.is_file():
@@ -860,8 +948,7 @@ def _load_riqizaurkeis_gear():
     """Add the Riqizaurkeis wands and reliquaries from ``data/riqizaurkeis_gear.json``.
 
     Kept apart from SIGNATURE so the 36-piece lineup and ``class_kit`` stay as
-    they were. No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are
-    stored suggestions. Hooks are parsed and stored; none are applied.
+    they were. _apply_live_catalog finalizes stats after loading.
     """
     path = Path(__file__).resolve().parent / "data" / "riqizaurkeis_gear.json"
     if not path.is_file():
@@ -923,8 +1010,7 @@ def _load_promoted_stored_weapons():
     """Equip Corsair, Ensifer and Warden weapons that were committed as art only.
 
     The JSON lists stay stored_only so the asset record is unchanged. Limotex
-    and the v3 hoods are not loaded. No live stat bonuses. Hooks are stored
-    and not applied. Lite has no two-handed rule.
+    and the v3 hoods are not loaded. Lite has no two-handed rule.
     """
     root = Path(__file__).resolve().parent / "data"
     files = ("weapons_batch_20261215.json", "weapons_batch_20261221.json",
@@ -982,9 +1068,7 @@ CLASS_WEAPONS_20261224: dict[str, Equipment] = {}
 def _load_class_weapons_20261224():
     """Add the 12 wired items from ``data/class_weapons_20261224.json``.
 
-    No live stat bonuses: ATK/SPD/REACH/PEN and the magic bonus are stored
-    suggestions. Hooks are stored and not applied. Lite has no two-handed
-    rule, so scythes and grapples use the weapon slot like any weapon.
+    Scythes and grapples use the weapon slot like any weapon.
     Bucklers use the existing shield (off-hand) slot.
     """
     path = Path(__file__).resolve().parent / "data" / "class_weapons_20261224.json"
@@ -1037,4 +1121,37 @@ _load_weapons_batch_20261205()
 _load_weapons_batch_20261215()
 _load_promoted_stored_weapons()
 _load_class_weapons_20261224()
+
+
+# The arms a journey can come by (arms.py) and what they really add. The packs only suggest numbers, and they stay
+# with the pack rows; these are the live ones, with an element for the few the packs left plain.
+LIVE_ARMS = {
+    "ruby_wand": ({"magic": 3},), "omen_staff": ({"magic": 4, "max_mp": 3},), "starglass_rod": ({"magic": 3, "accuracy": 3},),
+    "deepwood_wand": ({"magic": 3},), "deepcurrent_staff": ({"magic": 4, "max_mp": 3},),
+    "deepcurrent_whip": ({"strength": 3, "magic": 3},), "deepcurrent_harpoon": ({"strength": 4, "magic": 2},),
+    "stormsteel_saber": ({"strength": 3, "agility": 1}, "wind"), "stormsteel_boarding_axe": ({"strength": 5}, "wind"),
+    "nightwood_wand": ({"magic": 3},), "nightwood_distaff": ({"magic": 4, "max_mp": 3},),
+    "nightloom_shears": ({"strength": 3, "magic": 3},), "nightloom_batten": ({"strength": 4, "magic": 2},),
+    "frost_fang": ({"strength": 3, "agility": 1},), "shadow_kris": ({"strength": 4, "luck": 2},),
+    "night_flight": ({"strength": 3, "agility": 3},), "nightjar_latchbow": ({"strength": 4, "accuracy": 4},),
+    "sepulchre_spade": ({"strength": 3, "magic": 1},), "sepulchre_wand": ({"strength": 2, "magic": 4},),
+    "sepulchre_staff": ({"strength": 4, "max_mp": 4},),
+    "vigil_censer_mace": ({"strength": 3, "magic": 1},), "font_aspergillum": ({"strength": 2, "magic": 4},),
+    "crown_of_dawn": ({"strength": 4, "magic": 3},), "matins_flail": ({"strength": 4, "accuracy": 4},),
+    "bastion_warmace": ({"strength": 4, "defense": 2},), "dawnstar_flail": ({"strength": 5},),
+    "dawnward_sword": ({"strength": 4, "agility": 2},),
+    "flamecut_flamberge": ({"strength": 3}, "fire"), "oathbearer_zweihander": ({"strength": 5},),
+    "bellwrights_hammer": ({"strength": 3}, "earth"),
+    "topazsteel_vigil_hammer": ({"strength": 4, "magic": 1}, "topaz"), "topazsteel_vigil_axe": ({"strength": 5}, "topaz"),
+    "topazsteel_vigil_spear": ({"strength": 4, "accuracy": 4}, "topaz"),
+    "topazsteel_vigil_pollaxe": ({"strength": 4, "defense": 2}, "topaz"),
+    # What goes in the other hand.
+    "scrying_mirror": ({"magic": 1, "magic_defense": 1},), "starglass_orb": ({"magic": 2, "magic_defense": 2},),
+    "pearlcrest_orb": ({"magic": 2, "magic_defense": 2},),
+    "onyx_flanged_spool": ({"magic": 1, "magic_defense": 1},), "nightloom_hand_frame": ({"magic": 2, "magic_defense": 2},),
+    "silver_chasse_reliquary": ({"magic": 1, "magic_defense": 1},), "black_reliquary": ({"magic": 2, "magic_defense": 2},),
+    "vellum_codex": ({"magic": 1, "magic_defense": 1},), "silverbound_antiphonal": ({"defense": 1, "magic_defense": 1},),
+    "dawnward_codex": ({"defense": 2, "magic_defense": 2},), "reliquary_tome": ({"magic": 2, "magic_defense": 2},),
+}
+
 _apply_live_catalog()

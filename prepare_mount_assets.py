@@ -1,4 +1,4 @@
-"""Export the generated mount art at native scale; this does not enable mounts in play."""
+"""Export the generated mount art at native scale. prepare_mounts.py draws the birds in play from it."""
 from pathlib import Path
 import json
 from PIL import Image, ImageDraw
@@ -22,13 +22,13 @@ def prepare():
         cells.append(frames)
     scale=26/max(im.height for row in cells for im in row)
     atlas=Image.new('RGBA',(96,128))
-    manifest={'id':'sheep_bird_mount','display_name':'Sheep-Bird Mount',
-              'status':'asset_only','enabled':False,'riding_implemented':False,
+    manifest={'id':'sheep_bird_mount','display_name':'Ramoa',
+              'status':'in_play','enabled':True,'riding_implemented':True,
               'frame_size':[32,32],'foot_anchor':[16,30],
               'sprite_sheet':'assets/mounts/sheep-bird/idle-sheet.png',
               'idle_frame_durations_ms':[650,250,150],
               'directions':{},
-              'integration_notes':'Saddle anchors are draft attachment points. Walking, running, rider overlays, collision, spawning, and mount controls are future work.'}
+              'integration_notes':'Saddle anchors are draft attachment points; riding.py has the ones in use. prepare_mounts.py draws the coats and their stride.'}
     for row,(direction,frames) in enumerate(zip(DIRECTIONS,cells)):
         folder=ART/direction;folder.mkdir(exist_ok=True)
         paths=[]

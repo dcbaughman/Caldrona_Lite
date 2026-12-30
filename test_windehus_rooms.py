@@ -34,9 +34,10 @@ class RoomLayoutTests(unittest.TestCase):
         return floor, seen
 
     def test_the_inn_the_three_shops_and_the_mill_open(self):
-        self.assertEqual(set(r.ROOMS), {"inn", "weapons", "armour", "goods", "mill"})
+        self.assertEqual(set(r.ROOMS), {"inn", "inn-upstairs", "weapons", "armour", "goods", "mill", "house-red", "roost"})
         entrances = r.entrances(self.town_sizes)
-        self.assertEqual(sorted(entrances.values()), sorted(r.ROOMS))
+        # One tile of doorway each, and two for The Roost, whose door a bird goes in at.
+        self.assertEqual(sorted(entrances.values()), sorted([name for name, room in r.ROOMS.items() if not room.above] + ["roost"]))
         town_floor = windehus.floor(self.town_sizes)
         for door, name in entrances.items():
             # The door is part of its building, faced from open street below it.
@@ -80,6 +81,56 @@ class RoomLayoutTests(unittest.TestCase):
             for who, spot in room.npc_spots.items():
                 self.assertIn(spot, floor, (room.name, who))
 
+    def test_the_stairs_go_straight_up_and_straight_back_down(self):
+        inn, upstairs = r.ROOMS["inn"], r.ROOMS["inn-upstairs"]
+        self.assertEqual(len(r.stairs(inn)), upstairs.door_wide)
+        self.assertFalse(r.stairs(upstairs))
+        for x, y in r.stairs(inn):
+            self.assertIn((x, y + 1), r.floor(inn, self.sizes))              # walked onto from the floor in front
+            room, tile, facing = r.other_floor(inn, (x, y))
+            self.assertIs(room, upstairs)
+            self.assertIn(tile, r.floor(upstairs, self.sizes))
+            self.assertEqual(facing, "up")
+            head = (tile[0], tile[1] + 1)
+            self.assertTrue(r.leaves_room(upstairs, head))
+            self.assertEqual(r.other_floor(upstairs, head), (inn, (x, y + 1), "down"))   # and off it again where it began
+
+    def test_the_flight_is_the_same_width_all_the_way_up(self):
+        import pygame
+
+        x, y, w, h = json.loads((ROOMS / "furniture.json").read_text(encoding="utf-8"))["stairs-up"]
+        atlas = pygame.image.load(str(ROOMS / "furniture.png"))
+        widths = {sum(atlas.get_at((x + i, y + j))[3] > 0 for i in range(w)) for j in range(1, h - 2)}
+        self.assertEqual(widths, {w})
+        for name, room in r.ROOMS.items():
+            self.assertFalse([t for t in room.things if t[0].startswith(("ladder", "chest"))], name)
+
+    def test_the_furniture_is_made_to_the_size_of_the_people(self):
+        """Everybody stands about 15 px tall and 10 wide. Heights and widths here are of the piece itself, without the
+        shade it throws, as (least, most) in people."""
+        import pygame
+        import prepare_town_tiles
+
+        spots = json.loads((ROOMS / "furniture.json").read_text(encoding="utf-8"))
+        atlas = pygame.image.load(str(ROOMS / "furniture.png"))
+        fits = {"barrel": (.6, .95, .8, 1.3), "crate": (.6, .95, .8, 1.3), "stool": (.4, .75, .6, 1.1), "table": (.9, 1.35, 1.8, 2.7),
+                "armor-mail": (1, 1.35, .8, 1.3), "armor-plate": (1, 1.35, .8, 1.3), "shield-rack": (.7, 1.2, 0, 4),
+                "rack-swords": (1, 1.4, 0, 4), "rack-spears": (1.2, 1.7, 0, 2), "rack-axes": (1, 1.4, 0, 4),
+                "coal-bin": (.5, .9, .8, 1.5), "quench-trough": (.4, .8, .8, 1.6), "helm-shelf": (1.2, 1.8, 0, 4), "shelf-jars": (1.2, 1.8, 0, 4),
+                "shelf-potions": (1.2, 1.8, 0, 4), "bookcase": (1.2, 1.8, 0, 4), "bar-shelf": (1.2, 1.9, 0, 7), "wardrobe": (1.2, 1.6, 0, 3),
+                "bed-0": (1.4, 2, 1.1, 1.7), "nightstand": (.6, 1.2, .6, 1.2), "anvil": (.5, .85, .8, 1.3), "grindstone": (.6, 1, .8, 1.4),
+                "weapon-barrel": (.9, 1.3, .8, 1.3), "fern": (.8, 1.2, 0, 1.6), "sacks": (.6, 1, 0, 1.7), "gourds": (.4, .85, 0, 1.4)}
+        for name, (low, high, narrow, wide) in fits.items():
+            x, y, w, h = spots[name]
+            solid = [(i, j) for i in range(w) for j in range(h)
+                     if atlas.get_at((x + i, y + j))[3] and tuple(atlas.get_at((x + i, y + j))) != prepare_town_tiles.SHADE]
+            tall = max(j for _, j in solid) - min(j for _, j in solid) + 1
+            across = max(i for i, _ in solid) - min(i for i, _ in solid) + 1
+            self.assertTrue(low * 15 <= tall <= high * 15, (name, "tall", tall))
+            self.assertTrue(narrow * 10 <= across <= wide * 10, (name, "across", across))
+        counters = [spot for name, spot in spots.items() if name.startswith("counter-")]
+        self.assertTrue(counters and all(spot[2:] == [48, 23] for spot in counters))
+
     def test_furniture_stands_on_the_floor_inside_the_room(self):
         for room in r.ROOMS.values():
             rows = r.grid(room)
@@ -99,7 +150,7 @@ class RoomLayoutTests(unittest.TestCase):
             floor, seen = self.reachable(room)
             counters = [(tx, bottom, self.sizes[name][0] // r.TILE) for name, tx, bottom in room.things
                         if name.startswith("counter-")]
-            self.assertTrue(counters or room.name == "mill", room.name)
+            self.assertTrue(counters or room.name == "mill" or room.above, room.name)
             for tx, bottom, n in counters:
                 self.assertTrue(any((x, bottom + 1) in seen for x in range(tx, tx + n)), room.name)
 

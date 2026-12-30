@@ -126,21 +126,31 @@ class WeaponsPortraits20261227Tests(unittest.TestCase):
         self.assertFalse(ids & set(BAZAAR))
         self.assertFalse(ids & _loot_ids())
 
-    def test_no_live_stats_and_rung_prices(self):
+    def test_live_stats_and_rung_prices(self):
         for group in (FANS, KATARS, SHIELDS):
             self.assertEqual([CATALOG[i].rung for i in group], [1, 2, 3, 4])
             self.assertEqual([CATALOG[i].suggested_price for i in group], [55, 110, 175, 250])
-        member = {"name": "Tester", "job": "Seer", "hp": 10, "magic": 9, "defense": 4, "strength": 5}
+        # The catalog applies the same live bonuses as the other class batches.
+        expected = {
+            **{key: {"magic": value} for key, value in zip(FANS, (2, 3, 3, 4))},
+            **{key: {"strength": value} for key, value in zip(KATARS, (3, 4, 6, 7))},
+            **{key: {"magic": value} for key, value in zip(SHIELDS, (2, 3, 4, 6))},
+        }
+        expected["bronze_augur_fan"]["max_mp"] = 4
         stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility")
-        before = {s: stat_value(member, s, 0) for s in stats}
-        member["equipment"] = {"weapon": "starglass_oracle_fan"}
-        self.assertEqual(before, {s: stat_value(member, s, 0) for s in stats})
-        saint = {"name": "Tester", "job": "Saint", "hp": 10, "magic": 9, "defense": 4}
-        before = {s: stat_value(saint, s, 0) for s in stats}
-        saint["equipment"] = {"shield": "dawnward_aegis"}
-        self.assertEqual(before, {s: stat_value(saint, s, 0) for s in stats})
-        for item in WEAPONS_BATCH_20261227.values():
-            self.assertEqual(item.bonuses, {}, item.id)
+        for key, bonuses in expected.items():
+            with self.subTest(item=key):
+                item = WEAPONS_BATCH_20261227[key]
+                self.assertIs(item, CATALOG[key])
+                self.assertEqual(item.bonuses, bonuses)
+                member = {"name": "Tester", "job": item.jobs[0], "hp": 10, "max_hp": 10,
+                          "magic": 9, "defense": 4, "strength": 5, "max_mp": 7}
+                before = {stat: stat_value(member, stat) for stat in stats}
+                self.assertTrue(equip(member, item.slot, key, {key: 1}, [member])[0])
+                self.assertEqual({stat: stat_value(member, stat) - before[stat] for stat in stats},
+                                 {stat: bonuses.get(stat, 0) for stat in stats})
+                self.assertTrue(equip(member, item.slot, None, {key: 1}, [member])[0])
+                self.assertEqual({stat: stat_value(member, stat) for stat in stats}, before)
 
     def test_names_fit_the_equip_list(self):
         for item in WEAPONS_BATCH_20261227.values():
@@ -161,17 +171,15 @@ class WeaponsPortraits20261227Tests(unittest.TestCase):
             else:
                 self.assertEqual((width, height), (128, 128), name)
 
-    def test_seren_is_not_wired_into_story_or_party(self):
-        hits = []
-        for path in ROOT.rglob("*"):
-            if path.suffix.lower() not in {".py", ".json", ".md"}:
-                continue
-            if "backups" in path.parts or "saves" in path.parts:
-                continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            if "seren" in text.casefold() and path.name != "test_weapons_portraits_20261227.py":
-                hits.append(str(path.relative_to(ROOT)))
-        self.assertEqual(hits, [])
+    def test_new_seren_portrait_is_separate_from_the_hushwood_cast(self):
+        import Caldrona_Lite as game
+        import hushwood
+
+        # The local story already recruits Seren and uses the matching cast art.
+        self.assertIn(hushwood.NAME, game.PARTY_NAMES)
+        self.assertEqual(game.SEREN_PORTRAIT, ROOT / "assets" / "portraits" / "cast" / "seren.png")
+        self.assertTrue(game.SEREN_PORTRAIT.is_file())
+        self.assertNotEqual(game.SEREN_PORTRAIT, ROOT / "assets" / "portraits" / "seren.png")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from battle import BattleModel, ENEMIES, SHALEHORN, ShalehornBattle
 from display_settings import DisplayConfig, ScaledCanvas
 from equipment import (CATALOG, Equipment, available_count, equip, owned_items,
                        preview_value, stat_value, worn_id)
+from items import gear_icon
 from game_menu import (EQUIP_ITEM_STEP, EQUIP_ITEM_TOP, EQUIP_MEMBER_X, EQUIP_ROWS,
                        EQUIP_SCROLL_X, EQUIP_SLOT_STEP, EQUIP_SLOT_TOP, GameMenu)
 from stats import RETRI, TEMUR, grow, member
@@ -42,6 +43,13 @@ class EquipmentRulesTests(unittest.TestCase):
     def setUp(self):
         self.retri, self.temur = member("Retri", RETRI), member("Temur", TEMUR)
         self.roster = [self.retri, self.temur]
+
+    def test_shalehorn_crook_has_its_own_native_size_icon(self):
+        path = gear_icon(CATALOG["shalehorn_crook"])
+        self.assertIsNotNone(path)
+        self.assertNotIn(path, [gear_icon(item) for item in CATALOG.values() if item.id != "shalehorn_crook"])
+        header = path.read_bytes()[16:24]
+        self.assertEqual((int.from_bytes(header[:4], "big"), int.from_bytes(header[4:], "big")), (32, 32))
 
     def test_shared_copies_switching_and_removal(self):
         owned = {"training_sword": 1, "miner_blade": 1}

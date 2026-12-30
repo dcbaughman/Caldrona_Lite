@@ -6,7 +6,7 @@ import unittest
 from battle import BattleModel, ENEMIES
 from classes import RIQIZAURKEIS, SENBRANKA
 from save_game import capture, validate
-from grassland import SENBRANKA_TILE
+import spillway
 from stats import RETRI, TEMUR, member
 import test_battle_ui
 
@@ -18,7 +18,7 @@ class NightMagicTests(unittest.TestCase):
                       researched=["reliquary_retribution"])
         ally = member("Temur", TEMUR)
         ally.update(hp=1000, max_hp=1000)
-        model = BattleModel([replace(foe, hp=400) for foe in ENEMIES], party=[caster, ally])
+        model = BattleModel([replace(foe, hp=400, elements=()) for foe in ENEMIES], party=[caster, ally])
         self.assertTrue(model.command("Ability", ability_id="reliquary_retribution"))
         self.assertEqual(caster["mp"], 20 - 6)  # Caleb: Retribution stays at his 6 MP
         model.pending_reply = False
@@ -63,7 +63,7 @@ class NightMagicTests(unittest.TestCase):
     def test_black_thread_only_echoes_one_single_target_spell(self):
         caster = member("Retri", RETRI)
         caster.update(job="Weaver", mp=12, researched=["weaver_black_thread", "weaver_silkbolt"])
-        model = BattleModel([replace(foe, hp=100) for foe in ENEMIES], party=[caster])
+        model = BattleModel([replace(foe, hp=100, elements=()) for foe in ENEMIES], party=[caster])
         self.assertFalse(model.command("Ability", target=(0, 0), ability_id="weaver_black_thread"))
         self.assertTrue(model.command("Ability", target=(0, 1), ability_id="weaver_black_thread"))
         model.pending_reply = False
@@ -75,14 +75,15 @@ class NightMagicTests(unittest.TestCase):
         self.assertEqual(model.health, [before[0] - 10, before[1] - 4, before[2]])  # Caleb: 40% echo
         self.assertIsNone(model.black_thread)
 
-    def test_senbranka_can_be_used_at_its_overworld_tile(self):
+    def test_senbranka_can_be_used_in_its_chamber(self):
         case = test_battle_ui.BattleIntegrationTests()
         case.setUp()
         self.addCleanup(case.tearDown)
         app = case.app
         app.grass_intro_seen = True
         app._change_area(True)
-        x, y = SENBRANKA_TILE
+        app.windehus.descend(spillway.CULVERT)
+        x, y = spillway.STONE
         app.x, app.y, app.direction = (x - .5) * 16, (y + .5) * 16, "right"
         app._update_world(force=True)
         app._activate()

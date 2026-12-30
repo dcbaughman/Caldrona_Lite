@@ -1,6 +1,6 @@
-# Sheep-Bird Mount — future asset
+# Ramoa
 
-Generated with the built-in ImageGen tool from the user's Sheep-Chocobo Mount Sprite Sheet concept reference. Working asset ID: `sheep_bird_mount`; the final creature name is undecided.
+Generated with the built-in ImageGen tool from the user's Sheep-Chocobo Mount Sprite Sheet concept reference. The species is Ramoa, singular and plural. Nessa calls the birds fleecebeaks. Keep the original asset ID `sheep_bird_mount` and folder for compatibility.
 
 The cream wool, ram horns, beak, bird legs, brown saddle, and red/gold saddle cloth carry over from the reference. The export uses 32×32 transparent cells, with a visible height of roughly 26 pixels beside the game's 16-pixel characters.
 
@@ -12,7 +12,7 @@ The cream wool, ram horns, beak, bird legs, brown saddle, and red/gold saddle cl
 - `manifest.json`: frame paths, durations, shared foot anchor, and draft saddle attachment points.
 - `preview.png` and `idle-preview.gif`: enlarged previews against a dark background.
 
-The asset is registered as disabled in `data/mounts.json`. It is not spawned or loaded by gameplay. Riding, walking/running sequences, rider layers, collision, acquisition, and controls are not implemented. Saddle attachment points require tuning when a rider is added.
+This is the bird the party rides, and the design every other coat is dyed from. `prepare_mounts.py` draws the four coats and their stride (`assets/mounts/<coat>/`), `riding.py` puts a rider on her, and `roost.py` is where she is bought. The saddle points in the manifest are the first draft; `riding.py` has the ones in use.
 
 `prepare_mount_assets.py` rebuilds exports from the original source with Pillow: it excludes sheet separators, thresholds edge alpha, resizes with nearest-neighbor, and aligns every frame to the same foot baseline. Source and exported alpha are preserved; there is no baked background.
 

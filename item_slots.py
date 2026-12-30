@@ -38,6 +38,28 @@ def draw_item_slot(canvas: tk.Canvas, cx: float, cy: float, image, *tags, size=O
     return (x1, y1, x2, y2)
 
 
+HELD_UP = "held_up"
+LIFT = 114                               # above whoever is holding it, in screen pixels
+
+
+def hold_up(app, name):
+    """A story item over the leader's head, the way a find is shown off. put_down() takes it away again."""
+    app._update_world(force=True)
+    (cx, cy), s = app.world_camera, app.windehus.scale
+    app.canvas.delete(HELD_UP)
+    draw_item_slot(app.canvas, (app.x - cx) * s, (app.y - cy) * s - LIFT, app.game_menu._supply_photo(name), HELD_UP, size=52)
+    app.canvas.tag_raise(HELD_UP)
+    play = getattr(app, "_play_ui_sfx", None)
+    if play is not None:
+        play("relic-found", volume=.7)
+    else:
+        app._play_sfx(app.windehus.gates.turn_sound, volume=.6)
+
+
+def put_down(app):
+    app.canvas.delete(HELD_UP)
+
+
 def _rim_point(box: tuple, distance: float) -> tuple[float, float]:
     """Walk clockwise around the border, one pixel in from the outer edge."""
     x1, y1, x2, y2 = box

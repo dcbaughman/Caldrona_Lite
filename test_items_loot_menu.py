@@ -1,14 +1,17 @@
 """Supplies/Loot tabs, loot inspection, and scrolling on the Items screen."""
+from dataclasses import replace
 import tkinter as tk
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import Caldrona_Lite as game
 from display_settings import DisplayConfig
 from game_menu import (ITEM_ROW_HEIGHT, ITEM_ROW_TOP, ITEM_TAB_LOOT, ITEM_TAB_SUPPLIES,
                        ITEM_TAB_Y, VISIBLE_ITEM_ROWS)
 from item_slots import SLOT_TAG
+from loot import BAZAAR_MATERIALS, loot_name
 from research import ECHO_ANALECT, QUARRY_ANALECT, SELVAR_ANALECT
+import traders
 
 
 def _labels(app, menu):
@@ -56,6 +59,64 @@ class ItemsLootMenuTests(unittest.TestCase):
         self.assertEqual(self.menu.item_tab, "keys")
         self.menu.change_equipment_member(-1)
         self.assertEqual(self.menu.item_tab, "supplies")
+
+    def test_a_traders_lists_stay_clear_of_the_words_under_them(self):
+        app = self.app
+        self.menu.close()
+        for trader, tab in ((trader, tab) for trader, count in ((traders.MERREN, 4), (traders.FENN, 3))
+                            for tab in range(count)):
+            app._open_shop(trader)
+            app.shop_tab, app.shop_feedback = tab, trader.elsewhere
+            for app.shop_selection in range(len(app._shop_stock())):
+                app._draw_shop()
+                texts = [item for item in app.canvas.find_withtag("shop") if app.canvas.type(item) == "text"]
+                *_, last, detail, feedback, keys = [app.canvas.bbox(item) for item in texts if app.canvas.itemcget(item, "text") != "▶"]
+                for above, under in ((last, detail), (detail, feedback), (feedback, keys)):
+                    self.assertLessEqual(above[3], under[1] + 8, (trader.name, tab, app.shop_selection))     # the fonts' own leading
+                for words in (detail, feedback):
+                    self.assertLess(words[2], app.canvas._value(815), (trader.name, tab, app.shop_selection))
+
+    def test_merrens_long_list_scrolls_and_a_second_click_is_for_the_same_thing(self):
+        app = self.app
+        self.menu.close()
+        # Keep a spare copy of each item after selling one, so the list retains its length.
+        app.gear_inventory = dict.fromkeys(app.gear_inventory, 2)
+        app._open_shop(replace(traders.MERREN, buys=dict(BAZAAR_MATERIALS)))
+        app._change_shop_tab(1)
+        names = list(app._shop_stock())
+        self.assertGreater(len(names), game.SHOP_ROWS)
+        shown = lambda: [app.canvas.itemcget(item, "text") for item in app.canvas.find_withtag("shop")
+                         if app.canvas.type(item) == "text"]
+        self.assertIn("▼", shown())
+        self.assertNotIn("▲", shown())
+        for index, name in enumerate(names):
+            app._choose_ware(index)
+            rows = app._shop_rows()
+            self.assertEqual(len(rows), game.SHOP_ROWS)
+            self.assertIn(index, dict(rows))
+            self.assertIn(loot_name(name), shown())
+        self.assertIn("▲", shown())
+        self.assertNotIn("▼", shown())
+        app.materials = dict.fromkeys(BAZAAR_MATERIALS, 1)
+        click = lambda x, y: app._click(Mock(x=app.canvas._value(x), y=app.canvas._value(y)))
+        for index, y in app._shop_rows():                    # with the list at its foot: once to choose, again to sell
+            app._choose_ware(len(names) - 1 if index != len(names) - 1 else index - 1)
+            key = names[index]
+            inventory = app.materials if key in BAZAAR_MATERIALS else app.gear_inventory
+            before = inventory[key]
+            click(300, y)
+            self.assertEqual((app.shop_selection, inventory[key]), (index, before))
+            click(300, y)
+            self.assertEqual((app.shop_selection, inventory[key]), (index, before - 1))
+        click(game.SHOP_SCROLL_X, 214)        # the arrow, then the wheel all the way up and down
+        self.assertEqual(app._shop_rows()[0][0], len(names) - game.SHOP_ROWS - 1)
+        for delta, last in ((120, 0), (-120, len(names) - 1)):
+            for _ in names:
+                app._wheel(Mock(delta=delta, num=None))
+            self.assertEqual(app.shop_selection, last)
+        app._change_shop_tab(1)
+        app._change_shop_tab(-1)
+        self.assertEqual(app._shop_rows()[0], (0, 214))
 
     def test_loot_tab_shows_materials_and_analects_without_using_them(self):
         self.app.materials.update({

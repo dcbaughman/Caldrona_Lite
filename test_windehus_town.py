@@ -1,9 +1,11 @@
-"""Walking into Windehus from the Sunrest grasslands, around the town, and back out."""
+"""Walking into Windehus from the Sunrest grasslands by the Mill Road, around the town, and back out."""
 import unittest
 from unittest.mock import Mock, patch
 
 from Caldrona_Lite import GRASSLAND_MUSIC
 from grassland import FROM_TOWN, KORWARD, TOWN_ROAD
+import mill_road
+import mill_road_map
 from stats import TEMUR, member
 import test_battle_ui
 import windehus
@@ -21,6 +23,7 @@ class WindehusTownTests(unittest.TestCase):
         a.grass_intro_seen = a.route_map = a.cordon_open = True
         a._change_area(True)
         a.party.append(member("Temur", TEMUR))
+        a.cave_story.update(rider_seen=True, rider_home=True)          # Emeric's own scenes are test_emeric.py's
         a.encounters.step = Mock(return_value=False)
 
     def place(self, x, y, direction="down"):
@@ -33,19 +36,35 @@ class WindehusTownTests(unittest.TestCase):
         self.a.keys = {direction}
         self.a.next_step_at = 0
         self.case.tick()
+        self.a._finish_field_step()
         self.a.keys = set()
         self.case.tick()
 
     def walk_in(self):
+        """Out of the fields onto the Mill Road, and off the far end of it. The road itself is test_mill_road.py's."""
         self.place(FROM_TOWN[0], FROM_TOWN[1] + 1, "up")
         self.step("up")
         self.assertFalse(self.a.in_town)
         self.step("up")
+        self.assertTrue(self.a.windehus.road.inside)
+        self.assertEqual(self.a._world_tile(), mill_road_map.FROM_FIELDS)
+        for _ in range(60):                          # the view goes up the road and back, and then they talk
+            if self.a.dialogue.active:
+                self.a._activate()
+            elif self.a.screen == "level_scene":
+                self.a._scene_host().hurry_scene()
+                self.case.tick()
+        self.assertEqual((self.a.screen, self.a.dialogue.active), ("game", False))
+        self.place(mill_road_map.FROM_TOWN[0], 1, "up")
+        self.a._area_step_latch = False              # they have let go of the stick since
+        self.step("up")
+        self.assertFalse(self.a.windehus.road.inside)
 
-    def test_the_west_road_runs_north_through_the_cliffs_into_town(self):
+    def test_the_road_runs_north_through_the_cliffs_to_the_mill_road_and_into_town(self):
         a = self.a
         self.assertIn((FROM_TOWN[0], FROM_TOWN[1] - 1), TOWN_ROAD)
-        self.assertIs(a._grassland_tile(7, 2, 0), a.path_tiles[0])
+        red, green, blue = a.fields_ground.get(7 * 16 + 8, 2 * 16 + 8)       # dirt, not grass, right through the cut
+        self.assertTrue(red > green > blue)
         a._play_music.reset_mock()
         self.walk_in()
         self.assertTrue(a.in_town and a.outdoors)
@@ -55,7 +74,7 @@ class WindehusTownTests(unittest.TestCase):
         a._play_music.assert_called_with(GRASSLAND_MUSIC)
         self.assertTrue(a.canvas.find_withtag(TAG))
         # Nothing from the fields shows in town.
-        for item in (a.merren_item, a.white_stone_item, a.cordon.guard, a.cordon.gate):
+        for item in (a.merren_item, a.stones["senbranka"].item, a.windehus.below.cliff_item, a.cordon.guard, a.cordon.gate):
             self.assertEqual(a.canvas.itemcget(item, "state"), "hidden")
         # The town is safe: walking it never rolls an encounter.
         a.encounters.step.reset_mock()
@@ -86,13 +105,13 @@ class WindehusTownTests(unittest.TestCase):
         a = self.a
         self.walk_in()
         house = next(i for i in a.canvas.find_withtag(TAG)
-                     if a.canvas.itemcget(i, "image") == str(a.windehus.sprite("bakery")))
+                     if a.canvas.itemcget(i, "image") == str(a.windehus.sprite("roost")))
 
         def stacked_above_house(item):
             order = a.canvas.find_all()
             return order.index(item) > order.index(house)
 
-        self.place(7, 31, "up")      # beside the bakery's back wall
+        self.place(7, 31, "up")      # beside The Roost's back wall
         self.assertFalse(stacked_above_house(a.player_item))
         self.place(7, 35, "up")      # out front, past its door row
         self.assertTrue(stacked_above_house(a.player_item))
@@ -109,7 +128,7 @@ class WindehusTownTests(unittest.TestCase):
         self.walk_in()
         town = a.windehus
         self.assertIsNotNone(town.sails)
-        self.assertEqual(len(town.birds), 3)
+        self.assertEqual(len(town.birds), 4)                           # the three in the yard, and Claret at her rail
         self.assertEqual(len(town.lamps), 4)
         seen_sails, seen_birds, seen_flames = set(), set(), set()
         for tick in range(120):
@@ -144,10 +163,16 @@ class WindehusTownTests(unittest.TestCase):
         self.place(windehus.ROAD_OUT[-1], windehus.HEIGHT - 1, "down")
         a._play_music.reset_mock()
         self.step("down")
+        self.assertTrue(a.windehus.road.inside)
+        self.assertEqual((a._world_tile(), a.direction), (mill_road_map.FROM_TOWN, "down"))
+        self.assertFalse(a.canvas.find_withtag(TAG))
+        self.place(mill_road_map.FROM_FIELDS[0], mill_road_map.HEIGHT - 2, "down")
+        a._area_step_latch = False
+        self.step("down")
         self.assertFalse(a.in_town)
         self.assertTrue(a.outdoors)
         self.assertIs(a.cave, a.grassland_map)
-        self.assertEqual(a._world_tile(), FROM_TOWN)
+        self.assertEqual(a._world_tile(), mill_road.FIELD_DOORSTEP)
         self.assertEqual(a.direction, "down")
         self.assertFalse(a.canvas.find_withtag(TAG))
         self.assertEqual(a.canvas.itemcget(a.location_label, "text"), "Sunrest Grasslands")
@@ -196,12 +221,68 @@ class WindehusTownTests(unittest.TestCase):
         a = self.a
         self.walk_in()
         for name, room in windehus_rooms.ROOMS.items():
+            if room.above:
+                continue                                         # reached by its stairs, not from the street
             door = self.walk_in_at(name)
             self.assertIs(a.windehus.room, room, name)
             self.assertEqual(a.canvas.itemcget(a.location_label, "text"), room.title)
             self.step("down")
             self.assertIsNone(a.windehus.room, name)
             self.assertEqual(a._world_tile(), (door[0], door[1] + 1), name)
+
+    def test_the_inns_stairs_go_up_to_the_beds_and_back_down(self):
+        a, rooms = self.a, windehus_rooms.ROOMS
+        self.walk_in()
+        door = self.walk_in_at("inn")
+        for side in (0, 1):
+            x, y = windehus_rooms.stairs(rooms["inn"])[side]
+            self.place(x, y + 1, "up")
+            self.step("up")
+            self.assertIs(a.windehus.room, rooms["inn-upstairs"])
+            self.assertEqual(a.canvas.itemcget(a.location_label, "text"), "Windehus Inn, Upstairs")
+            ax, ay = windehus_rooms.arrival(rooms["inn-upstairs"])
+            self.assertEqual((a._world_tile(), a.direction), ((ax + side, ay), "up"))
+            self.step("up")                                      # there is a room up there to walk about in
+            self.assertEqual(a._world_tile(), (ax + side, ay - 1))
+            self.step("down")
+            self.step("down")
+            self.assertIs(a.windehus.room, rooms["inn"])
+            self.assertEqual((a._world_tile(), a.direction), ((x, y + 1), "down"))
+        # The street door is still the one they came in by.
+        ix, iy = windehus_rooms.arrival(rooms["inn"])
+        self.place(ix, iy, "down")
+        self.step("down")
+        self.assertIsNone(a.windehus.room)
+        self.assertEqual(a._world_tile(), (door[0], door[1] + 1))
+
+    def test_a_night_in_one_of_the_inns_beds_puts_the_party_right(self):
+        a = self.a
+        self.walk_in()
+        self.walk_in_at("inn")
+        x, y = windehus_rooms.stairs(windehus_rooms.ROOMS["inn"])[0]
+        self.place(x, y + 1, "up")
+        self.step("up")
+        for who in a.party:
+            who["hp"], who["mp"] = 1, 0
+        a.hp = 1
+        self.place(1, 5, "up")
+        self.assertEqual(a.windehus.hint(a._facing_tile()), "REST")
+        self.assertTrue(a.windehus.interact())
+        self.assertEqual(a.screen, "bunk_rest")
+        started = a.bunk_rest.started
+        for t in (.2, 1.0, 1.6, 2.5):                            # shuts, stays shut, opens
+            a.bunk_rest.update(started + t)
+            self.assertEqual(a.screen, "bunk_rest")
+            self.assertEqual(len(a.canvas.find_withtag("bunk_rest")), 2)
+        a.bunk_rest.update(started + 3.1)
+        self.assertEqual(a.screen, "game")
+        self.assertFalse(a.canvas.find_withtag("bunk_rest"))
+        for who in a.party:
+            self.assertEqual((who["hp"], who["mp"]), (who["max_hp"], who["max_mp"]))
+        self.assertEqual(a.hp, a.party[0]["hp"])
+        self.assertTrue(a.dialogue.active)
+        # Nobody lies down on the nightstand, or on the common room's tables.
+        self.assertIsNone(a.windehus.hint((2, 3)))
 
     def test_the_other_houses_stay_shut(self):
         a = self.a

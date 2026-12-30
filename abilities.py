@@ -141,6 +141,13 @@ RESEARCH_FX = {
 } if _RESEARCH_MANIFEST.exists() else {}
 
 
+# The elemental spells keep their element's colours whatever stone their caster carries (prepare_element_fx.py).
+ELEMENT_FX = {
+    name: {key: _load_variant(key, spec) for key, spec in variants.items()}
+    for name, variants in json.loads((FX_ROOT / "element_moves" / "manifest.json").read_text(encoding="utf-8")).items()
+}
+
+
 def attuned_stone(member) -> str:
     """Gray until the first stone. Topaz is listed for later and has no files."""
     if current_job(member) in (None, "", "Unbound"):
@@ -201,6 +208,7 @@ def variant_for(ability: Ability, member) -> AbilityVariant:
 # Placeholder FX for kit moves with no drawn effect yet (movesets.md [N]/[P] moves).
 # Each borrows an existing shipped frame set; nothing is recolored.
 PLACEHOLDER_ART = {
+    "rando_put_a_word_in": "seer_farseal", "larvel_shore_up": "unbound_hold_line",
     "seer_twist_of_fate": "seer_star_thread", "seer_prophecy": "seer_veil_sight",
     "tidecaller_rolling_tide": "unbound_first_aid", "tidecaller_undertow": "seer_gale",
     "tidecaller_rinse": "saint_litany", "tidecaller_swell": "unbound_steady_breath",
@@ -232,6 +240,8 @@ PLACEHOLDER_ART = {
 def lesson_variant(lesson, member):
     if isinstance(lesson, Ability):
         return variant_for(lesson, member)
+    if lesson.id in ELEMENT_FX:
+        return _choose_variant(ELEMENT_FX[lesson.id], member)
     shared_art = {"weaver_black_thread": "seer_mist_ray", "weaver_silkbolt": "seer_mist_ray",
                   "tidecaller_tide_dart": "seer_gale",
                   "reliquary_retribution": "seer_farseal",

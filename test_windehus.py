@@ -4,6 +4,8 @@ import unittest
 from collections import deque
 from pathlib import Path
 
+import emeric
+import roost
 import windehus as w
 
 TOWN = Path(__file__).resolve().parent / "assets" / "town"
@@ -42,8 +44,16 @@ class TownTilesetTests(unittest.TestCase):
 
     def test_every_door_in_town_is_the_same_size_as_the_cave_gates(self):
         info = json.loads((TOWN / "buildings.json").read_text(encoding="utf-8"))
+        # But for a barn's, which are as wide as the two tiles a bird comes out over, with no steps to trip her.
+        barns = {name: info.pop(name) for name in w.BARN_DOORS}
+        for name, (first, last) in w.BARN_DOORS.items():
+            (x, y, dw, dh), = barns[name]["doors"]
+            self.assertEqual((dw, dh), (30, 26))
+            self.assertEqual((x // 16, (x + dw - 1) // 16), (first, last))
+            self.assertEqual(y + dh, barns[name]["tiles"][1] * 16)
+            self.assertFalse(barns[name]["stoop"])
         doors = [door for entry in info.values() for door in entry["doors"]]
-        self.assertGreaterEqual(len(doors), 8)
+        self.assertGreaterEqual(len(doors), 7)
         for x, y, dw, dh in doors:
             self.assertEqual((dw, dh), (10, 20))
         # A house stands its door on the footing, or up a four-step stoop on a cellar plinth,
@@ -55,7 +65,7 @@ class TownTilesetTests(unittest.TestCase):
             self.assertEqual(info[name]["stoop"], name in w.STOOPS)
         self.assertGreaterEqual(len(w.STOOPS), 3)
         # Every house has steps up to its door: a stoop on a plinth, else a doorstep.
-        self.assertEqual(set(w.STOOPS) | set(w.DOORSTEPS), set(w.BUILDINGS))
+        self.assertEqual(set(w.STOOPS) | set(w.DOORSTEPS) | set(w.BARN_DOORS), set(w.BUILDINGS))
         self.assertFalse(set(w.STOOPS) & set(w.DOORSTEPS))
         for name, column in {**w.STOOPS, **w.DOORSTEPS}.items():
             x, y, dw, dh = info[name]["doors"][0]
@@ -93,7 +103,7 @@ class TownTilesetTests(unittest.TestCase):
     def test_steps_stand_out_under_every_door(self):
         ops = [op for op in w.draw_ops(self.sizes) if op[0] == "sprite"]
         for name, tx, bottom, *_ in w.OBJECTS:
-            if name not in w.BUILDINGS:
+            if name not in w.BUILDINGS or name in w.BARN_DOORS:
                 continue
             piece, rise, column = (("stoop", 12, w.STOOPS[name]) if name in w.STOOPS
                                    else ("doorstep", 5, w.DOORSTEPS[name]))
@@ -153,7 +163,6 @@ class TownTilesetTests(unittest.TestCase):
 
     def test_the_test_town_draws_only_known_pieces_inside_the_map(self):
         ops = w.draw_ops(self.sizes)
-        self.assertEqual(sum(op[0] == "grass" for op in ops), w.WIDTH * w.HEIGHT)
         for op in ops:
             if op[0] == "paving":
                 _, paving, mask, sub, px, py = op
@@ -212,6 +221,19 @@ class TownWalkTests(unittest.TestCase):
         for terrace in ((25, 12), (19, 22), (30, 28)):
             self.assertIn(terrace, seen)
 
+    def test_nothing_else_that_stands_in_the_street_shuts_anybody_in(self):
+        """The bird post and Emeric's bird are put there by their own modules, on top of the map's own things."""
+        before = self.reachable()
+        standing = roost.Roost.tiles("town") | emeric.TIED_UP
+        self.floor = self.floor - standing
+        self.assertEqual(before - standing, self.reachable())
+        self.assertIn(roost.POSTS["windehus"].arrive, self.reachable())
+
+    def test_there_is_room_to_walk_between_the_stable_and_the_road(self):
+        clear = self.floor - roost.Roost.tiles("town")
+        for y in (35, 36, 37, 38):
+            self.assertLessEqual({(x, y) for x in range(3, 24)}, clear, y)
+
     def test_walls_houses_and_trees_block_but_stairs_and_stoops_do_not(self):
         for y in range(w.HEIGHT):
             for x in range(w.WIDTH):
@@ -233,7 +255,7 @@ class TownWalkTests(unittest.TestCase):
             if name in steps:
                 self.assertTrue((tx + steps[name], bottom + 1) in self.floor, name)
         # A tree's canopy hangs over open ground the party can walk behind.
-        self.assertTrue((12, 31) in self.floor and (12, 30) in self.floor)
+        self.assertTrue((22, 9) in self.floor and (22, 8) in self.floor)
         # The mill stands on its tower and the gear at its foot; the lane before it is open.
         self.assertTrue({(x, 11) for x in range(28, 35)}.isdisjoint(self.floor))
         self.assertTrue({(x, 12) for x in range(27, 36)} <= self.floor)
@@ -251,6 +273,27 @@ class TownWalkTests(unittest.TestCase):
         for x in w.ROAD_OUT:
             self.assertEqual(w.GROUND[w.HEIGHT - 1][x], "d")
             self.assertIn((x, w.HEIGHT - 1), self.floor)
+
+    def test_the_town_has_no_edge_the_party_can_walk_up_to(self):
+        queue, seen = deque([w.ARRIVAL]), {w.ARRIVAL}
+        while queue:
+            x, y = queue.popleft()
+            for t in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if t in self.floor and t not in seen:
+                    seen.add(t)
+                    queue.append(t)
+        rim = {(x, y) for x, y in seen if x in (0, w.WIDTH - 1) or y in (0, w.HEIGHT - 1)}
+        self.assertEqual(rim, {(x, w.HEIGHT - 1) for x in w.ROAD_OUT})
+        # Whatever stops them there is something to see: trees, a wall, the hedge.
+        for x in range(w.WIDTH):
+            for y in range(w.HEIGHT):
+                if (x in (0, w.WIDTH - 1) or y in (0, w.HEIGHT - 1)) and (x, y) not in rim:
+                    self.assertTrue((x, y) in w.WOODS or w.tile_code(x, y), (x, y))
+
+    def test_the_wood_keeps_off_everything_that_was_built(self):
+        self.assertFalse(w.WOODS & self.floor)
+        for x, y in w.WOODS:
+            self.assertEqual((w.GROUND[y][x], w.STRUCT[y][x]), (".", None), (x, y))
 
     def test_things_stand_back_to_front(self):
         things = w.things(self.sizes)

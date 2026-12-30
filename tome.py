@@ -1,6 +1,7 @@
 """The party roster and each member's categorized research tome."""
 from classes import current_job
 from abilities import remember
+from elements import badge, draw_icon, draw_words
 from research import ANALECTS, CATEGORIES, lessons_for, research_lesson, research_status
 
 
@@ -118,7 +119,7 @@ class TomeScene:
                     self.portraits[name] = portrait.subsample(3) if portrait is not None else None
                 if self.portraits[name] is not None:
                     c.create_image(104, y, image=self.portraits[name], tags=tag)
-                self.text(60, y, "â–¶" if selected else "", 17, "#f0d28c")
+                self.text(60, y, "▶" if selected else "", 17, "#f0d28c")
                 self.text(147, y, name, 23)
                 self.text(438, y, current_job(member) or "Unbound", 20, "#97cbdb")
                 self.text(882, y, f"{member.get('rp', 0)} RP", 20, anchor="e")
@@ -126,7 +127,7 @@ class TomeScene:
             return
         member = self.member
         job = current_job(member) or "Unbound"
-        self.text(50, 59, f"{member['name']} Â· {job} Tome", 28, "#f0d28c")
+        self.text(50, 59, f"{member['name']} · {job} Tome", 28, "#f0d28c")
         self.text(906, 59, f"LV {member.get('level', 1)}   {member.get('rp', 0)} RP", 22, "#f0d28c", anchor="e")
         for i, category in enumerate(CATEGORIES):
             x = 49 + 216*i
@@ -143,8 +144,14 @@ class TomeScene:
                 c.create_rectangle(49, y-19, 533, y+19, fill="#203555", outline="#82b4cb", tags=tag)
             status = research_status(member, lesson, self.analects)
             color = "#9ad5a7" if status == "Learned" else "#f0d28c" if status == "Ready" else "#95afc3"
-            self.text(59, y, "â–¶" if selected else "", 15, "#f0d28c")
-            self.text(81, y, lesson.name, 20)
+            self.text(59, y, "▶" if selected else "", 15, "#f0d28c")
+            mark = badge(lesson, member)
+            draw_icon(c, 92, y, mark.icon, tag)
+            self.text(111, y, lesson.name, 20)
+            if mark.kind:
+                draw_icon(c, 418, y, mark.kind, tag)
+            if mark.ailment:
+                draw_icon(c, 392, y, mark.ailment, tag)
             self.text(520, y, status, 15, color, anchor="e")
         if not entries:
             self.text(81, 189, "No entries in this category.", 20, "#95afc3")
@@ -156,7 +163,8 @@ class TomeScene:
         self.text(568, 286, f"{lesson.menu} · LV {lesson.level} · {lesson.rp} RP · {lesson.mp} MP", 17, "#97cbdb")
         source = lesson.source or "Reach the required level."
         if source in ANALECTS and self.analects.get(source, 0):
-            source += " Â· Found"
+            source += " · Found"
+        draw_words(c, 900, 401, badge(lesson, member), self.font(16), tag)
         self.text(568, 322, source, 16, "#97cbdb", width=315)
         self.text(568, 378, self.feedback, 17, "#f0d28c", width=315)
         self.text(50, 461, "LEFT / RIGHT OR L1 / R1 PAGE   UP / DOWN ENTRY", 16, "#97cbdb")

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from classes import JOBS
-from equipment import (CATALOG, SIGNATURE, WEAPONS_BATCH_20261205, can_wear, class_kit, equip,
+from equipment import (CATALOG, LIVE_ARMS, SIGNATURE, WEAPONS_BATCH_20261205, can_wear, class_kit, equip,
                        stat_value)
 from items import gear_icon
 
@@ -43,7 +43,7 @@ ICON_SHA256 = {
     "dawnward_codex": "5f1d385242ea499c9d978aace62cdf6676d404e027575948fc5475413273b587",
     "marsh_reed_staff": "0feaba095cad7659b9238f93d3a0e1c8d662b983ba453509e0b5b6c63b203470",
     "rootknot_staff": "acc55c7455bc8251169fdc2e401ed5dde02cf703198502362c871fc161945531",
-    "kilnwright_crook": "7f3aa426649e080eb833a03ce45e149cc099330d51c5c04889b66314e5bdc73d",
+    "kilnwright_crook": "5ebf8ca5d92abdea50565f916b38c7de58c74acb642816cbd407117a44a31abf",
     "mirestone_staff": "f4750b315424c1e969a458a05ec7b0fa6c12e79c361ce94439416aeb9cc42277",
     "bearers_bastard_sword": "2bbec019109bd4a937a5b25a8a2dced4bad7aef0c66dca83024d328abb3010c2",
     "ensifer_estoc": "38ad0c1ccef1196d148a2a5bf18a3366641d90ac069105dd72483cf280e0598b",
@@ -125,8 +125,12 @@ class WeaponsBatch20261205Tests(unittest.TestCase):
                                     ("Weaver", "nightwood_distaff", "nightloom_hand_frame"),
                                     ("Saint", "bastion_warmace", "dawnward_codex")):
             member = {"name": "Tester", "job": job, "hp": 10, "magic": 9, "defense": 4, "strength": 5}
+            stats = ("magic", "defense", "magic_defense", "max_hp", "max_mp", "strength", "agility", "accuracy")
+            before = {s: stat_value(member, s, 0) for s in stats}
             member["equipment"] = {"weapon": weapon, "shield": shield}
-            self.assertGreater(stat_value(member, "magic"), 9)
+            live = [LIVE_ARMS[item][0] for item in member["equipment"].values()]
+            self.assertEqual({s: before[s] + sum(b.get(s, 0) for b in live) for s in stats},
+                             {s: stat_value(member, s, 0) for s in stats})
         for item in WEAPONS_BATCH_20261205.values():
             self.assertTrue(item.bonuses, item.id)
             self.assertEqual(item.crit_bonus, 0, item.id)

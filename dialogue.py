@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from random import Random
 import textwrap
 import tkinter as tk
 from collections import deque
@@ -17,6 +18,56 @@ class DialogueLine:
     portrait: Path | None = None
     thought: bool = False
     portrait_region: tuple[int, int, int, int] | None = None
+    sound: Callable[[], None] | None = None
+
+
+def portrait_icon(image, factor):
+    """Use the matching small artwork when available, retaining the original fallback."""
+    source = getattr(image, "portrait_source", None)
+    if source is not None and factor > 1:
+        side = math.ceil(image.width() / factor)
+        variant = source.with_name(f"{source.stem}-{side}.png")
+        if variant.is_file():
+            return tk.PhotoImage(master=image, file=str(variant))
+    return image.subsample(factor)
+
+
+def on_papyrus(face):
+    """Render a letter as umber ink on woven paper. Leave the speaker's live portrait alone."""
+    w, h = face.width(), face.height()
+    pixels = face.tk.call(face, "data", "-format", "ppm").split(b"\n", 3)[3]
+    rng = Random(719)
+    warp = [rng.randrange(-4, 5) for _ in range(w)]
+    rows = []
+    for y in range(h):
+        row = []
+        weft = rng.randrange(-5, 6)
+        for x in range(w):
+            i = 3 * (y*w + x)
+            r, g, b = pixels[i:i+3]
+            # Branto's flat teal backing becomes blank paper.
+            value = 226 if min(g, b) > r + 40 else (r*3 + g*5 + b*2)//10
+            edge = min(x, y, w-1-x, h-1-y)
+            grain = warp[x] + weft + rng.randrange(-5, 6) - max(0, 8-edge)*5
+            if y == h*2//3:
+                grain -= 16
+            elif y == h*2//3 + 1:
+                grain += 11
+            tone = min(255, max(0, value + grain))
+            ink = (66 + tone*3//4, 36 + tone*73//100, 20 + tone*56//100)
+            # Turned corner, with a thin shadow under the fold.
+            fold = w-1-x + y
+            if fold < 14:
+                ink = (36, 33, 129)
+            elif x >= w-15 and y <= 14:
+                ink = (248, 221, 164) if fold == 14 else (209, 166, 105)
+            elif x >= w-16 and y <= 16:
+                ink = (120, 77, 42)
+            row.append("#%02x%02x%02x" % ink)
+        rows.append("{" + " ".join(row) + "}")
+    paper = tk.PhotoImage(master=face, width=w, height=h)
+    paper.put(" ".join(rows))
+    return paper
 
 
 class DialogueBox:
@@ -33,13 +84,22 @@ class DialogueBox:
         self.font = font
         self.lines: deque[DialogueLine] = deque()
         self.active = False
+        self.player_initiated = False
         self._on_complete = None
         self.on_speaker = None
+        self.play_sfx: Callable[[str], None] | None = None
+        self._silent_advance = False
         self.portraits: dict[tuple[Path, tuple[int, int, int, int] | None], tk.PhotoImage] = {}
         self.speaker_portraits: dict[str, tuple[Path, tuple[int, int, int, int] | None]] = {}
+        self.letter_speakers = set()
+        self.letter_faces = {}
 
-    def register_portrait(self, speaker: str, path: Path, region=None) -> None:
+    def register_portrait(self, speaker: str, path: Path, region=None, *, letter=False) -> None:
         self.speaker_portraits[speaker.casefold()] = (path, region)
+        if letter:
+            self.letter_speakers.add(speaker.casefold())
+        else:
+            self.letter_speakers.discard(speaker.casefold())
 
     def show(self, lines: list[DialogueLine], on_complete=None) -> None:
         self.clear()
@@ -54,12 +114,22 @@ class DialogueBox:
             for start in range(0, len(wrapped), 2):
                 self.lines.append(DialogueLine(
                     line.speaker, "\n".join(wrapped[start:start + 2]),
-                    line.portrait, line.thought, line.portrait_region,
+                    line.portrait, line.thought, line.portrait_region, line.sound if start == 0 else None,
                 ))
-        self.advance()
+        self._silent_advance = True
+        try:
+            self.advance()
+        finally:
+            self._silent_advance = False
+
+    @property
+    def scripted(self) -> bool:
+        """Whether something happens once the last page has been read."""
+        return self.active and self._on_complete is not None
 
     def clear(self) -> None:
         self.lines.clear()
+        self.player_initiated = False
         self._on_complete = None
         self.active = False
         self.canvas.delete(self.TAG)
@@ -73,6 +143,10 @@ class DialogueBox:
             return
         self.active = True
         line = self.lines.popleft()
+        if line.sound is not None:
+            line.sound()
+        elif not self._silent_advance and self.play_sfx is not None:
+            self.play_sfx("ui-advance")
         if self.on_speaker is not None:
             self.on_speaker(line.speaker)
         self._draw(line)
@@ -101,6 +175,8 @@ class DialogueBox:
             image = image.subsample(math.ceil(side / 128))
         elif side < 56:
             image = image.zoom(max(1, 128 // side))
+        if region is None:
+            image.portrait_source = Path(path)
         self.portraits[key] = image
         return image
 
@@ -138,6 +214,10 @@ class DialogueBox:
             self._frame(18, 350, 166, 517)
             image = self.portrait(line.portrait, line.portrait_region)
             if image is not None:
+                if line.speaker.casefold() in self.letter_speakers:
+                    if image not in self.letter_faces:
+                        self.letter_faces[image] = on_papyrus(image)
+                    image = self.letter_faces[image]
                 c.create_image(92, 433, image=image, anchor="center", tags=tag)
 
         label = line.speaker.upper() + (" · THOUGHT" if line.thought else "")

@@ -8,6 +8,8 @@ from battle import BattleModel, ENEMIES, SHALEHORN, ShalehornBattle
 from classes import RIQIZAURKEIS, bind_job
 from crescendo import LOADOUTS, MAX_CHARGE, UNLOCKS, charge, choices_for, equipped_crescendo
 from crescendo_art import CUES, _PLACEHOLDER_CUES
+from crescendo_fx import CrescendoFX
+from crescendo_textures import _hash2
 from game_menu import CRESCENDO_PAGE
 from save_game import SaveError, capture, validate
 from stats import RETRI, TEMUR, member
@@ -15,6 +17,27 @@ import test_battle_ui
 
 
 class CrescendoTests(unittest.TestCase):
+    def test_noise_lattice_hash_reuses_stable_samples(self):
+        hits_before = _hash2.cache_info().hits
+
+        sample = _hash2(-3, 5, 23)
+
+        self.assertEqual(sample, 0.7437399862668803)
+        self.assertEqual(_hash2(-3, 5, 23), sample)
+        self.assertGreater(_hash2.cache_info().hits, hits_before)
+
+    def test_cast_does_not_render_the_full_cue_up_front(self):
+        move = next(move for move in LOADOUTS["Seer"] if move.id == "starbreak")
+        model = SimpleNamespace(
+            party=[{"hp": 10, "mp": 0, "job": "Seer"}],
+            health=(10,), actor=0, target=0, command=Mock(return_value=True),
+        )
+        fx = CrescendoFX(Mock())
+        with patch.object(fx, "prewarm", create=True) as prewarm:
+            self.assertTrue(fx.cast(SimpleNamespace(model=model), move))
+
+        prewarm.assert_not_called()
+
     def test_gilded_strike_scales_above_a_normal_hit_at_level_twenty(self):
         from dataclasses import replace
 
@@ -29,13 +52,13 @@ class CrescendoTests(unittest.TestCase):
         self.assertTrue(ultimate.command("Crescendo", ability_id="gilded_strike"))
         self.assertGreater(ultimate.damage, normal.damage * 1.6)
 
-    def test_every_path_has_four_options_and_working_default(self):
+    def test_every_path_has_three_options_and_working_default(self):
         self.assertEqual(set(CUES), {move.id for options in LOADOUTS.values() for move in options})
         # Drawn cues keep distinct choreography; the movesets placeholders reuse one.
         drawn = [cue for name, cue in CUES.items() if name not in _PLACEHOLDER_CUES]
         self.assertEqual(len({cue.draw for cue in drawn}), len(drawn))
         for job, options in LOADOUTS.items():
-            self.assertEqual(len(options), 4)
+            self.assertEqual(len(options), 3)
             for move in options:
                 with self.subTest(job=job, move=move.id):
                     hero = member("Retri", RETRI)
@@ -89,23 +112,48 @@ class CrescendoTests(unittest.TestCase):
         model.buried = True
         self.assertFalse(model.command("Crescendo"))
         self.assertEqual(charge(hero), 100)
-        hero["crescendo_choice"] = "steady_line"
+        hero["crescendo_choice"] = "second_wind"
         self.assertTrue(model.command("Crescendo"))
         self.assertEqual(charge(hero), 0)
 
         hero = member("Retri", RETRI)
         hero.update(job="Saint", crescendo_choice="last_light", crescendo_charge=100,
-                    crescendo_progress=30, researched=["saint_benediction"])
+                    crescendo_progress=15, researched=["saint_benediction"])
         model = BattleModel(ENEMIES[0], party=[hero])
         self.assertFalse(model.command("Crescendo"))
         self.assertEqual(charge(hero), 100)
 
     def test_binding_selects_new_class_default_and_keeps_charge(self):
         hero = member("Retri", RETRI)
-        hero.update(crescendo_choice="steady_line", crescendo_charge=50)
+        hero.update(crescendo_choice="second_wind", crescendo_charge=50)
         self.assertTrue(bind_job(hero, "Seer"))
         self.assertEqual(equipped_crescendo(hero).id, "starbreak")
         self.assertEqual(charge(hero), 50)
+
+    def test_sea_chest_plunder_outcomes_all_execute(self):
+        for outcome in ("doubloons", "compass", "kraken"):
+            with self.subTest(outcome=outcome):
+                hero = member("Retri", RETRI)
+                hero.update(job="Corsair", mp=0, crescendo_charge=MAX_CHARGE,
+                            crescendo_choice="sea_chest", crescendo_progress=10**6,
+                            researched=[UNLOCKS["Corsair"][2]])
+                ally = member("Temur", TEMUR)
+                ally.update(mp=0)
+                rng = Mock()
+                rng.choice.return_value = outcome
+                rng.randint.return_value = 256
+                model = BattleModel(ENEMIES[:2], party=[hero, ally], rng=rng)
+                self.assertTrue(model.command("Crescendo", ability_id="sea_chest"))
+                self.assertEqual(model.plunder_outcome, outcome)
+                self.assertEqual(model.crescendo_hits, {})
+                if outcome == "doubloons":
+                    self.assertGreater(hero["mp"], 0)
+                    self.assertGreater(ally["mp"], 0)
+                    self.assertEqual(model.plunder_hits, {})
+                elif outcome == "compass":
+                    self.assertEqual(set(model.plunder_hits), {0, 1})
+                else:
+                    self.assertEqual(len(model.plunder_hits), 1)
 
 
 class CrescendoIntegrationTests(unittest.TestCase):

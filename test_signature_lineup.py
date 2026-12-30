@@ -7,7 +7,7 @@ from pathlib import Path
 from abilities import strike_variant
 from classes import bind_job
 from consumables import SUPPLIES
-from equipment import (CATALOG, SIGNATURE, STARTING_GEAR, apply_signature_hook,
+from equipment import (CATALOG, LIVE_ARMS, SIGNATURE, STARTING_GEAR, apply_signature_hook,
                        can_wear, class_kit, equip, stat_value)
 from items import gear_icon
 from shops import cave_exit_ids, cave_exit_prices
@@ -75,7 +75,10 @@ class SignatureLineupTests(unittest.TestCase):
             self.assertEqual(item.spd, int(row["suggested_stats"]["SPD"]))
             self.assertEqual(item.pen, int(row["suggested_stats"]["PEN"]))
             self.assertEqual(item.magic_bonus, int(row["suggested_magic_bonus"] or 0))
-            if item.magic_bonus:
+            self.assertIs(item, CATALOG[item.id])
+            if item.id in LIVE_ARMS:
+                self.assertEqual(item.bonuses, LIVE_ARMS[item.id][0])
+            elif item.magic_bonus:
                 self.assertEqual(item.bonuses.get("magic"), item.magic_bonus)
             elif item.slot == "weapon":
                 self.assertGreaterEqual(item.bonuses.get("strength", 0), 1)

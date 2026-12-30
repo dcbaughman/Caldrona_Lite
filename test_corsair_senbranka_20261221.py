@@ -226,9 +226,9 @@ class CorsairSenbranka20261221Tests(unittest.TestCase):
         self.assertEqual(classes.DESCRIPTIONS["Corsair"][:6], "Cursar")
         self.assertTrue(classes.DESCRIPTIONS["Ensifer"].startswith("Oath-blade"))
         self.assertEqual(classes.DESCRIPTIONS["Warden"][:7], "Vigilor")
-        self.assertNotIn("Corsair", classes.OUTFIT_JOBS)
-        self.assertNotIn("Ensifer", classes.OUTFIT_JOBS)
-        self.assertNotIn("Warden", classes.OUTFIT_JOBS)
+        self.assertIn("Corsair", classes.OUTFIT_JOBS)
+        self.assertIn("Ensifer", classes.OUTFIT_JOBS)
+        self.assertIn("Warden", classes.OUTFIT_JOBS)
 
     def test_corsair_weapons_are_equippable_by_corsair_only(self):
         ids = [item_id for group in EXPECTED_IDS.values() for item_id in group]

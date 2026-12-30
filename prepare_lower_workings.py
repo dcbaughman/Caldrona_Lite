@@ -13,6 +13,7 @@ import re
 
 import pygame
 
+import cave_paint as P
 from lower_workings import RUBBING_FJALORA
 
 
@@ -23,12 +24,13 @@ INK = (13, 10, 22)
 
 # Cave stone, sampled from crystal_cavern floor and wall tiles.
 STONE = ((25, 20, 42), (40, 32, 66), (53, 44, 82), (66, 52, 101), (82, 67, 117), (104, 88, 138))
-# Timber, the same ramp the side drift uses for the cart and tools.
-WOOD = ((44, 29, 31), (63, 43, 45), (84, 56, 53), (110, 74, 65), (147, 101, 82), (165, 118, 95))
+# Timber, the same the rest of the cave is propped with.
+WOOD = P.TIMBER[:6]
 # Selvar slate, from selvar-inscription.png.
 SLATE = ((44, 42, 58), (63, 61, 78), (82, 80, 97), (101, 99, 115), (122, 120, 135), (146, 144, 157))
-PAPER = ((150, 132, 104), (196, 178, 140), (226, 212, 176), (243, 233, 204))
+PAPER = ((128, 110, 100), (168, 150, 130), (198, 180, 154), (216, 200, 176))
 CHARCOAL = (34, 31, 38)
+DOOR_WIDE, PILLAR = 48, 8                # the Selvar door: the two tiles of the way through, and a pillar to either side
 BLUE = ((40, 74, 132), (70, 128, 196), (132, 196, 240), (214, 244, 255))
 AMBER = ((122, 62, 30), (190, 104, 40), (238, 168, 72), (255, 226, 150))
 
@@ -92,10 +94,9 @@ def stair_up():
     return s
 
 
-# Warm timber, after the plank references: dark seams, mid boards, honey highlights.
-TIMBER = ((34, 21, 20), (56, 36, 29), (80, 52, 37), (106, 70, 46), (136, 93, 60), (168, 122, 80), (196, 152, 102))
-IRON = ((30, 28, 36), (58, 56, 68), (98, 96, 110), (150, 148, 160))
-INK_SOFT = (20, 15, 26)
+TIMBER = P.TIMBER
+IRON = (P.IRONWORK[1], P.IRONWORK[2], P.IRONWORK[4], P.IRONWORK[5])
+INK_SOFT = (12, 9, 24, 132)              # not ink at all: the shade a thing throws on the rock beside it
 HESK_INK = (74, 52, 50)
 MOSS = ((44, 62, 58), (66, 92, 78), (96, 124, 96))
 
@@ -111,8 +112,8 @@ def ramp(r, v):
 
 
 def soft_outline(s, color=INK_SOFT, lit_mix=.45):
-    """Dark ink only on the shadow side (right and below). The lit side gets a rim blended
-    from the edge colour, so the silhouette holds without a hard black ring."""
+    """Shade on the side away from the light (right and below), with the rock showing through it. The lit side gets a
+    rim blended from the edge colour. Nothing here has a black line round it."""
     w, h = s.get_size()
     solid = {(x, y) for y in range(h) for x in range(w) if s.get_at((x, y))[3] > 200}
     rims = {}
@@ -438,36 +439,79 @@ def selvar_glyph(s, origin, variant, color, light=None):
     return s
 
 
+def selvar_frame():
+    """What the Selvar door hangs in: two carved pillars, let into the wall to either side of the way through, and the
+    shade their lintel throws. The way itself is two tiles wide, all of it, so nobody has to walk through a pillar."""
+    s = surface(DOOR_WIDE, 32)
+    for x in (0, DOOR_WIDE - PILLAR):
+        for y in range(32):
+            for n in range(PILLAR):
+                course = (y + (x > 0) * 3) % 8
+                tone = 2.7 - n / (PILLAR - 1) * 1.5 + ((n * 5 + y * 11) % 7 == 0) * .5
+                tone += .9 * (course == 1) - 1.5 * (course == 0) + .7 * (n == 0)
+                s.set_at((x + n, y), ramp_at(SLATE, tone))
+    return s
+
+
+def selvar_lintel():
+    """The stone across the top. It is its own picture because the party walks under it."""
+    s = surface(DOOR_WIDE + 2, 11)
+    for x in range(DOOR_WIDE + 2):
+        for y in range(8):
+            if x in (0, DOOR_WIDE + 1) and y in (0, 7):
+                continue
+            tone = 4.5 - y * .5 + ((x * 7 + y * 5) % 11 == 0) * .5 - (x == DOOR_WIDE + 1) * 1.2
+            if y in (3, 4) and x % 6 in (2, 3) and 4 < x < DOOR_WIDE - 3:   # a run of cut marks along it, worn shallow
+                tone -= 1.1
+            s.set_at((x, y), ramp_at(SLATE, tone))
+        if PILLAR < x < DOOR_WIDE - PILLAR + 1:                             # and its shade, on whoever is under it
+            for y, deep in ((8, 110), (9, 66), (10, 30)):
+                s.set_at((x, y), (12, 9, 24, deep))
+    return s
+
+
 def selvar_door():
     """A slate slab door in the north wall, carved with three glyphs, sealed with a blue seam."""
-    s = surface(32, 32)
-    # Carved pillars.
-    for x in (0, 27):
-        pygame.draw.rect(s, SLATE[1], (x, 0, 5, 32))
-        pygame.draw.line(s, SLATE[3], (x, 0), (x, 31))
-        pygame.draw.line(s, SLATE[0], (x + 4, 0), (x + 4, 31))
-        for y in range(3, 30, 6):
-            pygame.draw.line(s, SLATE[0], (x + 1, y), (x + 3, y))
-            pygame.draw.line(s, SLATE[2], (x + 1, y + 1), (x + 3, y + 1))
-    pygame.draw.rect(s, SLATE[1], (0, 0, 32, 4))
-    pygame.draw.line(s, SLATE[4], (0, 0), (31, 0))
-    pygame.draw.line(s, SLATE[0], (5, 3), (26, 3))
-    # The slab.
-    for y in range(4, 32):
-        for x in range(5, 27):
-            light = (27 - x) / 22 * .55 + (32 - y) / 28 * .45
-            tone = ramp_at(SLATE, 1.2 + light * 3 + ((x * 5 + y * 11) % 7 == 0) * .7)
-            s.set_at((x, y), tone)
-    for i, x in enumerate((8, 14, 20)):
-        selvar_glyph(s, (x, 9), i, SLATE[0], SLATE[5])
+    s = selvar_frame()
+    left, right, seam = PILLAR, DOOR_WIDE - PILLAR, DOOR_WIDE // 2
+    for y in range(32):
+        for x in range(left, right):
+            light = (right - x) / (right - left) * .55 + (32 - y) / 32 * .45
+            s.set_at((x, y), ramp_at(SLATE, .9 + light * 3 + ((x * 5 + y * 11) % 7 == 0) * .7 - (x == left) * 1.2))
+    for i, x in enumerate((13, 22, 31)):
+        selvar_glyph(s, (x - (i == 1) * 1, 12), i, SLATE[0], SLATE[5])
     # The seal: a thin blue seam down the middle that pulses in the dark.
-    for y in range(5, 32):
-        s.set_at((16, y), BLUE[1] if y % 5 else BLUE[2])
+    for y in range(4, 32):
+        s.set_at((seam, y), BLUE[1] if y % 5 else BLUE[2])
         if y % 3 == 0:
-            s.set_at((15, y), mix(s.get_at((15, y))[:3], BLUE[0], .6))
-    for x, y in ((16, 22), (16, 23)):
-        s.set_at((x, y), BLUE[3])
-    pygame.draw.line(s, SLATE[0], (5, 31), (26, 31))
+            s.set_at((seam - 1, y), mix(s.get_at((seam - 1, y))[:3], BLUE[0], .6))
+    for y in (24, 25):
+        s.set_at((seam, y), BLUE[3])
+    for x in range(left, right):
+        s.set_at((x, 31), mix(s.get_at((x, 31)), SLATE[0], .7))
+    return s
+
+
+def selvar_door_open():
+    """The same door once its prayer is read: the slab's halves ground back into the pillars, and the floor of the hall
+    running straight through under the lintel into the refuge."""
+    s = selvar_frame()
+    left, right = PILLAR, DOOR_WIDE - PILLAR
+    for y in range(32):
+        for x in range(left, right):                                        # the floor shows; it is darkest under the lintel
+            deep = max(0, 1 - y / 15) * 120 + max(0, 1 - (x - left) / 5) * 60 + 22
+            s.set_at((x, y), (12, 9, 24, min(150, round(deep / 12) * 12)))
+        # The halves, slid back until only their edges show, each with a broken end of the blue seam.
+        for x, tone in ((left, 3), (left + 1, 1), (right - 2, 4), (right - 1, 1)):
+            s.set_at((x, y), SLATE[tone])
+        if 6 <= y < 30 and y % 4 == 2:
+            s.set_at((left + 1, y), BLUE[0] if y % 8 else mix(BLUE[1], SLATE[2], .5))
+            s.set_at((right - 2, y), BLUE[0] if y % 8 else mix(BLUE[1], SLATE[2], .5))
+    for x in range(left + 2, right - 2):                                    # the sill, worn down in the middle
+        s.set_at((x, 30), STONE[4 if abs(x - 24) > 7 or x % 3 else 3])
+        s.set_at((x, 31), STONE[1])
+    for x, y in ((left + 5, 28), (left + 14, 27), (right - 7, 28)):          # chips of the broken seal
+        s.set_at((x, y), mix(BLUE[1], STONE[2], .45))
     return s
 
 
@@ -485,7 +529,7 @@ def floor_crack():
             y += sin(angle)
             px, py = round(x), round(y)
             if 0 <= px < 32 and 0 <= py < 32:
-                s.set_at((px, py), (14, 10, 24, 255))
+                s.set_at((px, py), (20, 15, 33, 255))
                 if 0 <= py - 1 and step < length - 3:
                     s.set_at((px, py - 1), (*STONE[4], 200))
     # A raised lip around the centre.
@@ -516,9 +560,10 @@ def knocker_burrow():
         tone = STONE[rng.randint(2, 5)]
         pygame.draw.rect(s, tone, (round(x), round(y), rng.randint(1, 3), rng.randint(1, 2)))
     for (x1, y1), (x2, y2) in (((4, 7), (11, 11)), ((25, 25), (20, 21)), ((27, 8), (22, 12))):
-        pygame.draw.line(s, WOOD[3], (x1, y1), (x2, y2), 2)
-        pygame.draw.line(s, WOOD[5], (x1, y1), (x2, y2))
-    outline(s)
+        pygame.draw.line(s, WOOD[2], (x1, y1), (x2, y2), 2)
+        pygame.draw.line(s, WOOD[4], (x1, y1), (x2, y2))
+    P.formed(s)
+    soft_outline(s)
     return s
 
 
@@ -670,20 +715,10 @@ def pit_lantern():
 
 def charcoal():
     s = surface(16, 16)
-    pygame.draw.polygon(s, (34, 26, 43), ((3, 11), (8, 8), (13, 8), (13, 12), (6, 14)))
+    pygame.draw.polygon(s, INK_SOFT, ((4, 12), (8, 9), (13, 9), (13, 12), (6, 14)))
     pygame.draw.polygon(s, (169, 142, 112), ((4, 11), (8, 9), (12, 9), (12, 11), (6, 13)))
-    pygame.draw.line(s, (24, 20, 33), (5, 11), (11, 7), 3)
+    pygame.draw.line(s, (46, 40, 58), (5, 11), (11, 7), 2)
     pygame.draw.line(s, (107, 92, 116), (7, 10), (11, 7))
-    return s
-
-
-def shortcut():
-    s = surface(22, 28)
-    pygame.draw.polygon(s, (25, 19, 37), ((1, 27), (1, 9), (5, 4), (9, 2), (14, 2), (19, 6), (21, 11), (21, 27)))
-    pygame.draw.polygon(s, (64, 51, 86), ((3, 26), (3, 10), (7, 5), (14, 4), (18, 8), (19, 13), (19, 26)))
-    pygame.draw.polygon(s, (17, 14, 29), ((6, 27), (6, 12), (9, 8), (13, 8), (16, 11), (16, 27)))
-    pygame.draw.lines(s, (119, 95, 137), False, ((3, 16), (4, 10), (7, 6), (13, 4), (16, 6)))
-    pygame.draw.line(s, (77, 60, 103), (6, 26), (16, 26))
     return s
 
 
@@ -882,10 +917,11 @@ def main():
         "ledger-post": ledger_post(True),
         "ledger-post-bare": ledger_post(False),
         "selvar-door": selvar_door(),
+        "selvar-door-open": selvar_door_open(),
+        "selvar-lintel": selvar_lintel(),
         "floor-crack": floor_crack(),
         "knocker-burrow": knocker_burrow(),
         "charcoal": charcoal(),
-        "shortcut": shortcut(),
     }
     for key, word in RUBBING_FJALORA.items():
         pieces[f"stele-{key}"] = stele(word, False)

@@ -15,6 +15,15 @@ def physical_damage(strength, armor, variance, power=0):
 CRIT_MULTIPLIER = 1.5
 
 
+# Spells climb with Magic the way blows climb with Strength (a tempered cubic). Without it a spell worth three
+# Attacks at level 5 was worth less than one by level 20.
+MAGIC_CURVE = 900
+
+
+def magic_damage(magic, power=4):
+    return magic * 2 + power + magic ** 3 // MAGIC_CURVE
+
+
 def critical_damage(damage):
     return -(-damage * 3 // 2)
 

@@ -1,9 +1,9 @@
 {
   "id": "sheep_bird_mount",
-  "display_name": "Sheep-Bird Mount",
-  "status": "asset_only",
-  "enabled": false,
-  "riding_implemented": false,
+  "display_name": "Ramoa",
+  "status": "in_play",
+  "enabled": true,
+  "riding_implemented": true,
   "frame_size": [
     32,
     32
@@ -68,5 +68,5 @@
       ]
     }
   },
-  "integration_notes": "Saddle anchors are draft attachment points. Walking, running, rider overlays, collision, spawning, and mount controls are future work."
+  "integration_notes": "Saddle anchors are draft attachment points; riding.py has the ones in use. prepare_mounts.py draws the coats and their stride."
 }

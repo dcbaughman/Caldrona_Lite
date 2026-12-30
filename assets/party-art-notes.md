@@ -27,3 +27,9 @@ Precise pixel cleanup of this exact Temur sprite. Keep the same transparent canv
 Earlier eye edit prompt:
 
 Edit ONLY the eyes and immediately surrounding face pixels of this front-facing Temur sprite. Preserve the exact canvas, transparent margins, silhouette, hair, blue clothing, fur, pose, native pixel grid and foot position. Replace the unreadable orange eye area with two clearly separated HIGH-CONTRAST JRPG eyes like Retri: bright ivory whites surrounding solid nearly black vertical pupils, a small tan nose between, dark eyebrows above. Lift just the fringe at the eye line if necessary so both eyes are clearly visible. This is tiny world-map pixel art that will be viewed at 16x16, so make each white eye area broad and obvious, not tiny shine dots, no blending, no antialiasing, no realism. Keep the short beard below the face. Full body front sprite, no text, no added objects, transparent background.
+
+## Party portraits
+
+Retri's, Temur's and Seren's portraits in `portraits/cast` were generated together in the cast's style, as one strip: `portraits/party-strip.png`, three panels each enlarged three times (Seren's from her concept painting, `portraits/seren-concept.png`). `prepare_party_portraits.py` cuts each panel out, samples each 128 × 128 pixel from the middle of its cell, sets the background to #007E80, and writes the `-64` and `-22` versions. If the strip is replaced, check `PANELS` in the script: where each panel starts, and the square round each face for the 22-pixel icon.
+
+Rando's and Larvel's battle sheets are placeholders: `prepare_brothers.py` paints them from Retri's Sollers and Warden sheets, with brown hair and olive cloth, and writes them beside everybody else's (`battle/party-profiles`, `battle/player-motion`, `battle/sword-layers`, `battle/equipment-layers`). To replace either, put sheets of the same size and layout in the same places under the same names, and don't run the script again.

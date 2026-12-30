@@ -1,9 +1,10 @@
 """Live class weapons, hooks, Analects, bazaar sinks, key items, and item charge."""
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import tkinter as tk
 
 import Caldrona_Lite as game
+import traders
 from battle import ENEMIES, BattleModel
 from classes import bind_job
 from consumables import KEY_ITEMS, SUPPLIES
@@ -55,6 +56,20 @@ class ItemGameplayTests(unittest.TestCase):
         saint["equipment"] = {"weapon": "pilgrims_mace", "shield": "prayer_book"}
         self.assertEqual(ability_bonus_percent(saint, "Mend"), 20)
         self.assertEqual(stat_value(saint, "magic"), RETRI["magic"] + 3)
+        saint.update(hp=1, max_hp=100, magic=6, researched=["saint_mend"])
+        model = BattleModel(ENEMIES[0], party=[saint])
+        self.assertTrue(model.command("Ability", ability_id="saint_mend", target=0))
+        # 18 base + 9 Magic + 8% of 100 HP, then the combined 20% bonus.
+        self.assertEqual(model.healed, {0: 42})
+
+    def test_katar_status_hook_applies_on_a_surviving_physical_hit(self):
+        hero = member("Retri", RETRI)
+        hero.update(job="Sollers", equipment={"weapon": "adder_katar"})
+        rng = Mock()
+        rng.random.return_value = .14
+        model = BattleModel(ENEMIES[0], party=[hero], status_rng=rng)
+        self.assertTrue(model.command("Attack"))
+        self.assertTrue(model.statuses.has(("enemy", 0), "slow"))
 
     def test_element_affinities_and_foretell_cover_more_than_fire(self):
         spider = BattleModel(ENEMIES[0], party=[member("Retri", RETRI)])
@@ -143,7 +158,7 @@ class ItemGameplayMenuTests(unittest.TestCase):
     def test_merren_sells_spare_gear_and_weapons(self):
         app = self.app
         app.gold = 0
-        app._open_merren_shop()
+        app._open_shop(traders.MERREN)
         app.shop_tab = 1
         stock = app._shop_stock()
         self.assertIn("training_sword", stock)
@@ -151,7 +166,11 @@ class ItemGameplayMenuTests(unittest.TestCase):
         app._buy_supply()
         self.assertEqual(app.gear_inventory["training_sword"], 0)
         self.assertGreater(app.gold, 0)
-        app.shop_tab = 3
+        app.gear_inventory["training_sword"] = 1
+        app.party[0]["equipment"] = {"weapon": "training_sword"}
+        self.assertNotIn("training_sword", app._shop_stock())
+        app._change_shop_tab(2)
+        self.assertEqual(app._shop_tabs()[app.shop_tab], "WEAPONS")
         weapons = app._shop_stock()
         self.assertTrue(weapons)
         app.shop_selection = 0

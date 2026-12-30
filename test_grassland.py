@@ -15,6 +15,44 @@ import test_battle_ui
 
 
 class GrasslandTests(unittest.TestCase):
+    def test_first_light_pans_to_merren_once_and_releases_the_party(self):
+        case = test_battle_ui.BattleIntegrationTests()
+        case.setUp()
+        self.addCleanup(case.tearDown)
+        a = case.app
+        a.party = [member("Retri", RETRI), member("Temur", TEMUR)]
+        a.temur_story = "joined"
+        a.boss_cleared = True
+        before = a.potions
+        a._change_area(True)
+        self.assertEqual(a.screen, "level_scene")
+        self.assertEqual(a.world_camera, (360, -78))
+        self.assertFalse(a.dialogue.active)
+        self.assertEqual(a.potions, before)
+        self.assertEqual(a.canvas.itemcget(a.grass_temur_item, "state"), "normal")
+        play = a.stage.play
+        a.stage.update_scene(play["began"] + play["pan"] / 2)
+        self.assertAlmostEqual(a.world_camera[1], -47)
+        a._activate()                                   # skip the rest of the pan
+        case.tick()
+        self.assertTrue(a.dialogue.active)
+        self.assertEqual(a.world_camera, (360, -16))
+        while a.dialogue.active:
+            a._activate()
+        case.staged()
+        self.assertIsNone(a.stage.camera)
+        self.assertFalse(a.grass_intro_active)
+        self.assertEqual(a.canvas.itemcget(a.grass_temur_item, "state"), "hidden")
+        self.assertEqual(a.potions, before + 1)
+        a._change_area(False)
+        a._change_area(True)
+        self.assertEqual(a.screen, "game")
+        self.assertFalse(a.dialogue.active)
+        self.assertEqual(a.potions, before + 1)
+        self.assertLess(a.world_camera[1], 0)
+        a.y = 11.5 * 16
+        self.assertEqual(a._camera(), a._center_camera(a.x, a.y))
+
     def test_cordon_choice_and_the_first_outside_encounter(self):
         case = test_battle_ui.BattleIntegrationTests()
         case.setUp()
@@ -35,6 +73,7 @@ class GrasslandTests(unittest.TestCase):
             app.keys = {direction}
             app.next_step_at = 0
             case.tick()
+            app._finish_field_step()
 
         def dialogue_done():
             while app.dialogue.active:

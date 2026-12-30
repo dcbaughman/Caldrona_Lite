@@ -10,7 +10,7 @@ from pathlib import Path
 from abilities import learned_abilities, strike_variant
 from classes import bind_job
 from consumables import RARE_SUPPLIES, SUPPLIES, apply_supply
-from equipment import CATALOG, STARTING_GEAR, can_wear, equip, stat_value
+from equipment import CATALOG, LIVE_ARMS, STARTING_GEAR, can_wear, equip, stat_value
 from items import gear_icon, supply_icon
 from shops import cave_exit_ids, cave_exit_prices
 from stats import RETRI, member
@@ -122,7 +122,9 @@ class PackEquipmentTests(unittest.TestCase):
                 self.assertEqual(item.atk, int(lineup[row["id"]]["suggested_stats"]["ATK"]))
             else:
                 self.assertEqual(item.atk, int(row["suggested_stats"]["ATK"]))
-            if item.magic_bonus:
+            if item.id in LIVE_ARMS:
+                self.assertEqual(item.bonuses, LIVE_ARMS[item.id][0])
+            elif item.magic_bonus:
                 self.assertGreaterEqual(item.bonuses.get("magic", 0), item.magic_bonus)
             elif item.slot == "weapon" and item.id != "practice_sword":
                 self.assertGreaterEqual(item.bonuses.get("strength", 0), 1)
@@ -134,7 +136,7 @@ class PackEquipmentTests(unittest.TestCase):
         self.assertEqual(book.slot, "shield")
         self.assertEqual(book.jobs, ("Saint",))
         self.assertEqual(book.magic_bonus, 0)
-        self.assertEqual(book.magic_bonus, 0)
+        self.assertEqual(book.bonuses, {})
         self.assertNotIn("spellbook", STARTING_GEAR)
         person = member("Retri", RETRI)
         before = dict(person["equipment"])

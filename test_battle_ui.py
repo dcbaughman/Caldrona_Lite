@@ -51,8 +51,9 @@ class BattleIntegrationTests(unittest.TestCase):
                                  scene.player_art.frame({**character, "job": None}, "sword"))
                 outfit = self.app._field_costume(character)
                 original = self.app.world_frames[character["name"]]
-                pixels = lambda image: image.tk.call(image, "data")
-                self.assertNotEqual(pixels(outfit["down"][1]), pixels(original["down"][1]))
+                # Tk supports PNG comparison even before Python added PhotoImage.data().
+                self.assertNotEqual(outfit["down"][1].tk.call(outfit["down"][1], "data", "-format", "png"),
+                                    original["down"][1].tk.call(original["down"][1], "data", "-format", "png"))
             for sprite, reference in zip(scene.party_sprites, (scene.hero, scene.temur)):
                 self.assertEqual((sprite.width(), sprite.height()), (scene.hero.width(), scene.hero.height()))
                 def visible_rows(image):
@@ -73,7 +74,7 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertIs(scene.party_sprites[1], scene.temur)
         scene.close()
 
-    def test_new_classes_fall_back_to_unbound_art(self):
+    def test_new_classes_have_distinct_combat_and_field_art(self):
         from stats import RETRI, member
         scene = self.app.battle
         retri = member("Retri", RETRI)
@@ -84,19 +85,32 @@ class BattleIntegrationTests(unittest.TestCase):
         for job in ("Corsair", "Ensifer", "Warden"):
             retri["job"] = job
             scene.start(BattleModel(ENEMIES[0], party=[retri]), 0)
-            self.assertIs(scene.party_sprites[0], scene.hero)
-            self.assertIs(self.app._field_costume(retri), self.app.world_frames["Retri"])
+            self.assertNotEqual(pixels(scene.party_sprites[0]), pixels(scene.hero))
+            self.assertIsNot(self.app._field_costume(retri), self.app.world_frames["Retri"])
             posed = scene.player_art.frame(retri, "sword")
             plain = scene.player_art.frame({**retri, "job": None}, "sword")
-            self.assertEqual(pixels(posed), pixels(plain))
+            self.assertNotEqual(pixels(posed), pixels(plain))
             scene.close()
 
     def test_all_class_poses_keep_native_heads_and_load_in_viewer(self):
-        import pygame
         from stats import RETRI, TEMUR, member
         scene, canvas = self.app.battle, self.app.canvas
         for name, base in (("Retri", RETRI), ("Temur", TEMUR)):
-            original = pygame.image.load(str(game.ASSETS / "battle" / f"{name.lower()}-guard.png"))
+            def opaque(image):
+                return {(x, y): image.get(x, y) for y in range(image.height())
+                        for x in range(image.width()) if not image.transparency_get(x,y)}
+
+            def bounds(points):
+                xs, ys = zip(*points)
+                return min(xs), min(ys), max(xs), max(ys)
+
+            def head(points):
+                return {pt: rgb for pt,rgb in points.items() if pt[1] < 13}
+
+            original = tk.PhotoImage(master=canvas,
+                                     file=str(game.ASSETS / "battle" / f"{name.lower()}-guard.png"))
+            legacy = opaque(original)
+            live = head(opaque(scene.guard_sprites[name].subsample(2)))
             for job in (None, *OUTFIT_JOBS):
                 character = member(name, base)
                 character["agility"] = 8  # Exercise guard art on an eligible opening turn.
@@ -114,12 +128,13 @@ class BattleIntegrationTests(unittest.TestCase):
                 self.assertEqual(canvas.itemcget(scene.party_items[0], "image"), str(canvas._image(fainted)))
                 path = (game.ASSETS / "battle" / f"{name.lower()}-guard.png" if job is None else
                         game.ASSETS / "battle" / "classes" / f"{name.lower()}-{job.lower()}-guard.png")
-                native = pygame.image.load(str(path))
-                self.assertEqual(native.get_size(), (32,32))
-                self.assertEqual(native.get_bounding_rect(), original.get_bounding_rect())
-                for y in range(13):
-                    for x in range(32):
-                        self.assertEqual(native.get_at((x,y)), original.get_at((x,y)))
+                # Check both the original comparison PNG and the live 32px crop.
+                native = tk.PhotoImage(master=canvas,file=str(path))
+                self.assertEqual((native.width(),native.height()), (32,32))
+                old = opaque(native)
+                self.assertEqual(bounds(old), bounds(legacy))
+                self.assertEqual(head(old), head(legacy))
+                self.assertEqual(head(opaque(guard.subsample(2))), live)
                 scene.close()
         self.app._draw_menu()
         self.app._open_sprite_lab()
@@ -212,6 +227,118 @@ class BattleIntegrationTests(unittest.TestCase):
         lab.step(-lab.rendered)
         self.assertFalse(app.canvas.find_withtag("bow_arrow"))
 
+    def test_profiles_cover_both_heroes_and_all_costumes(self):
+        from stats import RETRI, TEMUR, member
+        from player_motion import STYLES
+        scene = self.app.battle
+        scene_art = scene.player_art
+        for job in (None, *OUTFIT_JOBS):
+            party = [member("Retri", RETRI), member("Temur", TEMUR)]
+            for actor in party:
+                actor["job"] = job
+            scene.start(BattleModel(ENEMIES[0], party=party), 0)
+            scene.update(.88)
+            for i, actor in enumerate(party):
+                name = actor["name"]
+                with self.subTest(job=job, name=name):
+                    self.assertIs(scene.party_image(i), scene_art.profile((10,7)[i], name, job))
+                    for style in STYLES[1:-1]:
+                        for column in range(5):
+                            frame = scene_art.frame(actor, style, column)
+                            self.assertEqual((frame.width(),frame.height()), (160,80))
+                    scene.model.guarded.add(i)
+                    scene._sync_party_sprites()
+                    self.assertIs(scene.party_image(i),scene_art.profile(1,name,job))
+                    scene.model.guarded.clear()
+                    for hp,slot in ((1,2),(0,46),(60,0)):
+                        actor["hp"] = hp
+                        scene._sync_party_sprites()
+                        self.assertIs(scene.party_image(i),scene_art.profile(slot,name,job))
+            scene.close()
+
+    def test_comparison_switches_class_without_resetting_frame(self):
+        app = self.app
+        app._draw_menu()
+        app._open_sprite_lab()
+        app.lab_tab = 3
+        app._draw_player_move_lab()
+        lab = app.player_move_lab
+        lab.toggle_comparison()
+        for index in range(len(lab.COMPARISON)):
+            lab.index = index
+            app._draw_player_move_lab()
+            lab.step(min(12,lab.last_frame))
+            frame = lab.rendered
+            for job in (*OUTFIT_JOBS, "Unbound"):
+                app._change_player_move_outfit()
+                self.assertEqual(lab.job, job)
+                for key in "bvbv":
+                    lab.switch_view(key)
+                    self.assertTrue(lab.paused)
+                    self.assertEqual(lab.rendered,frame)
+
+    def test_retri_profile_tracks_poses_and_contact(self):
+        from stats import RETRI, TEMUR, member
+        from player_motion import sword_slot
+        scene = self.app.battle
+        actor = member("Retri", RETRI)
+        actor.update(agility=40, equipment={"weapon": "training_sword"})
+        model = BattleModel(ENEMIES[0], party=[actor, member("Temur", TEMUR)])
+        scene.start(model, 0)
+        profile = scene.player_art.profile
+        self.assertIs(scene.party_image(0), profile(0))
+        self.assertIs(scene.party_image(1), scene.temur)
+        scene.update(.88)
+        self.assertIs(scene.party_image(0), profile(10))
+        model.guarded.add(0)
+        scene._sync_party_sprites()
+        self.assertIs(scene.party_image(0), profile(1))
+        model.guarded.clear()
+        actor["hp"] = 1
+        scene._sync_party_sprites()
+        self.assertIs(scene.party_image(0), profile(2))
+        scene.confirm(1)
+        scene.confirm(1)
+        release = scene._motion_timing(scene.attack_fx)[1]
+        self.assertEqual(sword_slot(release - .01, release), 29)
+        scene.update(1 + (release+1)/1000)
+        self.assertIs(scene.party_image(0), profile(30))
+        self.assertIsNone(sword_slot(release+255, release))
+        scene.update(1 + (release+280)/1000)
+        self.assertIs(scene.party_image(0), profile(2))
+        actor["hp"] = 0
+        scene._sync_party_sprites()
+        self.assertIs(scene.party_image(0), profile(46))
+
+    def test_unbound_comparison_keeps_frame_and_scale(self):
+        app = self.app
+        app._draw_menu()
+        app._key_down(SimpleNamespace(keysym="t"))
+        app._change_lab_tab(-1)
+        app._change_lab_tab(-1)
+        lab = app.player_move_lab
+        app._key_down(SimpleNamespace(keysym="p"))
+        self.assertTrue(lab.compare)
+        for index, style in enumerate(lab.COMPARISON):
+            lab.index = index
+            app._draw_player_move_lab()
+            for frame in range(lab.last_frame + 1):
+                lab.step(frame - lab.rendered)
+                original_size = app.canvas.bbox(lab.actors[0][1])
+                for key in "h"*len(lab.VERSIONS) + "bvbv":
+                    lab.switch_view(key)
+                    self.assertTrue(lab.paused)
+                    self.assertEqual(lab.rendered, frame)
+                    if key == "h":
+                        self.assertEqual(app.canvas.bbox(lab.actors[0][1]), original_size)
+                self.assertEqual(lab.version, 0)
+            self.assertTrue(lab.prototype)
+            self.assertEqual(lab.scale, 6)
+        lab.toggle_comparison()
+        self.assertEqual(lab.MOVES[lab.index], "sword")
+
+
+
     def test_enemy_moves_lab_replays_every_enemy_and_uses_the_battle_outlines(self):
         from dataclasses import replace
         from types import SimpleNamespace
@@ -228,12 +355,16 @@ class BattleIntegrationTests(unittest.TestCase):
             with self.subTest(foe=foe.name):
                 lab.index = index
                 app._draw_enemy_move_lab()
-                first = c.coords(lab.sprite_item)
-                lab.step(7)
-                self.assertNotEqual(c.coords(lab.sprite_item), first)
+                shown = lambda: (c.coords(lab.sprite_item), c.itemcget(lab.sprite_item, "image"))
+                first = shown()
+                for _ in range(4):                            # some stand still a moment first, or only breathe
+                    lab.step(7)
+                    if shown() != first:
+                        break
+                self.assertNotEqual(shown(), first)
                 self.assertTrue(lab.paused)
                 app._activate()
-                self.assertEqual(c.coords(lab.sprite_item), first)
+                self.assertEqual(shown(), first)
 
         for foe in (*GRASSLAND_ENEMIES, EMBERWRAITH, SILK_SARCOPHAGUS):
             native = replace(foe, sprite_scale=(1, 1))
@@ -372,10 +503,7 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertTrue(a._interact_temur())
         while a.dialogue.active:
             a._activate()
-        self.assertEqual(a.screen, "temur_choice")
-        a._activate()  # Travel with Temur.
-        while a.dialogue.active:
-            a._activate()
+        self.assertEqual((a.screen, a.temur_story), ("game", "joined"))   # he comes along, and nobody is asked
         self.assertEqual([p["name"] for p in a.party], ["Retri", "Temur"])
         self.assertFalse(a._interact_temur())
         a._begin_battle(time.monotonic())
@@ -435,9 +563,9 @@ class BattleIntegrationTests(unittest.TestCase):
         self.assertEqual(canvas.itemcget(scene.party_items[1], "image"), str(canvas._image(scene.class_poses[("Temur", "Saint", "fainted")])))
         scene.close()
 
-    def test_stone_can_be_deferred_revisited_and_opened_from_menu(self):
+    def test_stone_can_be_deferred_and_revisited_and_the_menu_only_reads_about_it(self):
         a = self.app
-        a.boss_cleared = True
+        a.boss_cleared = a.cave_story["stone_warning"] = True
         a.x, a.y, a.direction = 70.5*game.TILE, 15.5*game.TILE, "up"
         a._activate()
         self.assertEqual((a.screen, a.astral_scene.phase), ("astral", "reveal"))
@@ -452,14 +580,16 @@ class BattleIntegrationTests(unittest.TestCase):
         a.game_menu.open()
         a.game_menu.selection = 8
         a._activate()
-        self.assertEqual((a.screen, a.astral_scene.phase), ("astral", "choose"))
+        self.assertEqual((a.screen, a.astral_page), ("astral", a.sync_book))
+        for _ in range(3):
+            a._activate()
         self.assertNotIn("job", a.party[0])
 
     def test_blue_stone_requires_a_confirm_press_after_the_boss(self):
         from types import SimpleNamespace
 
         a = self.app
-        a.boss_cleared = True
+        a.boss_cleared = a.cave_story["stone_warning"] = True
         a.in_chamber = True
         a.x, a.y = 70.5 * game.TILE, 15.5 * game.TILE
         a.keys = {"up"}
@@ -487,6 +617,7 @@ class BattleIntegrationTests(unittest.TestCase):
         a.x, a.y = 70.5 * game.TILE, 9.5 * game.TILE
         a.next_step_at = 0
         self.tick()
+        a._finish_field_step()
         self.assertTrue(a.outdoors)
 
     def test_shalehorn_uses_four_tiles_and_shakes_at_first_engagement(self):
@@ -494,7 +625,10 @@ class BattleIntegrationTests(unittest.TestCase):
         ox, oy = a.outer_door
         a.x, a.y, a.direction = (ox + .5) * game.TILE, (oy + 1.5) * game.TILE, "up"
         a._activate()
-        self.assertTrue(a.dialogue.active and a.boss_intro)
+        self.assertEqual(a.screen, "shalehorn_intro")
+        self.assertTrue(a.boss_intro)
+        intro = a.shalehorn_intro
+        intro.update(intro.started + 1.33)
         self.assertEqual(len(a.shalehorn_footprint), 4)
         self.assertEqual(a.shalehorn_world_image.width(), 2 * game.TILE * game.SCALE)
         self.assertEqual(a.canvas.itemcget(a.shalehorn_world_item, "state"), "normal")
@@ -502,10 +636,13 @@ class BattleIntegrationTests(unittest.TestCase):
                             for tile in a.shalehorn_footprint))
         self.assertNotEqual(a.shalehorn_shake, (0, 0))
         position, shaken_camera = (a.x, a.y), a.world_camera
-        a._update_shalehorn_shake(a.shalehorn_shake_started + 1)
+        intro.update(intro.started + 2.2)
         self.assertEqual(a.shalehorn_shake, (0, 0))
         self.assertNotEqual(a.world_camera, shaken_camera)
         self.assertEqual((a.x, a.y), position)
+        a._activate()
+        self.assertTrue(a.dialogue.active)
+        self.assertFalse(a.canvas.find_withtag("hollow_fx"))
 
     def test_game_over_choices(self):
         a = self.app
@@ -540,6 +677,17 @@ class BattleIntegrationTests(unittest.TestCase):
         self.app._tick()
         self.app.root.after_cancel(self.app.tick_after)
 
+    def staged(self):
+        """Hurry anybody walking to a mark in a scene (stage.py) there. True if anybody was."""
+        a = self.app
+        walking = bool(a.stage.play or a.sentry.pulled)
+        for _ in range(20):
+            if not (a.stage.play or a.sentry.pulled):
+                break
+            a._scene_host().hurry_scene()
+            self.tick()
+        return walking
+
     def test_configuration_toggles_encounter_rolls_during_play(self):
         from game_menu import CONFIGURATION_PAGE, ENCOUNTER_ROW
 
@@ -556,6 +704,7 @@ class BattleIntegrationTests(unittest.TestCase):
             a.keys = {"right"}
             a.next_step_at = 0
             self.tick()
+            a._finish_field_step()
             a.keys.clear()
 
         with TemporaryDirectory() as folder, patch.object(game, "GAMEPLAY_FILE", Path(folder) / "gameplay.json"):
@@ -615,6 +764,7 @@ class BattleIntegrationTests(unittest.TestCase):
                 app.keys = {direction}
                 app.next_step_at = 0
                 self.tick()
+                app._finish_field_step()
                 self.assertEqual(app.field_followers["temur"][2], expected)
         self.assertEqual(app.canvas.itemcget(follower, "state"), "normal")
 
@@ -891,6 +1041,8 @@ class BattleIntegrationTests(unittest.TestCase):
         a.game_menu.close()
         a.held_direction = None
         self.tick()
+        a.encounters.step.assert_not_called()       # not until they are standing on it
+        a._finish_field_step()
         a.encounters.step.assert_called_once()
         self.assertEqual(a.screen, "battle_in")
         position = (a.x, a.y)

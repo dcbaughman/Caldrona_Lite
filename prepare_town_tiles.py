@@ -15,7 +15,7 @@ the shadow side like the rest of Caldrona. The grass is the overworld's own
 Corner masks: bit 1 top-left, 2 top-right, 4 bottom-left, 8 bottom-right corner paved.
 Run with the project venv (pygame):  python prepare_town_tiles.py
 """
-from math import asin, atan2, cos, pi, sin, sqrt
+from math import asin, atan2, cos, hypot, pi, sin, sqrt
 from pathlib import Path
 import json
 import random
@@ -661,27 +661,133 @@ def fence_gate():
     return s
 
 
+# The garden walls' own stones, by course: (the row they start on, their height, where each one ends).
+# Each course fills the 16 px tile exactly, so a run of wall repeats without a seam.
+WALL_COURSES = ((6, 4, (5, 11, 16)), (10, 3, (3, 8, 13, 19)))
+
+
 def low_wall(end):
-    """A dry-stone garden wall, about knee high, mossy along the top."""
+    """A dry-stone garden wall, waist high, seen from the front: flat coping stones along the top, lit,
+    over a course of rubble in its own shade, with moss in the joints."""
     s = surface(16, 16)
     left = 1 if end in ("l", "solo") else 0
     right = 15 if end in ("r", "solo") else 16
-    for course, y0 in enumerate((7, 11)):
-        x = left - (2 if course else 0)
-        while x < right:
-            w = 3 + int(noise(x, course, 91) * 3)
-            for y in range(y0, y0 + 4):
-                for xx in range(max(left, x), min(right, x + w)):
-                    if (xx == x or xx == x + w - 1) and y in (y0, y0 + 3):
+    for x in range(left, right):                                   # the coping: long flat stones
+        joint = x in (7, 15)
+        for y, tone in ((3, 5.0), (4, 4.3), (5, 2.6)):
+            s.set_at((x, y), ramp(FLAG, tone - joint * 1.6 + (noise(x // 3, y, 95) - .5) * .6))
+    for course, (y0, tall, ends) in enumerate(WALL_COURSES):
+        start = 0
+        for n, stop in enumerate(ends):
+            for y in range(y0, y0 + tall):
+                for x in range(start, stop):
+                    xx = x % 16
+                    if not left <= xx < right:
                         continue
-                    top = y == y0
-                    tone = 2.4 + noise(x, course, 92) * 1.2 + top * 1.0 - (y == y0 + 3) * .9 - (xx == x + w - 1) * .5
-                    s.set_at((xx, y), ramp(WALL, tone))
-            x += w
+                    seam = x == stop - 1 or y == y0 + tall - 1
+                    tone = (.7 if seam else 2.5 + noise(n, course, 92) * 1.3 + (y == y0 and course) * .5
+                            - (y == y0 and not course) * .9)
+                    s.set_at((xx, y), ramp(FLAG, tone))
+            start = stop
     for x in range(left, right):
-        if noise(x, 0, 93) > .45:
-            s.set_at((x, 7), MOSS[2] if noise(x, 1, 93) > .5 else MOSS[1])
+        if noise(x, 0, 93) > .72:
+            s.set_at((x, 3), MOSS[2])
+        if noise(x, 2, 93) > .7:
+            s.set_at((x, 9), MOSS[1])
+        if noise(x, 3, 93) > .55:
+            put(s, x, 13, TUFT[int(noise(x, 4, 93) * 2.9)])
     soft_outline(s)
+    return s
+
+
+def hedge(end):
+    """A clipped hedge: a flat top of small leaves in the light, its front in shade."""
+    s = surface(16, 16)
+    left = 1 if end in ("l", "solo") else 0
+    right = 15 if end in ("r", "solo") else 16
+    for y in range(16):
+        for x in range(left, right):
+            if y == 0 and noise(x, 0, 97) > .5:
+                continue
+            leaf = noise(x // 2, (y + x % 2) // 2, 98)
+            tone = 2.2 + leaf * 2.0 + (y < 3) * .9 - max(0, y - 9) * .3
+            if noise(x, y, 99) > .84:
+                tone -= 1.3
+            s.set_at((x, y), ramp(BUSH, tone))
+    soft_outline(s)
+    return s
+
+
+def gatepost():
+    """One of the pair where the road leaves town: a square pier of the walls' stone under a cap, with
+    an iron ring for a rope nobody has tied across in years."""
+    s = surface(16, 32)
+    ground_shadow(s, 10, 29.4, 7, 2)
+    for y in range(8, 30):
+        course = (y - 8) // 5
+        for x in range(3, 13):
+            seam = (y - 8) % 5 == 4 or (x == (7 if course % 2 else 9) and y < 29)
+            tone = 3.6 - (x - 3) * .22 + noise(x // 4, course, 101) * .8 - seam * 1.7
+            s.set_at((x, y), ramp(FLAG, tone))
+    for y in range(4, 8):                                          # the cap, wider than the pier
+        for x in range(1, 15):
+            if y == 4 and x in (1, 14):
+                continue
+            s.set_at((x, y), ramp(FLAG, 5.2 - (x - 1) * .1 - (y - 4) * .9))
+    for y in range(1, 4):                                          # a ball on top
+        for x in range(5, 11):
+            if (x - 7.5) ** 2 / 7.5 + (y - 2.6) ** 2 / 3 <= 1:
+                s.set_at((x, y), ramp(FLAG, 4.6 - (x - 5) * .4 - (y - 1) * .3))
+    for x, y in ((6, 16), (9, 16), (6, 17), (9, 17), (7, 18), (8, 18), (7, 15), (8, 15)):
+        s.set_at((x, y), IRON[2] if y < 17 else IRON[1])
+    for x in range(3, 13):
+        if noise(x, 6, 93) > .5:
+            s.set_at((x, 29), MOSS[1])
+    soft_outline(s)
+    return s
+
+
+def garden_bed(kind):
+    """One tile of the bakery's garden: dug earth in furrows that run on into the next tile, planted
+    with cabbages, herbs, or beans climbing their poles."""
+    tall = 16 if kind == "beans" else 0
+    s = surface(16, 16 + tall)
+    for y in range(16):
+        for x in range(16):
+            furrow = y % 5
+            tone = 1.6 + (furrow == 1) * 1.2 + (furrow == 2) * .6 - (furrow == 4) * .9 + (noise(x, y, 103) - .5) * .9
+            if (y == 0 and noise(x, 1, 104) > .5) or (y == 15 and noise(x, 2, 104) > .6):
+                continue                                           # crumbling at its edges
+            s.set_at((x, y + tall), ramp(DIRT, tone - .6))
+    if kind == "cabbage":
+        for cx, cy in ((3, 4), (11, 4), (3, 11), (11, 11)):
+            for y in range(cy - 3, cy + 4):
+                for x in range(cx - 3, cx + 5):
+                    d = hypot((x - cx - .5) / 3.6, (y - cy) / 3.1)
+                    if d > 1 or not 0 <= x < 16 or not 0 <= y < 16:
+                        continue
+                    leaf = .7 if (x - cx + y - cy) % 3 == 0 else 0
+                    s.set_at((x, y), ramp(BUSH, 5.0 - d * 2.6 - (x - cx) * .22 - leaf) if d < .86 else BUSH[0])
+    elif kind == "herbs":
+        for row, y0 in enumerate((3, 8, 13)):
+            for x in range(1, 15):
+                if (x + row) % 5 == 4:
+                    continue
+                for y in range(y0 - 2, y0 + 1):
+                    if noise(x, y, 105) > .2:
+                        s.set_at((x, y), ramp(BUSH, 4.4 - (y - y0 + 2) * 1.2 + noise(x, y, 106) * 1.2))
+                if row != 1 and noise(x, row, 109) > .55:
+                    s.set_at((x, y0 - 2), BLOOMS[2 if row else 3])
+    else:
+        for x0 in (2, 7, 12):                                      # poles, tied at the top, beans up them
+            for y in range(2, 28):
+                s.set_at((x0, y), ramp(WOOD, 4.4 if y % 6 else 2.6))
+                for dx in (-2, -1, 1, 2):
+                    x = x0 + dx
+                    if 0 <= x < 16 and y > 4 and noise(x, y // 2, 110) > .3 + (abs(dx) == 2) * .3 + (y < 9) * .2:
+                        s.set_at((x, y), ramp(BUSH, 3.4 + noise(x, y, 111) * 1.8 - (dx > 0) * 1.0))
+                if y > 7 and noise(x0, y, 112) > .8:
+                    s.set_at((min(15, x0 + 1), y), (214, 78, 60))
     return s
 
 
@@ -1276,7 +1382,7 @@ def gourds():
 
 
 def sacks():
-    """Two burlap flour sacks by the bakery: one standing with its neck tied off, one
+    """Two burlap flour sacks by Hanne's oven: one standing with its neck tied off, one
     slumped against it. The weave shows, and the cloth sags into folds."""
     s = surface(16, 16)
     ground_shadow(s, 10, 14.3, 6.5, 1.6)
@@ -2452,9 +2558,269 @@ BUILDINGS = {
                       sign=(0, "sword"), chimney=0, ground="stone", wear=.5, seed=5),
     "shop-goods": dict(width=4, roof=ROOF_SLATE, gables=((0, 2),), doors=(2,), windows=(0, 1), upper=(0, 2),
                        boxes=(0,), sign=(3, "flask"), shutter=(118, 58, 46), wear=.7, seed=6),
-    "bakery": dict(width=4, roof=ROOF_RED, doors=(1,), windows=(0, 3), upper=(0, 2), boxes=(2,), chimney=3,
-                   sign=(2, "loaf"), wear=1.0, seed=7),
 }
+
+
+# --- The Roost ------------------------------------------------------------------------------------------
+BARN_RED = ((52, 24, 22), (78, 34, 28), (104, 46, 36), (130, 62, 46), (156, 82, 58), (182, 108, 74))
+SIGN_GREEN, HORN = ((22, 44, 40), (34, 64, 56), (52, 88, 74)), ((146, 100, 40), (206, 156, 66), (242, 206, 118))
+# A sheep-bird's head and its curled horn, side on: The Roost's mark, on its board and on every Roost Post.
+MARK = ("..hhhh....", ".hHHHHh...", "hHh..hHh..", "hH.Hh.Hhbb", "hHhHh.HhBB", ".hHHHHh.b.", "..hhhh....")
+
+
+def horn_mark(s, x, y, light=HORN[1], dark=HORN[0], beak=HORN[2]):
+    for j, row in enumerate(MARK):
+        for i, ch in enumerate(row):
+            if ch != ".":
+                put(s, x + i, y + j, {"h": dark, "H": light, "b": beak, "B": beak}[ch])
+
+
+def _barn_leaf(s, x0, x1, top, bottom, hinge_left):
+    """One of the big doors, folded back against the wall: upright planks, a Z of braces, long iron straps."""
+    for y in range(top, bottom):
+        for x in range(x0, x1):
+            k = (x - x0) % 4
+            tone = (3.6, 3.2, 2.9, 1.6)[k] - (y > bottom - 4) * .5 + (noise(x // 4, y // 3, 71) - .5) * .5
+            s.set_at((x, y), ramp(BARN_RED, tone))
+    w, h = x1 - x0, bottom - top
+    for y in (top + 1, top + 2, bottom - 4, bottom - 3):                       # its two rails, and the brace between
+        for x in range(x0, x1):
+            s.set_at((x, y), WOOD[4 if y in (top + 1, bottom - 4) else 2])
+    for i in range(w):
+        y = bottom - 5 - round(i * (h - 9) / max(1, w - 1))
+        x = x0 + (i if hinge_left else w - 1 - i)
+        s.set_at((x, y), WOOD[4])
+        s.set_at((x, y + 1), WOOD[1])
+    for y in range(top, bottom):
+        s.set_at((x0, y), WOOD[3])
+        s.set_at((x1 - 1, y), WOOD[1])
+    hinge = range(x0, x0 + 5) if hinge_left else range(x1 - 5, x1)
+    for y in (top + 4, bottom - 7):
+        for x in hinge:
+            s.set_at((x, y), IRON[2])
+            s.set_at((x, y + 1), IRON[0])
+
+
+def roost_house():
+    """The Roost: a stable with its two big doors folded back and the lamp lit inside, a hayloft over them with
+    the hay coming out of it, a hoist beam, the horn on a green board, and a bird on the roof for the wind."""
+    s, _ = building(width=4, roof=ROOF_RED, windows=(), upper=(0, 3), boxes=(), wear=.8, seed=7)
+    W, H = s.get_size()
+    eave = H - WALL_H
+    x0, x1, top = 17, 47, H - FOOT - GROUND + 4
+    for y in range(top, H):                                                    # the way in: dim, and warm further back
+        for x in range(x0, x1):
+            d = hypot((x + .5 - 32) / 15, (y + .5 - (top + 5)) / 17)
+            back = mix((104, 66, 38), (24, 16, 18), min(1, d * .95))
+            if y >= H - 9:                                                     # straw on the floor inside
+                back = mix(ramp(STRAW, 1.2 + (noise(x, y, 72) - .3) * 2.4), back, .35 + (H - y) * .045)
+            elif (x - x0) % 10 == 4 and y > top + 8:
+                back = mix(back, (16, 11, 13), .5)                             # the stalls' posts
+            s.set_at((x, y), back)
+    for x in range(x0 + 1, x1 - 1):                                            # the stall gate at the back
+        s.set_at((x, H - 13), mix(WOOD[3], (24, 16, 18), .35))
+        s.set_at((x, H - 12), mix(WOOD[1], (24, 16, 18), .45))
+    for dx, dy, tone in ((0, -2, 2), (-1, 0, 1), (0, 0, 3), (1, 0, 1), (-1, 1, 1), (0, 1, 2), (1, 1, 1), (0, 2, 0)):
+        s.set_at((32 + dx, top + 5 + dy), FIRE[tone] if dy > -2 else IRON[1])  # a lantern, hung well in
+    for x in range(x0 - 3, x1 + 3):                                            # the beam over them, and the posts
+        s.set_at((x, top - 3), WOOD[5])
+        s.set_at((x, top - 2), WOOD[3])
+        s.set_at((x, top - 1), WOOD[1])
+    for y in range(top, H):
+        for x, tone in ((x0 - 2, 4), (x0 - 1, 1), (x1, 4), (x1 + 1, 1)):
+            s.set_at((x, y), WOOD[tone])
+    _barn_leaf(s, 2, x0 - 2, top - 1, H - 2, False)
+    _barn_leaf(s, x1 + 2, W - 2, top - 1, H - 2, True)
+    # The hayloft: a hatch in the middle of the upper floor, its shutters back, and hay in it.
+    hx0, hx1, htop, hfoot = 24, 40, eave + 3, eave + 18
+    for y in range(htop, hfoot):
+        for x in range(hx0, hx1):
+            hay = y > hfoot - 9 + round(2 * sin(x * .9)) or (y > hfoot - 11 and noise(x, y, 73) > .7)
+            s.set_at((x, y), ramp(STRAW, 2.6 + (noise(x, y // 2, 74) - .5) * 2.6 - (y > hfoot - 3) * .8) if hay else
+                     mix((30, 20, 20), (52, 34, 26), (y - htop) / 15))
+    for x in range(hx0 - 1, hx1 + 1):
+        s.set_at((x, htop - 1), WOOD[4])
+        s.set_at((x, hfoot), WOOD[4])
+        s.set_at((x, hfoot + 1), WOOD[1])
+    for y in range(htop, hfoot):
+        s.set_at((hx0 - 1, y), WOOD[4])
+        s.set_at((hx1, y), WOOD[1])
+    for x, y, tone in ((26, hfoot + 1, 4), (27, hfoot + 2, 3), (27, hfoot + 3, 2), (33, hfoot + 1, 4), (34, hfoot + 2, 2), (37, hfoot + 1, 3)):
+        s.set_at((x, y), STRAW[tone])
+    # What stands out from the wall has a line of its own: the hoist, the board, the wind bird.
+    out = surface(W, H)
+    for y, tone in ((htop - 5, 5), (htop - 4, 3), (htop - 3, 1)):
+        for x in range(30, 34):
+            put(out, x, y, WOOD[tone])
+    for y in range(htop - 2, htop + 6):
+        put(out, 31, y, TWINE[3])
+    for x, y in ((31, htop + 6), (30, htop + 7), (31, htop + 8), (32, htop + 7)):
+        put(out, x, y, IRON[2])
+    by = top - 13                                                              # the board, over the doors
+    for y in range(by, by + 10):
+        for x in range(23, 41):
+            edge = y in (by, by + 9) or x in (23, 40)
+            put(out, x, y, WOOD[4 if y == by or x == 23 else 1] if edge else SIGN_GREEN[1 if (x + y) % 7 else 0])
+    horn_mark(out, 27, by + 2)
+    ridge = eave - ROOF_H
+    for y in range(ridge - 12, ridge + 1):
+        put(out, 45, y, IRON[2])
+    for x in range(40, 52):
+        put(out, x, ridge - 5, IRON[2 if x < 46 else 1])
+    for x, y in ((40, ridge - 6), (40, ridge - 4), (51, ridge - 6), (51, ridge - 4), (50, ridge - 6)):
+        put(out, x, y, IRON[3])
+    for j, row in enumerate(("..vv.....", ".vVVv..v.", "vvVVvvvVv", "..vVVVVv.", "...vVVv..", "...v..v..")):
+        for i, ch in enumerate(row):
+            if ch != ".":
+                put(out, 41 + i, ridge - 12 + j, VERDIGRIS[2] if ch == "V" else VERDIGRIS[1])
+    soft_outline(out)
+    s.blit(out, (0, 0))
+    return s, [[x0, top, x1 - x0, H - top]]
+
+
+def roost_trough():
+    """A long trough by The Roost's doors, with corn in it and somebody's feather."""
+    s = surface(32, 16)
+    ground_shadow(s, 18, 14.4, 14, 1.5)
+    for x in range(1, 31):
+        s.set_at((x, 4), WOOD[4])
+        for y in range(5, 8):
+            s.set_at((x, y), ramp(STRAW, 3.1 - (y - 5) * .5 + (noise(x, y, 75) - .5) * 2.6))
+        for y in range(8, 13):
+            s.set_at((x, y), ramp(WOOD, 4.6 if y == 8 else 3.2 - (y - 9) * .5 + (noise(x // 6, y, 76) - .5) * .8))
+    for y in range(4, 9):
+        s.set_at((1, y), WOOD[5])
+        s.set_at((30, y), WOOD[2])
+    for x in (5, 25):
+        for y in range(8, 13):
+            s.set_at((x, y), IRON[2])
+            s.set_at((x + 1, y), IRON[1])
+        for y in range(13, 15):
+            s.set_at((x, y), WOOD[2])
+            s.set_at((x + 1, y), WOOD[1])
+    for x, y, ink in ((17, 5, (250, 226, 180)), (18, 4, (250, 226, 180)), (19, 4, (236, 204, 150)), (20, 3, (222, 180, 122))):
+        s.set_at((x, y), ink)
+    soft_outline(s)
+    return s
+
+
+def hay():
+    """An armful of hay left by the doors."""
+    s = surface(16, 16)
+    ground_shadow(s, 9, 14.2, 6.5, 1.5)
+    for y in range(4, 15):
+        half = 2.2 + (y - 4) * .5 + noise(0, y, 77) * 1.2
+        for x in range(16):
+            if abs(x + .5 - 7.8) <= half:
+                s.set_at((x, y), ramp(STRAW, 3.6 - (x - 7.8) / 7 - (y - 4) * .1 + (noise(x, y // 2, 78) - .5) * 2.2))
+    for x, y in ((3, 5), (12, 6), (1, 12), (14, 12)):
+        s.set_at((x, y), STRAW[2])
+    soft_outline(s)
+    return s
+
+
+# --- Hanne's kitchen, out in the inn's yard -------------------------------------------------------------------
+def bread_oven(frame):
+    """A clay oven on a stone foot, about chest high: a dome with a chimney pot, and the fire in its mouth."""
+    s = surface(32, 34)
+    ground_shadow(s, 19, 32, 13, 1.8)
+    for y in range(22, 33):                                                    # the foot, in two courses
+        for x in range(3, 29):
+            course, row = divmod(y - 22, 5)
+            bx = (x + course * 4) % 9
+            tone = 0 if row == 4 or bx == 8 else 2.6 + (noise((x + course * 4) // 9, course, 79) - .5) * 1.2 + (row == 0) * .8
+            s.set_at((x, y), ramp(FLAG, tone))
+    cx, cy, rx, ry = 16.0, 21.5, 11.6, 13.0
+    for y in range(6, 22):
+        for x in range(32):
+            dx, dy = (x + .5 - cx) / rx, (y + .5 - cy) / ry
+            if dx * dx + dy * dy <= 1:
+                tone = 2.7 - dx * 1.3 - dy * 1.4 + (noise(x // 2, y // 2, 80) - .5) * .7
+                s.set_at((x, y), ramp(CLAY, tone + .4))
+    for y in range(1, 9):                                                      # the pot on top
+        for x in range(20, 25):
+            s.set_at((x, y), ramp(BRICK, 3.8 - (x - 20) * .7 - (y == 1) * 1.6))
+    lean, tall, bright = LAMP_FLAMES[(0, 2, 4)[frame]]
+    for y in range(13, 23):                                                    # the mouth, arched in brick
+        for x in range(9, 23):
+            d = hypot((x + .5 - 16) / 5.0, max(0, 18.5 - (y + .5)) / 4.6)
+            if d <= 1:
+                fire = 1 - (22.5 - y) / (4.5 + tall * .9) - abs(x + .5 - 16 - lean * .5) * .13
+                s.set_at((x, y), FIRE[3] if fire > .62 else FIRE[2] if fire > .42 else FIRE[1] if fire > .22 else
+                         mix((40, 20, 16), FIRE[0], max(0, min(1, .35 * bright + fire * .5))))
+            elif d <= 1.36:
+                s.set_at((x, y), ramp(BRICK, 3.4 - (int(atan2(18.5 - y, x - 16) * 4) % 2) * 1.2 - (x > 16) * .6))
+    for x in range(8, 24):                                                     # the ledge the loaves come out on
+        s.set_at((x, 23), FLAG[5])
+        s.set_at((x, 24), FLAG[2])
+    soft_outline(s)
+    for y in range(20, 33):                                                    # its light on the stones below
+        for x in range(6, 26):
+            d = hypot((x + .5 - 16) * .8, y - 24)
+            if d < 9 and s.get_at((x, y))[3] > 200 and y > 24:
+                s.set_at((x, y), mix(s.get_at((x, y))[:3], (240, 150, 70), .34 * bright * (1 - d / 9)))
+    return s
+
+
+def bread_table():
+    """A trestle with the morning's loaves on a cloth."""
+    s = surface(32, 22)
+    ground_shadow(s, 18, 20.4, 13, 1.5)
+    for x in range(1, 31):
+        for y in range(6, 14):
+            s.set_at((x, y), ramp(WOOD, 4.8 if y == 6 else 4.1 - (y == 10) * 1.2 - (y == 13) * 1.6))
+        for y in (14, 15):
+            s.set_at((x, y), WOOD[1 if y == 15 else 2])
+    for x in range(5, 27):                                                     # the cloth, over the front edge
+        for y in range(6, 16):
+            hem = y == 15 or x in (5, 26)
+            s.set_at((x, y), (178, 60, 52) if y == 13 else (206, 198, 180) if hem or y > 13 else (232, 226, 210))
+    for x in (4, 26):
+        for y in range(16, 21):
+            s.set_at((x, y), WOOD[3])
+            s.set_at((x + 1, y), WOOD[1])
+    crust = ((112, 62, 30), (158, 94, 44), (200, 134, 66), (232, 178, 100))
+    for lx, ly, w in ((6, 5, 7), (14, 4, 7), (20, 6, 6), (10, 8, 7), (18, 9, 7)):
+        for y in range(5):
+            inset = 1 if y in (0, 4) else 0
+            for x in range(inset, w - inset):
+                tone = 3 - y * .7 - (x == w - 1 - inset) * .8 + (y == 1 and x % 2 == 1) * .9 - (y == 0) * .3
+                s.set_at((lx + x, ly + y), ramp(crust, tone))
+    soft_outline(s)
+    return s
+
+
+BROKEN_GATE = """
+................
+................
+................
+..LPp......LPp..
+..LPd......LPd..
+..LPd.LL...LPd..
+RRLPdr.Lbb.LPdRR
+rrLPdbLLPbLLPdrr
+..LPsss.PbLLPd..
+..LPd.bSssPbLd..
+..LPd.LLbbsssd..
+RRLPd.Lb.LPbSSRR
+rrLPd..b.LPb.drr
+..LPd....LbLPd..
+..pdd.L...b.dd..
+.....LPb..LP....
+"""
+
+
+def broken_gate():
+    """The hay pen's gate after somebody has been at it: off its hinge and leaning between its posts, half its boards gone,
+    with a rope of Nessa's to hold it up."""
+    s = surface(16, 16)
+    inks = {"L": WOOD[5], "P": WOOD[4], "p": WOOD[3], "d": WOOD[1], "b": WOOD[2], "R": WOOD[4], "r": WOOD[2], "s": (196, 58, 48), "S": (132, 34, 36)}
+    for y, row in enumerate(BROKEN_GATE.strip("\n").splitlines()):
+        for x, dot in enumerate(row):
+            if dot != ".":
+                put(s, x, y, inks[dot])
+    soft_outline(s)
+    return s
 
 
 def pieces():
@@ -2472,12 +2838,22 @@ def pieces():
     for end in ("l", "m", "r", "solo"):
         out[f"fence-{end}"] = fence_h(end)
         out[f"lowwall-{end}"] = low_wall(end)
+        out[f"hedge-{end}"] = hedge(end)
     out["fence-v"], out["fence-gate"] = fence_v(), fence_gate()
+    out["gatepost"] = gatepost()
+    import prepare_yard                          # drawn with this module's stone and wood
+    out.update(prepare_yard.pictures())
+    for kind in ("cabbage", "beans", "herbs"):
+        out[f"bed-{kind}"] = garden_bed(kind)
     for name, spec in BUILDINGS.items():
         stooped = name in windehus.STOOPS
         steps = windehus.STOOPS if stooped else windehus.DOORSTEPS
         assert spec["doors"] == (steps[name],), name
         out[name], doors[name] = building(stoop=stooped, **spec)
+    out["roost"], doors["roost"] = roost_house()
+    out.update({"roost-trough": roost_trough(), "hay": hay(), "bread-table": bread_table(), "fence-gate-broken": broken_gate()})
+    for frame in range(3):
+        out[f"bread-oven-{frame}"] = bread_oven(frame)
     out["stoop"] = stoop()
     if not FLAG_PLAN:
         flag_texture()
@@ -2526,20 +2902,38 @@ def pack(images, width=512):
 
 def town_ground(atlas, spots):
     """Windehus's flat layer: grass, paving, lifted slabs, walls, stairs and shade."""
+    ground = flat_layer(atlas, spots)
+    import prepare_town_edges                    # it borrows the fields' trees, which are drawn with this module
+    prepare_town_edges.plant(ground)
+    return ground
+
+
+def living_ground(atlas, spots):
+    """The same for the living grass and trees to go on: the flat layer with neither pines nor shade; all the shade there is,
+    which falls on the grass as well; and where the pines stand."""
+    import prepare_town_edges
+    dark = pygame.Surface((windehus.WIDTH * windehus.TILE, windehus.HEIGHT * windehus.TILE), pygame.SRCALPHA)
+    ground = flat_layer(atlas, spots, dark)
+    return ground, dark, prepare_town_edges.living(ground, dark)
+
+
+def flat_layer(atlas, spots, dark=None):
+    """dark: a picture to put the shade on, in place of the ground."""
     sheets = {name: pygame.image.load(str(OUT / f"ground-{name}.png")) for name in windehus.PAVINGS}
-    grass = [pygame.image.load(str(ASSETS / "grassland" / f"meadow{i}.png")) for i in range(6)]
+    meadow = pygame.image.load(str(ASSETS / "grassland" / "meadow.png"))       # prepare_meadow.py's; it repeats
     sizes = {name: (w, h) for name, (x, y, w, h) in spots.items()}
     tile = windehus.TILE
     ground = pygame.Surface((windehus.WIDTH * tile, windehus.HEIGHT * tile))
+    for y in range(0, ground.get_height(), meadow.get_height()):
+        for x in range(0, ground.get_width(), meadow.get_width()):
+            ground.blit(meadow, (x, y))
     for op in windehus.ground_ops(sizes):
-        if op[0] == "grass":
-            ground.blit(grass[op[1]], op[2:4])
-        elif op[0] == "paving":
+        if op[0] == "paving":
             _, paving, mask, sub, px, py = op
             ground.blit(sheets[paving], (px, py), (mask * tile, sub * tile, tile, tile))
         else:
             _, name, px, py = op
-            ground.blit(atlas, (px, py), spots[name])
+            (dark if dark and name.startswith(("shade-", "wall-shadow")) else ground).blit(atlas, (px, py), spots[name])
     return ground
 
 
@@ -2555,6 +2949,11 @@ def main():
     pygame.image.save(atlas, str(OUT / "tileset.png"))
     (OUT / "tileset.json").write_text(json.dumps(spots, indent=1, sort_keys=True), encoding="utf-8")
     pygame.image.save(town_ground(atlas, spots), str(OUT / "windehus-ground.png"))
+    floor, dark, pines = living_ground(atlas, spots)
+    pygame.image.save(floor, str(OUT / "floor.png"))
+    pygame.image.save(dark, str(OUT / "shade.png"))
+    import prepare_woods
+    prepare_woods.write_down(pines, OUT / "pines.txt")
     info = {name: {"tiles": [spots[name][2] // 16, spots[name][3] // 16], "doors": doors[name],
                    "stoop": name in windehus.STOOPS} for name in doors}
     (OUT / "buildings.json").write_text(json.dumps(info, indent=1, sort_keys=True), encoding="utf-8")

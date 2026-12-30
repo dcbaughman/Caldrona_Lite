@@ -4,13 +4,14 @@ from unittest.mock import Mock
 import time
 
 from abilities import learned_abilities
-from battle import BattleModel, DEN_MOTHER, ENEMIES, SHALEHORN, ShalehornBattle
+from battle import GRANINA, BattleModel, DEN_MOTHER, ENEMIES, SHALEHORN, ShalehornBattle
 from classes import RIQIZAURKEIS
 from loot import PROFILES, roll_kill, roll_steal
 from research import (ECHO_ANALECT, LESSONS, initialize_research, lessons_for,
                       research_lesson, research_status)
 from stats import RETRI, member
 import test_battle_ui
+import traders
 
 
 def rng_with(*rolls):
@@ -22,16 +23,20 @@ def rng_with(*rolls):
 class ResearchRulesTests(TestCase):
     def test_research_gates_and_lesson_execution(self):
         self.assertEqual({path: len(lessons_for({"job": path})) for path in LESSONS},
-                         {"Unbound": 16, "Seer": 7, "Sollers": 7, "Saint": 7, "Weaver": 7,
-                          RIQIZAURKEIS: 7, "Tidecaller": 7, "Corsair": 7, "Ensifer": 7, "Warden": 7})
+                         {"Unbound": 11, "Seer": 8, "Sollers": 8, "Saint": 8, "Weaver": 8,
+                          RIQIZAURKEIS: 8, "Tidecaller": 8, "Corsair": 8, "Ensifer": 8, "Warden": 8})
         retri = member("Retri", RETRI)
         initialize_research(retri)
         quick_cut, hard_edge = lessons_for(retri)[:2]
-        self.assertEqual(learned_abilities(retri), ())
+        self.assertEqual([move.name for move in learned_abilities(retri)], ["Quick Cut", "Flint Burst"])
         self.assertEqual(research_status(retri, hard_edge, {}), "Reach Lv 3")
-        self.assertEqual(research_lesson(retri, quick_cut, {}), "Learned Quick Cut.")
         self.assertEqual(research_lesson(retri, quick_cut, {}), "Learned")
-        self.assertEqual(retri["rp"], 1)
+        self.assertEqual(retri["rp"], 2)
+        aid = next(x for x in lessons_for(retri) if x.id == "unbound_first_aid")
+        retri["level"] = 2
+        self.assertEqual(research_lesson(retri, aid, {}), "Learned First Aid.")
+        self.assertEqual(research_lesson(retri, aid, {}), "Learned")
+        self.assertEqual(retri["rp"], 0)
         damage_rng = Mock()
         damage_rng.randint.return_value = 256
         crit_rng = Mock()
@@ -51,7 +56,8 @@ class ResearchRulesTests(TestCase):
         self.assertEqual(research_status(retri, echo, {}), "Ready")
 
     def test_independent_slots_fixed_drop_and_equipped_steal(self):
-        self.assertTrue(all(len(profile.drops) == 4 for profile in PROFILES.values()))
+        self.assertFalse(GRANINA.loot.drops)                # nobody beats him, so there is nothing to pick up
+        self.assertTrue(all(len(profile.drops) == 4 for profile in PROFILES.values() if profile is not GRANINA.loot))
         self.assertEqual(sum(roll_kill(ENEMIES[0].loot, rng_with(0, 0, 0, 0)).values()), 4)
         self.assertEqual(roll_kill(SHALEHORN.loot, rng_with(.99, .99, .99, .99)),
                          {"shalehorn_crook": 1})
@@ -78,12 +84,15 @@ class ResearchFlowTests(TestCase):
         case.setUp()
         self.addCleanup(case.tearDown)
         app = case.app
+        app.party[0]["level"] = 2
         app.game_menu.open()
         app.game_menu.selection = 1
         app._activate()
         self.assertEqual(app.screen, "tome")
         app._activate()
+        app.tome.change_category(1)
         app._activate()
+        self.assertIn("unbound_first_aid", app.party[0]["researched"])
         self.assertIn("unbound_quick_cut", app.party[0]["researched"])
         app._back()
         app._back()
@@ -94,9 +103,9 @@ class ResearchFlowTests(TestCase):
         model.command("Attack")
         app._finish_battle("victory")
         self.assertEqual(app.analects[ECHO_ANALECT], 1)
-        self.assertEqual(app.party[0]["rp"], 2)
+        self.assertEqual(app.party[0]["rp"], 1)
         self.assertEqual(app.materials["Echo Wing"], 1)
-        app._open_merren_shop()
+        app._open_shop(traders.MERREN)
         app.materials.update({"Spider Silk": 3, "Shale Chip": 2})
         app._change_shop_tab(1)
         for index, count in ((0, 3), (2, 2)):

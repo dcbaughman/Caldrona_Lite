@@ -159,11 +159,11 @@ class PolishedItemIconTests(unittest.TestCase):
             self.assertEqual(_png_size(path), (32, 32), name)
             self.assertEqual(item_icon(name), path)
         mantle = CATALOG["quarry_mantle"]
-        self.assertEqual(mantle.icon, "armor/padded_gambeson.png")
-        self.assertEqual(_sha256(gear_icon(mantle)), POLISHED_SHA256["armor/padded_gambeson.png"])
+        self.assertEqual(mantle.icon, "armor/quarry_mantle.png")
+        self.assertEqual(_sha256(gear_icon(mantle)), "435251439791ec61d403112beafae759ca486766d72fd8c8d1bea60e2f5809d8")
         silk = CATALOG["silkweave_coat"]
-        self.assertEqual(silk.icon, "armor/linen_vest.png")
-        self.assertEqual(_sha256(gear_icon(silk)), POLISHED_SHA256["armor/linen_vest.png"])
+        self.assertEqual(silk.icon, "armor/silkweave_coat.png")
+        self.assertEqual(_sha256(gear_icon(silk)), "a8b75b9c21bfd6837c18960067c7004728b82e1cb76b6b928d95aa7feb2f5005")
         # Starting-gear pictures stay the approved files; the pack has no replacements.
         self.assertEqual(CATALOG["leather_vest"].icon, "armor/leather_vest.png")
         self.assertEqual(CATALOG["quarry_coat"].icon, "armor/quarry_coat.png")
